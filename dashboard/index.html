@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDLC Dashboard</title>
+<meta name="claude:search" content="A live control panel for an agent-driven software delivery pipeline. It shows each run's phases as a track with approval signals between them, a card for every agent dispatch with its model and status, and a click-through activity feed of what each agent did. Also known as an agent monitor, pipeline tracker or mission control.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clinical control room. IDEA: a railway signal-box panel.
+   PICTURE: the phase track with gate signals; agents as cards on the line.
+   COLOUR+TYPE: black/white plus one mint field; amber only for "waiting on you", red only for failure. Space Grotesk + Inter.
+   LAYOUT: run bar, full-width track band, attention banner, agent grid, slide-in detail drawer. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0c0c);--ink:light-dark(#0b0c0c,#f2f4f3);--mut:light-dark(#5d6461,#9aa39f);--line:light-dark(#e3e6e4,#252928);--card:light-dark(#fff,#121414);--mint:#b8f5d0;--mintink:light-dark(#0b5d34,#b8f5d0);--amber:light-dark(#b25e00,#ffb547);--red:light-dark(#c4251c,#ff6b5f);--field:light-dark(#b8f5d0,#0f2a1d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.disp{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+a{color:inherit}
+button,select{font:inherit;color:inherit}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.mut{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-block:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.brand i{width:12px;height:12px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 3px light-dark(#e6fbef,#13301f)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);max-width:min(80vw,360px)}
+.conn{font-size:13px;display:flex;gap:6px;align-items:center}
+.conn b{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.conn.live b{background:#2fbf71;animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+</style>
+<header class="top band">
+  <div class="brand disp"><i></i>SDLC Dashboard</div>
+  <div class="ctl">
+    <label class="mut" for="runSel" style="font-size:13px">Run</label>
+    <select id="runSel" aria-label="Select run"><option>Waiting for data…</option></select>
+    <span class="conn" id="conn"><b></b><span>Connecting…</span></span>
+  </div>
+</header>
+
+<style>
+.hero{background:var(--field);color:light-dark(#06281a,#e9fff2)}
+.hero .row{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;justify-content:space-between}
+.hero h1{font-size:clamp(26px,4vw,40px);line-height:1.05;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px;opacity:.85}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:light-dark(#fff,#0b0c0c);color:var(--ink);white-space:nowrap}
+.pill.waiting{color:var(--amber)}.pill.blocked,.pill.failed,.pill.stopped{color:var(--red)}.pill.running{color:var(--mintink)}
+.track{position:relative;margin-top:22px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+.st{position:relative;padding:34px 4px 0;text-align:center;font-size:13px}
+.st::before{content:"";position:absolute;top:13px;left:0;right:0;height:4px;background:light-dark(#06281a33,#e9fff233)}
+.st.done::before,.st.cur::before{background:light-dark(#06281a,#e9fff2)}
+.st .dot{position:absolute;top:5px;left:50%;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:var(--field);border:4px solid light-dark(#06281a55,#e9fff255)}
+.st.done .dot{background:light-dark(#06281a,#e9fff2);border-color:light-dark(#06281a,#e9fff2)}
+.st.cur .dot{border-color:light-dark(#06281a,#e9fff2);background:var(--bg);box-shadow:0 0 0 5px light-dark(#06281a22,#e9fff222)}
+.st b{display:block;font-weight:600}
+.sig{position:absolute;top:-2px;right:-9px;z-index:1;width:18px;height:30px;border-radius:9px;background:#0b0c0c;display:grid;place-items:center;padding:3px 0}
+.sig i{width:10px;height:10px;border-radius:50%;background:#3a3f3d}
+.sig.ok i{background:#2fbf71}.sig.wait i{background:#ffb547;animation:pulse 1.2s infinite}
+.sig span{position:absolute;top:32px;font-size:11px;font-weight:700;color:inherit}
+@media(max-width:700px){.track{grid-template-columns:1fr;gap:4px}.st{text-align:left;padding:6px 0 6px 34px}.st::before{top:0;bottom:0;left:9px;right:auto;width:4px;height:auto}.st .dot{top:8px;left:10px}.sig{right:auto;left:auto;position:relative;display:inline-grid;vertical-align:middle;margin-left:8px;top:0;height:22px;width:14px}.sig span{position:static;display:none}.st b{display:inline}}
+</style>
+<section class="hero band" id="hero">
+  <div class="row"><h1 id="runTitle">No run selected</h1><span class="pill" id="runStatus">—</span></div>
+  <div class="meta" id="runMeta"></div>
+  <div class="track" id="track" aria-label="Pipeline phases"></div>
+</section>
+
+<style>
+.alert{display:none;margin:18px max(4vw,16px) 0;padding:14px 18px;border:2px solid var(--amber);border-radius:12px;align-items:center;gap:12px;flex-wrap:wrap}
+.alert.on{display:flex}
+.alert strong{color:var(--amber)}
+</style>
+<div class="alert" id="alert" role="status"></div>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.bar h2{font-size:22px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:8px 14px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px}
+.card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card);min-height:170px;transition:border-color .15s,transform .15s}
+.card:hover,.card:focus-visible{border-color:var(--ink);transform:translateY(-2px)}
+.card:focus-visible{outline:3px solid var(--mintink);outline-offset:2px}
+.card.running{border-left:6px solid #2fbf71}.card.failed{border-left:6px solid var(--red)}.card.escalated{border-left:6px solid var(--amber)}
+.ch{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ch h3{font-size:18px}
+.chip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;border:1px solid var(--line);white-space:nowrap}
+.chip.opus{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chip.sonnet{background:var(--field);color:light-dark(#06281a,#e9fff2);border-color:transparent}
+.lamp{display:inline-flex;gap:6px;align-items:center;font-size:13px}
+.lamp i{width:9px;height:9px;border-radius:50%;background:var(--mut)}
+.lamp.running i{background:#2fbf71;animation:pulse 1.4s infinite}.lamp.failed i{background:var(--red)}.lamp.done i{background:var(--ink)}.lamp.escalated i{background:var(--amber)}
+.last{font-size:14px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.foot{margin-top:auto;display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut)}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:28px;text-align:center}
+.empty code{background:var(--field);padding:2px 6px;border-radius:4px}
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:600}
+.btn.ghost{background:none;color:var(--ink)}
+</style>
+<main class="band">
+  <div class="bar">
+    <h2>Agents</h2>
+    <div class="seg" role="group" aria-label="Filter agents">
+      <button data-f="all" aria-pressed="true">All</button><button data-f="running" aria-pressed="false">Running</button><button data-f="done" aria-pressed="false">Done</button><button data-f="failed" aria-pressed="false">Failed</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>
+    <h3 class="disp" style="font-size:20px;margin-bottom:6px">No runs yet</h3>
+    <p class="mut" style="max-width:56ch;margin:0 auto 14px">Start one with <code>/sdlc start "your idea"</code>. Agents appear here as they're dispatched; click one to see what it's doing.</p>
+    <button class="btn ghost" id="sampleBtn">Show a sample run</button>
+  </div>
+</main>
+
+<style>
+.scrim{position:fixed;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--bg);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .22s;display:flex;flex-direction:column;z-index:5}
+.drawer.on{transform:none}
+.dh{padding:18px 20px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.dh .ch h3{font-size:22px}
+.x{border:1px solid var(--line);background:none;border-radius:10px;width:44px;height:44px;cursor:pointer;font-size:20px}
+.sum{white-space:pre-wrap;font-size:14px;background:var(--field);color:light-dark(#06281a,#e9fff2);padding:10px 12px;border-radius:10px}
+.tools{display:flex;gap:8px;align-items:center;font-size:13px}
+.tools input{width:18px;height:18px}
+.feed{overflow-y:auto;padding:8px 20px 28px;flex:1}
+.ev{display:grid;grid-template-columns:64px 18px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ev time{color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums;padding-top:2px}
+.ev .ic{width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--mut)}
+.ev.step .ic{background:var(--ink)}.ev.tool .ic{background:transparent;border:2px solid var(--mut)}.ev.done .ic{background:#2fbf71}.ev.fail .ic,.ev.bad .ic{background:var(--red)}.ev.gate .ic,.ev.escalate .ic{background:var(--amber)}.ev.phase .ic{background:var(--mintink)}
+.ev.tool{color:var(--mut);font-size:13px}
+.ev .m{overflow-wrap:anywhere}
+.ev a{font-weight:600}
+</style>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Agent activity" aria-hidden="true">
+  <div class="dh">
+    <div class="ch"><h3 id="dTitle">Agent</h3><button class="x" id="dClose" aria-label="Close">×</button></div>
+    <div id="dMeta" class="mut" style="font-size:14px"></div>
+    <div id="dSum" class="sum" hidden></div>
+    <label class="tools"><input type="checkbox" id="showTools" checked> Show tool calls</label>
+  </div>
+  <div class="feed" id="feed"></div>
+</aside>
+
+<script>
+{
+const PHASES=[["requirements","Requirements","G1"],["design","Design","G2"],["plan","Plan","G3"],["build","Build",""],["review","Review","G4"],["release","Release",""],["signoff","Sign-off","G5"]];
+const NAMES={"sdlc-architect":"Architect","sdlc-implementer":"Implementer","sdlc-reviewer":"Reviewer","sdlc-verifier":"Verifier","sdlc-scribe":"Scribe",orchestrator:"Orchestrator"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl=u=>typeof u==="string"&&u.startsWith("https://")?u:null;
+const S={runs:new Map(),agents:new Map(),events:new Map(),sel:null,filter:"all",open:null,sample:false};
+try{S.sel=localStorage.getItem("sdlc.sel")}catch(e){}
+
+const ms=v=>typeof v==="number"?v:(Date.parse(v)||0);
+const ago=t=>{if(!t)return"";const s=Math.max(0,(Date.now()-ms(t))/1000);return s<60?Math.floor(s)+"s ago":s<3600?Math.floor(s/60)+"m ago":s<86400?Math.floor(s/3600)+"h ago":Math.floor(s/86400)+"d ago"};
+const hms=t=>{const d=new Date(ms(t));return isNaN(d)?"":d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})};
+const pretty=a=>NAMES[a]||String(a||"Agent").replace(/^sdlc-/,"").replace(/^./,c=>c.toUpperCase());
+
+function setConn(live,text){$("conn").className="conn"+(live?" live":"");$("conn").lastElementChild.textContent=text}
+
+/* Fold records ({kind,id,data}) into state; run/agent merge, events append. */
+function fold(r){
+  if(!r||!r.id||!r.data)return;
+  if(r.kind==="event"){S.events.set(r.id,{id:r.id,...r.data});return}
+  const m=r.kind==="run"?S.runs:r.kind==="agent"?S.agents:null; if(!m)return;
+  m.set(r.id,{...(m.get(r.id)||{}),id:r.id,...r.data});
+}
+
+/* Cards for the selected run: agent records plus synthetic cards for orphan events. */
+function cardsFor(run){
+  const cards=new Map();
+  for(const a of S.agents.values()) if(a.runId===run) cards.set(a.id,{...a,ev:[]});
+  const evs=[...S.events.values()].filter(e=>e.runId===run).sort((a,b)=>ms(a.seq||a.ts)-ms(b.seq||b.ts));
+  for(const e of evs){
+    let c=e.agentRunId&&cards.get(e.agentRunId);
+    if(!c&&e.agent&&e.agent!=="orchestrator"){ // agent's own step events (local mode): attach to latest card of that agent type
+      const t=ms(e.seq||e.ts);let best=null;
+      for(const x of cards.values()) if(x.agent===e.agent&&!x.synthetic&&ms(x.startedAt)<=t+2000&&(!best||ms(x.startedAt)>ms(best.startedAt))) best=x;
+      c=best;
+    }
+    if(!c){const id=e.agentRunId||run+"--"+(e.agent||"orchestrator");c=cards.get(id);if(!c){c={id,runId:run,agent:e.agent||"orchestrator",status:e.agent==="orchestrator"||!e.agent?"running":"done",synthetic:true,startedAt:e.ts,ev:[]};cards.set(id,c)}}
+    c.ev.push(e);
+  }
+  for(const c of cards.values()){const r=S.runs.get(run);if(c.agent==="orchestrator"&&r)c.status=r.status==="done"?"done":r.status==="blocked"?"failed":"running"}
+  return [...cards.values()];
+}
+
+function renderRuns(){
+  const runs=[...S.runs.values()].sort((a,b)=>ms(b.updatedAt)-ms(a.updatedAt));
+  if(!S.sel||!S.runs.has(S.sel))S.sel=runs[0]?.id||null;
+  $("runSel").innerHTML=runs.length?runs.map(r=>`<option value="${esc(r.id)}"${r.id===S.sel?" selected":""}>${esc(r.title||r.feature||r.id)} — ${esc(r.status||"")}</option>`).join(""):"<option>No runs yet</option>";
+}
+
+function renderHero(){
+  const r=S.runs.get(S.sel);
+  $("runTitle").textContent=r?(r.title||r.feature||r.id):"No run selected";
+  const st=r?.status||"—";$("runStatus").textContent=st;$("runStatus").className="pill "+st;
+  const epic=safeUrl(r?.epicUrl);
+  $("runMeta").innerHTML=r?[r.repo&&`<span>${esc(r.repo)}</span>`,epic&&`<a href="${esc(epic)}" target="_blank" rel="noopener">Epic issue ↗</a>`,`<span>Updated ${esc(ago(r.updatedAt))}</span>`,S.sample&&"<span>Sample data</span>"].filter(Boolean).join(""):"";
+  const pi=r?(r.status==="done"?PHASES.length:Math.max(0,PHASES.findIndex(p=>p[0]===r.phase))):-1;
+  const gw=r?.status==="waiting"&&r.gate?String(r.gate).slice(0,2):null;
+  $("track").innerHTML=PHASES.map(([k,label,g],i)=>{
+    const cls=i<pi?"done":i===pi?"cur":"";
+    const sig=g?`<div class="sig ${gw===g?"wait":i<pi?"ok":""}" title="${g}"><i></i><span>${g}</span></div>`:"";
+    return `<div class="st ${cls}"><span class="dot"></span><b>${label}</b>${sig}</div>`}).join("");
+  const al=$("alert");
+  if(r&&(r.status==="waiting"||r.status==="blocked")){
+    al.className="alert on";
+    al.innerHTML=`<strong>${r.status==="waiting"?"Waiting for you":"Blocked"}</strong><span>${esc(r.gate||"Needs attention")}</span>${epic?`<a href="${esc(epic)}" target="_blank" rel="noopener">Open epic ↗</a>`:""}`;
+  } else al.className="alert";
+}
+
+function renderGrid(){
+  const has=S.runs.size>0;$("empty").hidden=has;
+  if(!has){$("grid").innerHTML="";return}
+  let cards=cardsFor(S.sel);
+  if(S.filter!=="all")cards=cards.filter(c=>S.filter==="failed"?["failed","escalated"].includes(c.status):c.status===S.filter);
+  const rank={running:0,escalated:1,failed:2,done:3};
+  cards.sort((a,b)=>(rank[a.status]??4)-(rank[b.status]??4)||ms(b.startedAt)-ms(a.startedAt));
+  S.cards=new Map(cards.map(c=>[c.id,c]));
+  $("grid").innerHTML=cards.length?cards.map(c=>{
+    const last=[...c.ev].reverse().find(e=>e.type!=="tool")||c.ev[c.ev.length-1];
+    const tools=c.ev.filter(e=>e.type==="tool").length;
+    const model=String(c.model||"").toLowerCase();
+    return `<button class="card ${esc(c.status)}" data-id="${esc(c.id)}">
+      <div class="ch"><h3>${esc(pretty(c.agent))}</h3>${model?`<span class="chip ${esc(model)}">${esc(model)}</span>`:""}</div>
+      <div class="ch"><span class="lamp ${esc(c.status)}"><i></i>${esc(c.status||"")}</span><span class="mut" style="font-size:13px">${esc([c.phase,c.ticket].filter(Boolean).join(" · "))}</span></div>
+      <div class="last">${esc(last?.message||c.task||c.summary||"No activity yet")}</div>
+      <div class="foot"><span>${c.ev.length-tools} steps · ${tools} tool calls</span><span>${esc(ago(last?.ts||c.updatedAt||c.startedAt))}</span></div>
+    </button>`}).join(""):`<div class="empty">No ${S.filter==="all"?"":esc(S.filter)+" "}agents in this run.</div>`;
+}
+
+function renderDrawer(){
+  const c=S.open&&S.cards?.get(S.open); if(!c)return;
+  $("dTitle").textContent=pretty(c.agent);
+  $("dMeta").textContent=[c.status,c.model,c.phase,c.ticket,c.startedAt&&"started "+hms(c.startedAt)].filter(Boolean).join(" · ");
+  const sum=c.summary||c.task;$("dSum").hidden=!sum;$("dSum").textContent=sum||"";
+  const show=$("showTools").checked;
+  const ev=[...c.ev].reverse().filter(e=>show||e.type!=="tool");
+  $("feed").innerHTML=ev.length?ev.map(e=>{const l=safeUrl(e.link);return `<div class="ev ${esc(e.type)}${e.ok===false?" bad":""}"><time>${esc(hms(e.ts||e.seq))}</time><span class="ic"></span><span class="m">${esc(e.message)}${l?` <a href="${esc(l)}" target="_blank" rel="noopener">link ↗</a>`:""}</span></div>`}).join(""):`<p class="mut">No activity recorded yet.</p>`;
+}
+
+function render(){renderRuns();renderHero();renderGrid();renderDrawer()}
+let raf=0;const schedule=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
+
+function openDrawer(id){S.open=id;renderDrawer();$("drawer").classList.add("on");$("scrim").classList.add("on");$("drawer").setAttribute("aria-hidden","false");$("dClose").focus()}
+function closeDrawer(){S.open=null;$("drawer").classList.remove("on");$("scrim").classList.remove("on");$("drawer").setAttribute("aria-hidden","true")}
+
+$("grid").addEventListener("click",e=>{const c=e.target.closest(".card");if(c)openDrawer(c.dataset.id)});
+$("dClose").addEventListener("click",closeDrawer);$("scrim").addEventListener("click",closeDrawer);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDrawer()});
+$("showTools").addEventListener("change",renderDrawer);
+$("runSel").addEventListener("change",e=>{S.sel=e.target.value;try{localStorage.setItem("sdlc.sel",S.sel)}catch(x){}closeDrawer();render()});
+document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{S.filter=b.dataset.f;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderGrid()}));
+setInterval(schedule,15000); // keep "x ago" fresh
+
+/* Sample run, client-side only, for a first look. */
+$("sampleBtn").addEventListener("click",()=>{
+  S.sample=true;const t0=Date.now()-38*60000,R="sample--price-alerts",T=m=>new Date(t0+m*60000).toISOString();
+  const recs=[["run",R,{title:"Price alerts",repo:"you/game-wishlist",phase:"review",status:"waiting",gate:"G4 PR merge — T-2 (#22)",updatedAt:T(37)}],
+  ["agent","a1",{runId:R,agent:"sdlc-architect",model:"opus",phase:"plan",status:"done",startedAt:T(2),summary:"6 tickets covering 9 ACs. T-1 is a walking skeleton."}],
+  ["agent","a2",{runId:R,agent:"sdlc-scribe",model:"haiku",phase:"plan",status:"done",startedAt:T(14),summary:"Created #21–#26, labels and milestone."}],
+  ["agent","a3",{runId:R,agent:"sdlc-implementer",model:"sonnet",phase:"build",ticket:"T-2",status:"done",startedAt:T(18),summary:"Threshold check + 6 tests. PR #22."}],
+  ["agent","a4",{runId:R,agent:"sdlc-reviewer",model:"sonnet",phase:"review",ticket:"T-2",status:"done",startedAt:T(31),summary:"pass — 0 Critical, 0 Major, 2 Nits."}],
+  ["agent","a5",{runId:R,agent:"sdlc-implementer",model:"opus",phase:"build",ticket:"T-3",status:"running",startedAt:T(33),task:"Escalated: T-3 email digest (2 sonnet attempts failed)"}]];
+  recs.forEach(r=>fold({kind:r[0],id:r[1],data:r[2]}));
+  const ev=[[R+"--orchestrator",1,"phase","Plan phase started"],["a1",3,"step","Read repo: TypeScript + Node 22, Vitest"],["a1",9,"step","plan.md drafted: 6 tickets"],[R+"--orchestrator",12,"gate","G3 Ticket plan approved"],["a2",15,"step","6 ticket issues created"],["a3",19,"tool","Read src/alerts/check.ts"],["a3",21,"step","Tests written: 6 failing as expected"],["a3",24,"tool","$ npm test"],["a3",27,"step","All 118 tests pass"],["a3",29,"step","PR #22 opened"],["a4",32,"tool","$ gh pr diff 22"],["a4",34,"step","Verdict: pass"],[R+"--orchestrator",35,"escalate","T-3 failed twice on sonnet — escalating to opus"],["a5",36,"tool","Read src/digest/send.ts"],["a5",37,"step","Reproduced the timezone bug in a failing test"],[R+"--orchestrator",37,"gate","Waiting for you: merge PR #22"]];
+  ev.forEach(([a,m,type,msg],i)=>fold({kind:"event",id:"s"+i,data:{runId:R,agentRunId:a,agent:a.endsWith("orchestrator")?"orchestrator":S.agents.get(a).agent,type,message:msg,ts:T(m),seq:t0+m*60000+i,link:msg.includes("#22")?"https://github.com/":null}}));
+  S.sel=R;render();
+});
+
+/* Data sources: local feed (served by serve.py) or the artifact database. */
+async function local(){
+  let off=0,fails=0;
+  const tick=async()=>{
+    try{const r=await fetch("feed?offset="+off,{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();
+      if(j.reset&&off){S.runs.clear();S.agents.clear();S.events.clear()}
+      j.records.forEach(fold);off=j.offset;fails=0;setConn(true,"Live · local feed");if(j.records.length)schedule();
+    }catch(e){if(++fails>2)setConn(false,"Local feed unreachable — is serve.py running?")}
+    setTimeout(tick,1500);
+  };tick();
+}
+async function online(){
+  const timer=setTimeout(()=>setConn(false,"Still connecting…"),10000);
+  const db=await window.claude.use("db");
+  if(!db){clearTimeout(timer);setConn(false,"Database unavailable — sign in to Claude to view");return}
+  const fail=()=>{clearTimeout(timer);setConn(false,"Couldn't read data")};
+  /* state/: append-only run and agent records, folded in seq order (later fields win). */
+  db.collection("state").orderBy("seq").onSnapshot(snap=>{
+    clearTimeout(timer);S.runs.clear();S.agents.clear();
+    snap.docs.map(d=>d.data()).sort((a,b)=>(a.seq||0)-(b.seq||0)).forEach(fold);
+    setConn(true,"Live");schedule();
+  },fail);
+  /* events/: one document per event, newest 2000. */
+  db.collection("events").orderBy("seq","desc").limit(2000).onSnapshot(snap=>{
+    clearTimeout(timer);S.events.clear();
+    snap.docs.forEach(d=>fold({kind:"event",id:d.id,data:d.data()}));
+    setConn(true,"Live");schedule();
+  },fail);
+}
+render();
+if(window.claude&&typeof window.claude.use==="function")online();else local();
+}
+</script>
+</body>
+</html>
