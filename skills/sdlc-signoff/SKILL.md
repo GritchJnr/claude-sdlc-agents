@@ -30,4 +30,4 @@ Only an explicit sign-off from the user counts — never infer it from silence, 
 
 ## 4. Close
 
-On sign-off: the scribe posts "✅ Signed off by <user> on <date>" on the epic, ticks G5, closes the milestone and the epic. Log the run `done` (and `deactivate` in local mode). Wrap up in three lines: what shipped, version, follow-ups.
+On sign-off: the scribe posts "✅ Signed off by <user> on <date>" on the epic, ticks G5, closes the milestone and the epic. Set the run state to `done`. Wrap up in three lines: what shipped, version, follow-ups.

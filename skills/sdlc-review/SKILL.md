@@ -21,7 +21,7 @@ Dispatch `sdlc-reviewer` (a fresh run every time — never the agent that wrote 
 
 ## 3. Gate G4 — PR merge
 
-On `pass`: set status `awaiting-merge`, log the gate, and present: PR link, ticket, AC coverage table, test result, Minor/Nit findings (which the user can accept or turn into follow-up issues). **The user merges.** Never merge, approve, or enable auto-merge on their behalf.
+On `pass`: set status `awaiting-merge` and present: PR link, ticket, AC coverage table, test result, Minor/Nit findings (which the user can accept or turn into follow-up issues). **The user merges.** Never merge, approve, or enable auto-merge on their behalf.
 
 When the user says it's merged, confirm with `gh pr view <n> --json state,mergedAt`, set the ticket `merged`, and return to `sdlc-build` for the next ticket. If they want changes instead, feed their notes into the fix loop.
 
