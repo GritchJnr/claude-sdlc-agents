@@ -20,7 +20,6 @@ The epic issue is the single source of truth for a run. Anything needed to resum
 ## Links
 - Docs: `docs/sdlc/<feature>/` · Docs PR: <#n or —>
 - Milestone: <name>
-- Dashboard: <url or —>
 
 ## Tickets
 | Ticket | Issue | PR | Status |
@@ -42,5 +41,4 @@ The epic issue is the single source of truth for a run. Anything needed to resum
 
 1. Find the epic: by number, or `gh issue list --label sdlc:epic --state open`.
 2. Parse the `sdlc-state` JSON. If the epic shows `waiting` at a gate, re-present the gate summary rather than re-doing work.
-3. Pick the logging mode again (`logging.md`) — a new session may be a new workspace — and in Claude Code run `sdlc_log.py activate`. Send one `run` update with the current phase, status and gate so the dashboard is current.
-4. Re-check reality before continuing: PR merge state (`gh pr view`), issue states, and the branch list can be newer than the state block. Reality wins; correct the state block at the next phase boundary.
+3. Re-check reality before continuing: PR merge state (`gh pr view`), issue states, and the branch list can be newer than the state block. Reality wins; correct the state block at the next phase boundary.

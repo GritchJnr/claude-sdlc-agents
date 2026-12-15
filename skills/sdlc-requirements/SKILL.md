@@ -9,7 +9,7 @@ metadata:
 
 Goal: a `spec.md` precise enough that every acceptance criterion can later be proven by a test or a concrete check.
 
-If invoked on its own (not from `/sdlc`), do steps 1–3 and skip logging, the epic and the gate; just show the spec.
+If invoked on its own (not from `/sdlc`), do steps 1–3 and skip the epic and the gate; just show the spec.
 
 ## 1. Interview the user (do this yourself — no agent)
 

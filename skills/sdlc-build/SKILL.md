@@ -20,9 +20,9 @@ Repeat until every ticket is `merged`:
    - `TICKET`: issue number and its body (`gh issue view <n>`)
    - `BRANCH`: `sdlc/<feature>/t-<n>-<short-slug>`
    - `INPUTS`: `DOCS/spec.md`, `DOCS/design.md`, relevant ADRs
-   - Set ticket status `building`; log the agent record.
+   - Set ticket status `building`.
 3. **On `done`:** set status `review`, then follow the `sdlc-review` skill for that PR.
-4. **On `failed`:** increment `failures[T-n]`. Below `escalateAfterFailures`, re-dispatch on the same model with `PRIOR ATTEMPTS`. At the threshold, re-dispatch the same agent with `model: <escalationModel>` and full `PRIOR ATTEMPTS` (see Escalation in the sdlc skill). If that fails too, mark the ticket `blocked`, log it, and bring it to the user with the evidence. Continue with other ready tickets meanwhile.
+4. **On `failed`:** increment `failures[T-n]`. Below `escalateAfterFailures`, re-dispatch on the same model with `PRIOR ATTEMPTS`. At the threshold, re-dispatch the same agent with `model: <escalationModel>` and full `PRIOR ATTEMPTS` (see Escalation in the sdlc skill). If that fails too, mark the ticket `blocked` and bring it to the user with the evidence. Continue with other ready tickets meanwhile.
 5. **On `blocked`** (the implementer says the design or ticket is wrong): don't retry. Bring it to the user; if they agree the design must change, run a short design revision with the architect and a docs PR, then continue.
 
 ## Between tickets

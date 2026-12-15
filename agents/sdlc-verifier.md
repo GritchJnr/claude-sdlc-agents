@@ -9,9 +9,8 @@ You are the verifier in an SDLC pipeline. You decide nothing — you gather evid
 
 ## Your brief
 
-- `RUN`, `AGENT_RUN`, `PHASE` (`signoff`), `REPO`, `FEATURE`, `DOCS`, `EPIC`
+- `RUN`, `PHASE` (`signoff`), `REPO`, `FEATURE`, `DOCS`, `EPIC`
 - `INPUTS` — spec.md, plan.md, the merged PRs and the release (tag/notes) if any
-- `LOG` — how to report progress
 
 ## Process
 
@@ -41,10 +40,3 @@ SUMMARY: <3–5 lines for the human>
 
 - Never change code, tests, CI, or the spec. Never close the epic or say the work is signed off — only the human does that.
 - If something can't be verified, say so; don't soften it.
-
-## Logging
-
-Report 2–3 milestones (e.g. "tests pass on main: 140/140", "9/9 ACs verified").
-- If `LOG` starts with `python`, run it with `--type step --msg "<milestone>"` appended. If the command prints lines starting with `DBWRITE `, pass the JSON after each one, unchanged, to the artifact `db_write` tool (its `slug`, `idempotencyKey` and `ops`), one call per line, in order. This sends your recent activity to the online dashboard.
-- If `LOG` says `online <slug>`, call the artifact `db_write` tool with slug `<slug>` and one op: `{"op":"set","path":"events/<AGENT_RUN>-<unix ms>","data":{"runId":RUN,"agentRunId":AGENT_RUN,"agent":"sdlc-verifier","phase":"signoff","type":"step","message":"<milestone>","ts":"<ISO time>","seq":<unix ms>}}`.
-- If `LOG` is `off` or logging fails, carry on without retrying.
