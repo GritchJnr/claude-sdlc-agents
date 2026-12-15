@@ -2,6 +2,77 @@
 
 Takes an idea through requirements → design → plan → build → review → release → sign-off. An orchestrator dispatches specialist agents and stops at your gates. All state lives in a GitHub epic issue, so a run can be resumed from any session or device.
 
+## Architecture
+
+The `/sdlc` skill is the orchestrator. For each phase it reads that phase's skill, dispatches agents with a brief, then stops at a human gate. Run state lives in the GitHub epic issue, written only through the scribe.
+
+```mermaid
+flowchart TD
+    U([You]) -->|/sdlc start, resume, status, approve| O["/sdlc orchestrator<br/>config/sdlc.json · references/briefs.md, state.md"]
+    O -.->|state, via scribe| E[(GitHub epic issue)]
+
+    O --> P0["Setup"] --> S0[scribe: create-epic]
+    S0 --> P1
+
+    subgraph P1["1 Requirements · skill: sdlc-requirements"]
+        direction LR
+        I1["orchestrator interviews you<br/>(no agent)"] --> A1[architect: spec.md] --> S1[scribe: docs-pr]
+    end
+    P1 --> G1{{"G1 Spec approved<br/>answer in chat"}}
+
+    G1 --> P2
+    subgraph P2["2 Design · skill: sdlc-design"]
+        direction LR
+        A2[architect: design.md + ADRs] --> S2[scribe: docs-pr]
+    end
+    P2 --> G2{{"G2 Design approved<br/>you merge the docs PR"}}
+
+    G2 --> P3
+    subgraph P3["3 Plan · skill: sdlc-plan"]
+        direction LR
+        A3[architect: plan.md] --> S3[scribe: plan PR]
+    end
+    P3 --> G3{{"G3 Ticket plan approved<br/>you merge the plan PR"}}
+    G3 --> S3b[scribe: create-tickets]
+
+    S3b --> P4
+    subgraph LOOP["Per ticket, in dependency order"]
+        P4["4 Build · skill: sdlc-build<br/>implementer: one ticket, tests first, opens PR"]
+        P5["5 Review · skill: sdlc-review<br/>reviewer: fresh run per PR"]
+        P4 -->|done| P5
+        P5 -->|changes needed, up to maxFixRounds| P4
+        P4 -.->|failed twice| ESC["same implementer re-run on opus"]
+        ESC -.-> P4
+    end
+    P5 -->|pass| G4{{"G4 PR merge<br/>you merge each PR"}}
+    G4 -->|next ready ticket| P4
+    G4 -->|all tickets merged| P6
+
+    subgraph P6["6 Release · skill: sdlc-release"]
+        direction LR
+        S6[scribe: changelog, release notes] --> I6["implementer: CI/CD if needed"] --> A6["architect: runbook if needed"]
+    end
+    P6 -->|release PR goes through review and G4| P7
+
+    subgraph P7["7 Sign-off · skill: sdlc-signoff"]
+        direction LR
+        V[verifier: AC evidence] --> S7[scribe: signoff PR]
+    end
+    P7 --> G5{{"G5 Final sign-off<br/>you say sign off"}}
+    G5 --> DONE([Scribe closes milestone and epic])
+```
+
+| Phase | Skill | Agents, in order | Gate |
+|---|---|---|---|
+| 0 Setup | `sdlc` | scribe | none |
+| 1 Requirements | `sdlc-requirements` | you (interview), architect, scribe | G1 |
+| 2 Design | `sdlc-design` | architect, scribe | G2 |
+| 3 Plan | `sdlc-plan` | architect, scribe (plan PR, then issues) | G3 |
+| 4 Build | `sdlc-build` | implementer | none |
+| 5 Review | `sdlc-review` | reviewer, implementer (fixes) | G4 |
+| 6 Release | `sdlc-release` | scribe, implementer and architect when needed | G4 |
+| 7 Sign-off | `sdlc-signoff` | verifier, scribe | G5 |
+
 ## Gates (you decide)
 
 | Gate | When | How you approve |
