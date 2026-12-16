@@ -204,6 +204,9 @@ module SdlcSources
       line.split(/(`+[^`\n]*?`+)/).each_with_index.map do |piece, i|
         next piece if i.odd?
         piece = piece.gsub(/<(?!(?:https?|mailto):[^\s>]*>)(?=[A-Za-z\/!?])/, "&lt;")
+        # kramdown attribute lists ({: ...}, {:ref: ...}, {::ext}) could add
+        # live attributes or extensions; backslash-escape so they show as text.
+        piece = piece.gsub(/(?<!\\)\{(?=:)/, "\\\\{")
         piece = piece.gsub(/(?<!\\)\|/, "\\\\|") unless tables[n]
         piece
       end.join
@@ -237,14 +240,23 @@ module SdlcSources
     end
   end
 
+  # Defence in depth: whatever kramdown emits, no inline handler or style
+  # attribute may survive into the page.
+  def strip_unsafe_attributes(html)
+    html.gsub(/<[a-zA-Z][^<>]*>/) do |tag|
+      tag.gsub(/\s+(?:on[a-zA-Z]+|style)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, "")
+    end
+  end
+
   def render_skill(root, phase, repo_url)
     rel = skill_path(phase)
     md = strip_front_matter(read_file(root, rel))
     html = Kramdown::Document.new(
       escape_source_html(md),
-      input: "GFM", smart_quotes: %w[apos apos quot quot], typographic_symbols: {}, hard_wrap: false
+      input: "GFM", smart_quotes: %w[apos apos quot quot], typographic_symbols: {}, hard_wrap: false,
+      header_offset: 1
     ).to_html
-    rewrite_links(html, File.dirname(rel), repo_url)
+    rewrite_links(strip_unsafe_attributes(html), File.dirname(rel), repo_url)
   end
 
   class Generator < Jekyll::Generator

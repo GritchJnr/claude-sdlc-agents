@@ -52,6 +52,36 @@ Opening <b>bold</b> & <script>alert(1)</script> text with {{ 7 | plus: 1 }} and 
 \`\`\`
 <script>in-code</script> {{ code }}
 \`\`\`
+
+## Attribute lists
+
+Block paragraph
+{: onclick="alert(2)"}
+
+An *em*{: onmouseover="alert(3)"} span.
+
+[x](http://a.example/){: onclick="y"} link.
+
+{: #evil style="color:red"}
+Styled paragraph.
+
+{:ref: onclick="x"}
+
+Term using ref
+: Definition text
+
+{::nomarkdown}<script>nm()</script>{:/nomarkdown}
+
+Entity [ent](&#106;avascript:alert(4)) link.
+
+[r]: javascript:alert(5)
+
+Ref style [r] link.
+
+Code span \`{: onclick="keep"}\` stays.
+\`\`\`
+{: onclick="fenced"}
+\`\`\`
 `;
 
 const inj = buildWith((dir) => {
@@ -95,4 +125,36 @@ test("links: relative links become GitHub blob URLs resolved against the skill d
   assert.ok(page.includes(`href="${b}/skills/sdlc/SKILL.md"`), page);
   assert.ok(page.includes('href="https://example.com/a"'));
   assert.ok(page.includes('href="#top"'));
+});
+
+const body = page.slice(page.indexOf('class="skill-body"'));
+
+test("injection: kramdown attribute lists never add attributes to elements", () => {
+  const tags = body.match(/<[a-zA-Z][^<>]*>/g) || [];
+  assert.ok(tags.length > 10);
+  for (const t of tags) {
+    assert.doesNotMatch(t, /\son[a-z]+\s*=/i, `event handler in ${t}`);
+    assert.doesNotMatch(t, /\sstyle\s*=/i, `style in ${t}`);
+    assert.doesNotMatch(t, /\sid="evil"/i, `id in ${t}`);
+  }
+});
+
+test("injection: attribute-list text stays visible as literal text", () => {
+  assert.match(body, /\{: onclick=(&quot;|")alert\(2\)(&quot;|")\}/);
+  assert.match(body, /\{: onmouseover=/);
+  assert.match(body, /\{: onclick=(&quot;|")y(&quot;|")\}/);
+  assert.match(body, /\{: #evil style=/);
+  assert.match(body, /\{:ref: onclick=/);
+  assert.match(body, /\{::nomarkdown\}/);
+});
+
+test("injection: code spans and fenced blocks keep attribute-list text verbatim", () => {
+  assert.match(body, /<code>\{: onclick=(&quot;|")keep(&quot;|")\}<\/code>/);
+  assert.match(body, /\{: onclick=(&quot;|")fenced(&quot;|")\}/);
+});
+
+test("injection: entity-encoded scheme, reference definition and nomarkdown are neutralised", () => {
+  assert.doesNotMatch(body, /href="javascript:/i);
+  assert.doesNotMatch(body, /<script/i);
+  assert.doesNotMatch(body, /nm\(\)<\/script>/i);
 });
