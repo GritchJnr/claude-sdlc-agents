@@ -1,6 +1,6 @@
 # Spec: GitHub Pages showcase site for the sdlc plugin
 
-Status: Draft (rev 2, open questions resolved) · Epic: #3 · Run: `claude-sdlc-agents--pages-showcase`
+Status: Approved at G2, amended at G3 planning (rev 3: marketplace install, G5 date timing) · Epic: #3 · Run: `claude-sdlc-agents--pages-showcase`
 
 ## Problem
 The `sdlc` plugin (README.md) is in a private repo with no public face. The user wants a link on their CV that lets potential employers grasp what the plugin does in a few minutes and see proof it works: a real, linked run. Free GitHub plans only publish Pages from public repos, so the user makes the repo public (before the build phase), after a lightweight scrub confirms it holds no work/internal references.
@@ -24,7 +24,7 @@ The `sdlc` plugin (README.md) is in a private repo with no public face. The user
 - Analytics or tracking of any kind.
 - Custom domain.
 - Changing repo visibility as a run action. The user makes the repo public themselves, after reading the scrub report and before the build phase's CI link check has to pass.
-- Changes to plugin behaviour (`agents/`, `skills/`, `config/` content), other than fixes the scrub requires.
+- Changes to plugin behaviour (`agents/`, `skills/`, `config/` content), other than fixes the scrub requires. One new plugin file is in scope: `.claude-plugin/marketplace.json`, so readers can install through the plugin marketplace (G2 decision); it lists the existing plugin and changes no behaviour.
 - Moving or publishing the SDLC docs; they stay in `docs/sdlc/pages-showcase/`.
 
 ## User stories
@@ -49,9 +49,9 @@ The `sdlc` plugin (README.md) is in a private repo with no public face. The user
 | AC-4 | A pipeline page shows the README's phase/gate flow as a rendered diagram (SVG in the DOM, not raw Mermaid text) and lists gates G1–G5 with "when" and "how you approve" matching the README Gates table. | test: page has `<svg>` in the diagram container and no visible text starting `flowchart`; gate rows match README table cell-for-cell |
 | AC-5 | There is exactly one page per phase 0–7 (8 pages). Each names its skill and agents and gate as in the README phase table, and includes the body of the matching `skills/<skill>/SKILL.md`. | test: 8 pages exist; for each, README row values and a SKILL.md excerpt (first non-front-matter paragraph) appear in the page |
 | AC-6 | There is exactly one page per file in `agents/*.md` (5 today). Each shows the agent's model from `config/sdlc.json`, its `description` front matter, and the agent file body. | test: page count == `ls agents/*.md \| wc -l`; model string and a body excerpt present per page |
-| AC-7 | A walkthrough page for run `claude-sdlc-agents--pages-showcase` links to: epic #3, `spec.md`, `design.md`, every ADR created by this run, `plan.md`, every ticket issue, every ticket PR, and the sign-off report, and shows each gate G1–G5 with the date it passed. | manual at sign-off: compare link list against `gh issue list --milestone`/`gh pr list` for the run; every artefact present (count match) |
+| AC-7 | A walkthrough page for run `claude-sdlc-agents--pages-showcase` links to: epic #3, `spec.md`, `design.md`, every ADR created by this run, `plan.md`, every ticket issue, every ticket PR, and the sign-off report, and shows each gate G1–G5 with the date it passed. | manual at sign-off: compare link list against `gh issue list --milestone`/`gh pr list` for the run; every artefact present (count match) and G1–G4 dates shown. The G5 date can only exist after G5, so a one-line follow-up PR adds it to `site/_data/walkthrough.yml` after the user's final sign-off; the orchestrator checks the live page shows it once that PR is merged. |
 | AC-8 | Every link on the walkthrough page to `github.com/GritchJnr/claude-sdlc-agents/...` returns HTTP 200 to an unauthenticated request. (The user makes the repo public before the build phase, so this holds from then on.) | pipeline: AC-14 link check covers it; manual at sign-off: `curl -o /dev/null -w '%{http_code}'` per link, all 200 |
-| AC-9 | A quick-start page lists the requirements from the README (`gh` signed in with repo scope), the install command(s) for the plugin, and the first commands (`/sdlc start "idea"`, `/sdlc status`, `/sdlc resume`). Every shell command on the page is in a code block. | test: string match per item; manual: follow steps in a fresh Claude Code session, plugin's `/sdlc status` is recognised |
+| AC-9 | A quick-start page lists the requirements from the README (`gh` signed in with repo scope), the marketplace install commands (`/plugin marketplace add GritchJnr/claude-sdlc-agents`, then `/plugin install <plugin>@<marketplace>` with both names taken from `.claude-plugin/marketplace.json`), optionally the clone + `claude --plugin-dir` fallback, and the first commands (`/sdlc start "idea"`, `/sdlc status`, `/sdlc resume`). Every shell or slash command on the page is in a code block. `.claude-plugin/marketplace.json` exists and passes `claude plugin validate .`. | test: string match per item; manual: `claude plugin validate .` passes, then in a fresh Claude Code session run the two marketplace commands and confirm `/sdlc status` is recognised |
 | AC-10 | At a 400px-wide viewport, on every page, `document.documentElement.scrollWidth <= 400` (no horizontal scroll), and body text is ≥ 16px computed font size. Code blocks and the diagram may scroll inside their own container. | pipeline: headless browser script over every page, 0 failures |
 | AC-11 | Content from repo sources is pulled at build time, not duplicated: no file under `site/` contains a copy of any paragraph (≥ 80 chars) from README.md, `agents/*.md` or `skills/*/SKILL.md`. | pipeline: duplicate-paragraph check script, 0 matches |
 | AC-12 | Given a one-word change to the `description` in `agents/sdlc-scribe.md` (or a value in `config/sdlc.json`), when the site is rebuilt with no edit under `site/`, then the changed text appears on the matching page. Adding a new `agents/<x>.md` produces a new agent page with no edit under `site/`. | test: CI or scripted check on a temp branch; diff of built page shows the change |
@@ -72,7 +72,7 @@ The `sdlc` plugin (README.md) is in a private repo with no public face. The user
 | NFR-3 | Mobile | No horizontal scroll at 400px (AC-10). |
 | NFR-4 | Privacy | No analytics, tracking scripts or third-party cookies: built HTML contains 0 `<script>` tags from analytics domains; 0 cookies set on page load. |
 | NFR-5 | Maintainability | Site content in sync with source by construction (AC-11, AC-12); no manual step to publish beyond merging to `main`. |
-| NFR-6 | Isolation | Site build and checks touch only `site/` and `.github/workflows/`; plugin files are read, not modified, by the build. |
+| NFR-6 | Isolation | Site build and checks touch only `site/` and `.github/workflows/`; plugin files are read, not modified, by the build. The one exception to "no new plugin files" is the hand-written `.claude-plugin/marketplace.json` (added once by a ticket, never written by the build). |
 
 ## Assumptions
 - The scrub is a lightweight confirmation (AC-17–AC-20); a pre-check on 2026-12-16 found 0 pattern matches in history (excluding `docs/sdlc/`). If a check ever finds a match, the report says so and the orchestrator takes it to the user; nothing is rewritten or force-pushed automatically (OQ-4, resolved). No secret scanner is required.
@@ -80,7 +80,7 @@ The `sdlc` plugin (README.md) is in a private repo with no public face. The user
 - ASSUMPTION: `.code-review-graph/` is local tooling. It is already self-ignored (`.code-review-graph/.gitignore` contains `*`) and has never been committed; the scrub only verifies that. (confirm at G1)
 - ASSUMPTION: The walkthrough is a living page: it is created early with links to artefacts that exist and is completed during release/sign-off, when all PRs and the sign-off report exist. AC-7 is checked at sign-off. (confirm at G1)
 - ASSUMPTION: "Phase pages" means the 8 rows of the README phase table (0 Setup to 7 Sign-off); Setup maps to the `sdlc` orchestrator skill.
-- ASSUMPTION: Install steps reflect how the plugin is installed today; if there is no marketplace entry, the quick start documents installing from the GitHub repo.
+- Install (G2 decision): the repo gains `.claude-plugin/marketplace.json`, so the quick start documents `/plugin marketplace add GritchJnr/claude-sdlc-agents` then `/plugin install`; the clone + `--plugin-dir` route may be shown as a fallback.
 - ASSUMPTION: The default Pages URL `gritchjnr.github.io/claude-sdlc-agents` (lower-case user) is correct for account `GritchJnr`.
 
 ## Risks
