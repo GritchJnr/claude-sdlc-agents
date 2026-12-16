@@ -111,3 +111,88 @@ test("data shape: gates yield G1-G5; requirements and mermaid are non-empty", ()
   assert.ok(d.readme.requirements.length > 0);
   assert.ok(d.readme.mermaid.trim().length > 0);
 });
+
+// ---- Phase pages (AC-5, AC-2) ----
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { repoRoot } from "./sources.mjs";
+
+const readmeText = readFileSync(join(repoRoot, "README.md"), "utf8");
+// Independent row parser: [{ number, name, slug, skill, agents, gate }].
+const phaseRows = readmeText
+  .split("\n")
+  .filter((l) => /^\|\s*\d+ /.test(l))
+  .map((l) => {
+    const [cell, skill, agents, gate] = l.split("|").slice(1, -1).map((c) => c.trim());
+    const [, number, name] = cell.match(/^(\d+)\s+(.*)$/);
+    return { number, name, slug: phases.find((p) => p.number === Number(number)).slug,
+      skill: skill.replace(/`/g, ""), agents, gate };
+  });
+
+const decode = (s) => s
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+const textOf = (html) => decode(html.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ");
+const norm = (s) => s.replace(/\s+/g, " ").trim();
+
+// First paragraph of a SKILL.md after front matter that is not a heading.
+function firstParagraph(skill) {
+  const body = readFileSync(join(repoRoot, "skills", skill, "SKILL.md"), "utf8")
+    .replace(/^---\n[\s\S]*?\n---\n/, "");
+  const block = body.split(/\n\s*\n/).map((b) => b.trim()).find((b) => b && !b.startsWith("#"));
+  return norm(block.replace(/[`*]/g, ""));
+}
+
+const phasePages = pages.filter((p) => /^\/claude-sdlc-agents\/phases\/[^/]+\/$/.test(p.route));
+
+test("AC-5: exactly 8 phase pages, one per README row", () => {
+  assert.equal(phaseRows.length, 8);
+  assert.equal(phasePages.length, 8);
+  assert.deepEqual(phasePages.map((p) => p.route.split("/")[3]).sort(), phaseRows.map((p) => p.slug).sort());
+});
+
+test("AC-5: each phase page shows its row's skill, agents, gate and the SKILL.md opening paragraph", () => {
+  for (const row of phaseRows) {
+    const html = read(join(outDir, "phases", row.slug, "index.html"));
+    const text = textOf(html);
+    assert.ok(text.includes(`Phase ${row.number}: ${row.name}`), `${row.slug}: title`);
+    assert.ok(text.includes(row.skill), `${row.slug}: skill`);
+    assert.ok(text.includes(row.agents), `${row.slug}: agents "${row.agents}"`);
+    assert.ok(text.includes(row.gate), `${row.slug}: gate`);
+    assert.ok(text.includes(firstParagraph(row.skill)), `${row.slug}: first SKILL.md paragraph`);
+  }
+});
+
+test("AC-5: SKILL.md front matter is not shown on the phase pages", () => {
+  for (const row of phaseRows) {
+    const html = read(join(outDir, "phases", row.slug, "index.html"));
+    assert.doesNotMatch(textOf(html), /metadata:|version: "/, `${row.slug}: front matter leaked`);
+  }
+});
+
+test("AC-5: phase pages link back to the phases index", () => {
+  for (const row of phaseRows) {
+    const html = read(join(outDir, "phases", row.slug, "index.html"));
+    assert.ok(hrefs(html).includes(`${baseUrl}/phases/`), `${row.slug}: no link to /phases/`);
+  }
+});
+
+test("AC-2: /phases/ links to all 8 phase pages and each link resolves to a built page", () => {
+  const html = read(join(outDir, "phases", "index.html"));
+  const links = hrefs(html);
+  for (const p of phaseRows) {
+    const href = `${baseUrl}/phases/${p.slug}/`;
+    assert.ok(links.includes(href), `/phases/ lacks ${href}`);
+    assert.ok(existsSync(join(outDir, "phases", p.slug, "index.html")));
+  }
+});
+
+test("AC-5: no relative links remain in phase pages (all point at GitHub blob URLs, the site, or an anchor)", () => {
+  for (const row of phaseRows) {
+    const html = read(join(outDir, "phases", row.slug, "index.html"));
+    const main = html.match(/<main[\s\S]*<\/main>/)[0];
+    for (const h of hrefs(main)) {
+      assert.ok(/^(https?:\/\/|#|mailto:)/.test(h) || h.startsWith(baseUrl + "/"), `${row.slug}: relative link ${h}`);
+    }
+  }
+});

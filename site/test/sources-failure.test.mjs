@@ -12,11 +12,12 @@ function buildWith(mutate, mutatePlugin) {
   try {
     cpSync(join(repoRoot, ".claude-plugin"), join(dir, ".claude-plugin"), { recursive: true });
     cpSync(join(repoRoot, "config"), join(dir, "config"), { recursive: true });
+    cpSync(join(repoRoot, "skills"), join(dir, "skills"), { recursive: true });
     mkdirSync(join(dir, "site"));
     for (const f of ["_config.yml", "Gemfile", "Gemfile.lock", "index.md"]) {
       cpSync(join(repoRoot, "site", f), join(dir, "site", f));
     }
-    for (const d of ["_plugins", "_layouts", "_includes", "_data", "assets"]) {
+    for (const d of ["_plugins", "_layouts", "_includes", "_data", "assets", "phases"]) {
       cpSync(join(repoRoot, "site", d), join(dir, "site", d), { recursive: true });
     }
     writeFileSync(join(dir, "README.md"), mutate(readme));

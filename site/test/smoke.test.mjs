@@ -20,3 +20,11 @@ test("stylesheet href starts with the base URL and the file exists", () => {
   const file = join(siteDir, "_site", m[1]);
   assert.ok(existsSync(file), `missing ${file}`);
 });
+
+import { listPages as _listPages, read as _read } from "./helpers.mjs";
+test("every built page has exactly one <h1>", () => {
+  for (const { file, route } of _listPages()) {
+    const n = (_read(file).match(/<h1[\s>]/gi) || []).length;
+    assert.equal(n, 1, `${route} has ${n} <h1> elements`);
+  }
+});
