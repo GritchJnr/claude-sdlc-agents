@@ -21,7 +21,9 @@ function buildWith(mutate) {
     }
     writeFileSync(join(dir, "README.md"), mutate(readme));
     const r = spawnSync("bundle", ["exec", "jekyll", "build", "--destination", "_site/claude-sdlc-agents"],
-      { cwd: join(dir, "site"), encoding: "utf8" });
+      { cwd: join(dir, "site"), encoding: "utf8",
+        // Use the real checkout's Gemfile and bundler config (CI installs gems under site/).
+        env: { ...process.env, BUNDLE_GEMFILE: join(repoRoot, "site", "Gemfile") } });
     return { status: r.status, out: (r.stdout || "") + (r.stderr || "") };
   } finally {
     rmSync(dir, { recursive: true, force: true });
