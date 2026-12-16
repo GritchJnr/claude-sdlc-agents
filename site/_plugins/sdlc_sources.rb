@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 require "json"
+require "cgi"
+require "pathname"
+require "kramdown"
+require "kramdown-parser-gfm"
 
 # Reads the plugin's own files from the repo root (read-only) and exposes them
 # as site.data.* (ADR 0001, design C2). Phase, agent and pipeline pages are
@@ -136,12 +140,136 @@ module SdlcSources
     data
   end
 
+  # ---- Phase pages -------------------------------------------------------
+
+  # Phase 0 (Setup) is documented by the orchestrator skill, "sdlc".
+  def skill_path(phase)
+    "skills/#{phase['skill']}/SKILL.md"
+  end
+
+  def strip_front_matter(text)
+    text.sub(/\A\uFEFF?---[ \t]*\r?\n.*?\r?\n---[ \t]*\r?\n/m, "")
+  end
+
+  TABLE_SEPARATOR = /\A\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*\z/
+
+  # Marks which lines sit inside fenced code blocks.
+  def fenced_flags(lines)
+    fence = nil
+    lines.map do |line|
+      m = line.match(/\A {0,3}(`{3,}|~{3,})/)
+      if m && fence.nil?
+        fence = m[1]
+        true
+      elsif m && m[1][0] == fence[0] && m[1].length >= fence.length && line.strip == m[1]
+        fence = nil
+        true
+      else
+        !fence.nil?
+      end
+    end
+  end
+
+  # Marks lines that belong to a real Markdown table (a run of pipe lines that
+  # includes a separator row). Pipes elsewhere are escaped so kramdown does not
+  # turn prose like "done | failed" into a table.
+  def table_flags(lines, fenced)
+    flags = Array.new(lines.length, false)
+    i = 0
+    while i < lines.length
+      if lines[i].include?("|") && !fenced[i]
+        j = i
+        j += 1 while j < lines.length && lines[j].include?("|") && !fenced[j]
+        if (i...j).any? { |k| lines[k].include?("-") && lines[k].match?(TABLE_SEPARATOR) && lines[k].include?("|") }
+          (i...j).each { |k| flags[k] = true }
+        end
+        i = j
+      else
+        i += 1
+      end
+    end
+    flags
+  end
+
+  # Source HTML must never reach the page: outside code, "<" that starts a tag,
+  # comment or declaration is escaped so kramdown shows it as text. Autolinks
+  # (<https://...>, <mailto:...>) are left alone.
+  def escape_source_html(md)
+    lines = md.lines
+    fenced = fenced_flags(lines)
+    tables = table_flags(lines, fenced)
+    lines.each_with_index.map do |line, n|
+      next line if fenced[n]
+      # Odd-indexed pieces are inline code spans and are kept verbatim.
+      line.split(/(`+[^`\n]*?`+)/).each_with_index.map do |piece, i|
+        next piece if i.odd?
+        piece = piece.gsub(/<(?!(?:https?|mailto):[^\s>]*>)(?=[A-Za-z\/!?])/, "&lt;")
+        piece = piece.gsub(/(?<!\\)\|/, "\\\\|") unless tables[n]
+        piece
+      end.join
+    end.join
+  end
+
+  SAFE_HREF = %r{\A(?:https?://|mailto:|#)}i
+
+  # Relative links resolve against the skill's directory and point at the file
+  # on GitHub. Anything with another scheme (javascript:, data:) is neutralised.
+  def rewrite_links(html, base_dir, repo_url)
+    html.gsub(/\b(href|src)="([^"]*)"/) do
+      attr = Regexp.last_match(1)
+      value = CGI.unescapeHTML(Regexp.last_match(2))
+      target =
+        if value.match?(SAFE_HREF)
+          value
+        elsif value.match?(/\A[a-z][a-z0-9+.\-]*:/i) || value.start_with?("//")
+          "#"
+        else
+          path, frag = value.split("#", 2)
+          resolved = Pathname.new(File.join(base_dir, path.to_s)).cleanpath.to_s
+          if resolved.start_with?("..") || resolved.start_with?("/")
+            "#"
+          else
+            url = "#{repo_url.to_s.chomp('/')}/blob/main/#{resolved}"
+            frag ? "#{url}##{frag}" : url
+          end
+        end
+      %(#{attr}="#{CGI.escapeHTML(target)}")
+    end
+  end
+
+  def render_skill(root, phase, repo_url)
+    rel = skill_path(phase)
+    md = strip_front_matter(read_file(root, rel))
+    html = Kramdown::Document.new(
+      escape_source_html(md),
+      input: "GFM", smart_quotes: %w[apos apos quot quot], typographic_symbols: {}, hard_wrap: false
+    ).to_html
+    rewrite_links(html, File.dirname(rel), repo_url)
+  end
+
   class Generator < Jekyll::Generator
     safe true
     priority :highest
 
     def generate(site)
       SdlcSources.load(site).each { |key, value| site.data[key] = value }
+      generate_phase_pages(site)
+    end
+
+    def generate_phase_pages(site)
+      root = SdlcSources.root_for(site)
+      site.data["readme"]["phases"].each do |phase|
+        html = SdlcSources.render_skill(root, phase, site.config["repo_url"])
+        page = Jekyll::PageWithoutAFile.new(site, site.source, "phases/#{phase['slug']}", "index.html")
+        page.content = html
+        page.data.merge!(
+          "layout" => "phase",
+          "title" => "Phase #{phase['number']}: #{phase['name']}",
+          "phase" => phase,
+          "render_with_liquid" => false
+        )
+        site.pages << page
+      end
     end
   end
 end
