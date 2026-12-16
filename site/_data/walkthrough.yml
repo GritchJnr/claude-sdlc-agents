@@ -1,0 +1,123 @@
+# Walkthrough of run claude-sdlc-agents--pages-showcase (ADR 0004).
+# Hand-edited. An empty url renders as plain text; an empty passed renders as pending.
+run: "claude-sdlc-agents--pages-showcase"
+epic_url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/3"
+gates:
+  - id: "G1"
+    name: "Spec approved"
+    passed: "2026-12-16"
+  - id: "G2"
+    name: "Design approved"
+    passed: "2026-12-16"
+  - id: "G3"
+    name: "Ticket plan approved"
+    passed: "2026-12-16"
+  - id: "G4"
+    name: "Tickets built and merged"
+    passed: ""
+  - id: "G5"
+    name: "Final sign-off"
+    passed: ""
+artefacts:
+  - kind: spec
+    label: "Specification"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/spec.md"
+  - kind: design
+    label: "Design"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/design.md"
+  - kind: adr
+    label: "ADR 0001: Jekyll generator reads repo sources"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0001-jekyll-generator-reads-repo-sources.md"
+  - kind: adr
+    label: "ADR 0002: Mermaid diagram rendered to SVG at build time"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0002-mermaid-build-time-svg.md"
+  - kind: adr
+    label: "ADR 0003: CI checks and workflow layout"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0003-ci-checks-and-workflow-layout.md"
+  - kind: adr
+    label: "ADR 0004: Walkthrough driven by a data file"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0004-walkthrough-from-data-file.md"
+  - kind: adr
+    label: "ADR 0005: Scrub as documented commands"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0005-scrub-as-documented-commands.md"
+  - kind: plan
+    label: "Ticket plan"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/plan.md"
+  - kind: plan
+    label: "Pre-public scrub report"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/scrub-report.md"
+  - kind: pr
+    label: "Docs PR #5 (spec, design, ADRs)"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/5"
+  - kind: pr
+    label: "Plan PR #6 (plan, scrub report)"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/6"
+  - kind: ticket
+    label: "T-1 issue #7: Walking skeleton"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/7"
+  - kind: ticket
+    label: "T-2 issue #8: Site shell, CSS and test harness"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/8"
+  - kind: ticket
+    label: "T-3 issue #9: Generator data layer + landing page"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/9"
+  - kind: ticket
+    label: "T-4 issue #10: Generated phase pages"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/10"
+  - kind: ticket
+    label: "T-5 issue #11: Generated agent pages"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/11"
+  - kind: ticket
+    label: "T-6 issue #12: Pipeline page with build-time Mermaid SVG"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/12"
+  - kind: ticket
+    label: "T-7 issue #13: Quick start page + marketplace.json"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/13"
+  - kind: ticket
+    label: "T-8 issue #14: Walkthrough page + initial walkthrough.yml"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/14"
+  - kind: ticket
+    label: "T-9 issue #15: Link check + Lighthouse CI gates"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/15"
+  - kind: ticket
+    label: "T-10 issue #16: Content-sync checks"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/16"
+  - kind: ticket
+    label: "T-11 issue #17: README, 404 page, route-list check"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/17"
+  - kind: pr
+    label: "T-1 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/18"
+  - kind: pr
+    label: "T-2 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/19"
+  - kind: pr
+    label: "T-3 pull request"
+    url: ""
+  - kind: pr
+    label: "T-4 pull request"
+    url: ""
+  - kind: pr
+    label: "T-5 pull request"
+    url: ""
+  - kind: pr
+    label: "T-6 pull request"
+    url: ""
+  - kind: pr
+    label: "T-7 pull request"
+    url: ""
+  - kind: pr
+    label: "T-8 pull request"
+    url: ""
+  - kind: pr
+    label: "T-9 pull request"
+    url: ""
+  - kind: pr
+    label: "T-10 pull request"
+    url: ""
+  - kind: pr
+    label: "T-11 pull request"
+    url: ""
+  - kind: signoff
+    label: "Sign-off report"
+    url: ""

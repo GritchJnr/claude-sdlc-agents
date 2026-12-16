@@ -1,0 +1,22 @@
+---
+layout: default
+---
+<h1>{{ page.title }}</h1>
+{{ content }}
+{% assign wt = site.data.walkthrough %}
+<p>Run <code>{{ wt.run }}</code> · <a href="{{ wt.epic_url }}">Epic #3</a></p>
+<h2>Gates</h2>
+<table class="gates">
+  <thead><tr><th scope="col">Gate</th><th scope="col">Name</th><th scope="col">Passed</th></tr></thead>
+  <tbody>
+  {% for g in wt.gates %}
+    <tr class="gate"><th scope="row">{{ g.id }}</th><td>{{ g.name }}</td><td>{% if g.passed and g.passed != "" %}{{ g.passed }}{% else %}pending{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<h2>Artefacts</h2>
+<ul class="artefacts">
+{% for a in wt.artefacts %}
+  <li class="artefact" data-kind="{{ a.kind }}">{% if a.url and a.url != "" %}<a href="{{ a.url }}">{{ a.label }}</a>{% else %}{{ a.label }} (pending){% endif %}</li>
+{% endfor %}
+</ul>
