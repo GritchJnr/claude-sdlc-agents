@@ -13,7 +13,8 @@ test("index.html is built under the base URL path", () => {
 
 test("stylesheet href starts with the base URL and the file exists", () => {
   const html = readFileSync(join(out, "index.html"), "utf8");
-  const m = html.match(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/);
+  const tag = [...html.matchAll(/<link\b[^>]*>/gi)].map((x) => x[0]).find((t) => /\brel="stylesheet"/i.test(t));
+  const m = tag && tag.match(/\bhref="([^"]+)"/i);
   assert.ok(m, "no stylesheet link found");
   assert.ok(m[1].startsWith("/claude-sdlc-agents/"), `href was ${m[1]}`);
   const file = join(siteDir, "_site", m[1]);
