@@ -1,0 +1,10 @@
+{
+  "name": "claude-sdlc-agents-site",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Showcase site for claude-sdlc-agents",
+  "scripts": {
+    "build": "bundle exec jekyll build --destination _site/claude-sdlc-agents",
+    "test": "node --test test/*.test.mjs"
+  }
+}

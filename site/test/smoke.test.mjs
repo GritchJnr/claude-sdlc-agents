@@ -1,0 +1,21 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join, dirname } from "node:path";
+
+const siteDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+const out = join(siteDir, "_site", "claude-sdlc-agents");
+
+test("index.html is built under the base URL path", () => {
+  assert.ok(existsSync(join(out, "index.html")));
+});
+
+test("stylesheet href starts with the base URL and the file exists", () => {
+  const html = readFileSync(join(out, "index.html"), "utf8");
+  const m = html.match(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/);
+  assert.ok(m, "no stylesheet link found");
+  assert.ok(m[1].startsWith("/claude-sdlc-agents/"), `href was ${m[1]}`);
+  const file = join(siteDir, "_site", m[1]);
+  assert.ok(existsSync(file), `missing ${file}`);
+});
