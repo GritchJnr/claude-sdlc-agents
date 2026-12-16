@@ -1,0 +1,19 @@
+title: Claude SDLC Agents
+baseurl: /claude-sdlc-agents
+url: https://gritchjnr.github.io
+repo_url: https://github.com/GritchJnr/claude-sdlc-agents
+sdlc_sources:
+  root: ".."
+markdown: kramdown
+kramdown:
+  input: GFM
+exclude:
+  - node_modules
+  - test
+  - Gemfile
+  - Gemfile.lock
+  - package.json
+  - package-lock.json
+  - lighthouserc.json
+  - lychee.toml
+  - README.md
