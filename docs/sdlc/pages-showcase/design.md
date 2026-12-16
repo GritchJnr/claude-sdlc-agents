@@ -6,7 +6,7 @@ Spec: `spec.md` · ADRs: [0001](../../adr/0001-jekyll-generator-reads-repo-sourc
 A Jekyll 4 site in `site/` is built in GitHub Actions. One local generator plugin reads the plugin's own files from the repo root and creates the phase and agent pages in memory, so no content is copied (ADR 0001). The README's Mermaid flowchart is turned into inline SVG at build time, and the site ships with no JavaScript, which keeps Lighthouse Performance high (ADR 0002). One workflow builds and checks on PRs and deploys to Pages on `main` (ADR 0003). The walkthrough is a data file of links and dates that grows as the run goes on (ADR 0004). The pre-public scrub is four fixed commands whose output becomes the report (ADR 0005).
 
 ## Context
-- Repo today: a Claude Code plugin made only of Markdown and JSON (`agents/`, `skills/`, `config/sdlc.json`, `.claude-plugin/plugin.json`). It has no build, no tests, no `.github/` and no `docs/adr/`. No `marketplace.json`.
+- Repo today: a Claude Code plugin made only of Markdown and JSON (`agents/`, `skills/`, `config/sdlc.json`, `.claude-plugin/plugin.json`). It has no build, no tests, no `.github/` and no `docs/adr/`. No `marketplace.json` yet; one is added by this run (G2 decision, C17).
 - New stack, all under `site/`: Ruby 3.3 + Jekyll 4.3 (build), Node 20 LTS (Mermaid render and checks).
 - Constraints from the spec: the base URL is `/claude-sdlc-agents` (AC-16); content comes from sources (AC-11, AC-12, NFR-5); no analytics (NFR-4); the build only writes to `site/` (NFR-6); Lighthouse at least 90 (AC-15); no horizontal scroll at 400px (AC-10).
 - Source shapes the generator depends on: README `## Architecture` (first ```` ```mermaid ```` block plus the phase table with columns `Phase | Skill | Agents, in order | Gate`), `## Gates (you decide)` (table `Gate | When | How you approve`), and `## Requirements` (bullet list). Agent files have YAML front matter (`name`, `description`, `model`) and a Markdown body. Skill files have front matter and a body.
@@ -15,7 +15,7 @@ A Jekyll 4 site in `site/` is built in GitHub Actions. One local generator plugi
 | # | Component | New/changed | Responsibility |
 |---|---|---|---|
 | C1 | `site/_config.yml` | New | `baseurl: /claude-sdlc-agents`, `url: https://gritchjnr.github.io`, `sdlc_sources.root: ".."`, `repo_url: https://github.com/GritchJnr/claude-sdlc-agents`, kramdown GFM, excludes (`node_modules`, `test`, `Gemfile*`, `package*.json`, `lighthouserc.json`, `lychee.toml`, `README.md`). |
-| C2 | `site/_plugins/sdlc_sources.rb` (generator) | New | Reads the five sources (read-only). Fills `site.data.plugin` (plugin.json), `site.data.sdlc_config` (sdlc.json) and `site.data.readme` (`mermaid`, `phases[]`, `gates[]`, `requirements[]`). Creates the 8 phase pages and one page per `agents/*.md`. Rewrites relative links in bodies to GitHub blob URLs. Sets `render_with_liquid: false` on generated pages. Fails the build with a clear message if a table or file is missing. |
+| C2 | `site/_plugins/sdlc_sources.rb` (generator) | New | Reads the five sources plus `.claude-plugin/marketplace.json` (read-only). Fills `site.data.plugin` (plugin.json), `site.data.marketplace` (marketplace.json), `site.data.sdlc_config` (sdlc.json) and `site.data.readme` (`mermaid`, `phases[]`, `gates[]`, `requirements[]`). Creates the 8 phase pages and one page per `agents/*.md`. Rewrites relative links in bodies to GitHub blob URLs. Sets `render_with_liquid: false` on generated pages. Fails the build with a clear message if a table or file is missing. |
 | C3 | Mermaid render step (inside C2) | New | Runs `npx --no-install mmdc -i <tmp>.mmd -o <tmp>.svg -b transparent -p puppeteer.json`, caches by SHA-256 of the source in `site/.jekyll-cache/sdlc-mermaid/`, and exposes `site.data.readme.pipeline_svg` (ADR 0002). |
 | C4 | Layouts and includes: `_layouts/default.html`, `_layouts/phase.html`, `_layouts/agent.html`, `_layouts/walkthrough.html`, `_includes/nav.html` | New | Shared shell: `<title>{{ page.title }} · sdlc</title>`, skip link, `<nav>` with the six links (AC-3), `<main>`, footer link to the repo. Meta CSP `default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:`. No `<script>` tags. |
 | C5 | `site/assets/css/site.css` | New | System font stack, `body{font-size:1rem}` (16px) with a minimum of 16px everywhere, fluid one-column layout, `max-width:100%` on media, `pre, .diagram, table` wrapped in `overflow-x:auto` containers, WCAG AA colours, `prefers-color-scheme` dark palette. |
@@ -30,6 +30,7 @@ A Jekyll 4 site in `site/` is built in GitHub Actions. One local generator plugi
 | C14 | `site/README.md` | New | Local build and test commands (AC-1), what each check covers, how to update `walkthrough.yml`. |
 | C15 | `site/.gitignore` | New | `_site/`, `.jekyll-cache/`, `node_modules/`, `.lighthouseci/`, `.lycheecache`. |
 | C16 | Scrub commands S1–S4 + `docs/sdlc/pages-showcase/scrub-report.md` | New (doc) | Pre-public and sign-off scrub (ADR 0005, see Security). |
+| C17 | `.claude-plugin/marketplace.json` | New (hand-written, G2 decision) | Marketplace manifest at the repo root: `name` `claude-sdlc-agents`, `owner.name`, `description`, one plugin entry `{name: "sdlc", source: "./", description}` with no `version` (plugin.json wins). Read by C2 for the quick-start install id; never written by the build. |
 
 ## Data
 No database and no migrations. Build-time data only:
@@ -67,12 +68,12 @@ All internal links go through `{{ '/path/' | relative_url }}`, so the base URL l
 
 **Commands** (from `site/`): `npm ci && bundle install`, `npm run build`, `npm test`, `npm run lhci`, then `lychee --config lychee.toml --root-dir "$PWD/_site" '_site/**/*.html'`.
 
-**Quick start content.** There is no marketplace manifest, so per the spec ASSUMPTION it documents installing from the GitHub repo:
+**Quick start content.** Marketplace install (C17), with the install id built from `site.data.marketplace` (`<plugins[0].name>@<name>`):
 ```
-git clone https://github.com/GritchJnr/claude-sdlc-agents.git
-claude --plugin-dir ./claude-sdlc-agents
+/plugin marketplace add GritchJnr/claude-sdlc-agents
+/plugin install sdlc@claude-sdlc-agents
 ```
-then `/sdlc start "idea"`, `/sdlc status`, `/sdlc resume`. (Open question 1.)
+Fallback: `git clone https://github.com/GritchJnr/claude-sdlc-agents.git` then `claude --plugin-dir ./claude-sdlc-agents`. Then `/sdlc start "idea"`, `/sdlc status`, `/sdlc resume`.
 
 ## AC → design map
 | AC | Satisfied by | How it will be tested |
@@ -85,7 +86,7 @@ then `/sdlc start "idea"`, `/sdlc status`, `/sdlc resume`. (Open question 1.)
 | AC-6 | C2 agent pages + `_layouts/agent.html` | `content.test`: page count equals `agents/*.md` count; model from sdlc.json, description and first body paragraph on each |
 | AC-7 | C7 + `_layouts/walkthrough.html` (ADR 0004) | `walkthrough.test`: 5 gate rows; every artefact with a `url` is a link, every one without is plain text. Manual at sign-off: count match against `gh issue list` / `gh pr list` for the milestone |
 | AC-8 | C7 URLs + C12 | CI link check (AC-14); manual `curl` per link at sign-off |
-| AC-9 | C6 `quick-start.md` + `site.data.readme.requirements` | `content.test`: each requirement, the install commands and the 3 commands appear inside `pre code`; no `$ ` or command text outside code blocks. Manual: fresh Claude Code session |
+| AC-9 | C6 `quick-start.md` + `site.data.readme.requirements` + `site.data.marketplace`; C17 | `content.test`: each requirement, the two marketplace commands (install id read from marketplace.json by the test), and the 3 commands appear inside `pre code`; no `$ ` or command text outside code blocks; marketplace.json parses with `name`, `owner.name` and a `plugins[]` entry whose `name` equals plugin.json `name` and `source` is `./`. Manual: `claude plugin validate .`, then a fresh Claude Code session |
 | AC-10 | C5 CSS | `mobile.test` (Puppeteer): viewport 400×800, every page, `scrollWidth <= 400`, and computed `font-size >= 16px` for `body` and every `p, li, td` |
 | AC-11 | C2 (no copies) | `duplicates.test`: split README, agent and SKILL bodies into blank-line paragraphs with at least 80 characters after normalising; scan tracked files under `site/` (`git ls-files site`); 0 hits |
 | AC-12 | C2 (pages made from a glob, data read live) | `sync.test`: copy the tracked tree to a temp dir; change one word in the `sdlc-scribe` description, change `config/sdlc.json` `models.sdlc-scribe`, add `agents/sdlc-zz-probe.md`; rebuild there; assert all three show up in the built pages. The real checkout is never touched (NFR-6) |
@@ -189,4 +190,4 @@ Design-level choices with no ADR of their own: base URL `/claude-sdlc-agents` se
 - ASSUMPTION: `lhci` with `staticDistDir` + `maxAutodiscoverUrls: 0` collects every HTML page. If it doesn't, the build lists URLs into `lighthouserc` `collect.url` from `_site` before `lhci` runs.
 - Risk: unauthenticated lychee requests to github.com get rate-limited (429). Mitigated with retries, low concurrency and a cache (ADR 0003).
 - Risk: changing the README table layout breaks the generator. The build fails with a clear message, and the content tests catch drift.
-- Plan note: the walkthrough ticket and the release-phase update of `walkthrough.yml` are needed for AC-7. A post-G5 one-line PR adds the G5 date (open question 2).
+- Plan note: the walkthrough ticket and the release-phase update of `walkthrough.yml` are needed for AC-7. A post-G5 one-line PR adds the G5 date (resolved at G2: AC-7 is checked at sign-off for G1–G4 and every artefact; the G5 date follows in that PR).
