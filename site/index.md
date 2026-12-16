@@ -6,7 +6,7 @@ title: Claude SDLC Agents
 
 {{ site.data.plugin.description | escape }}
 
-Plugin: `{{ site.data.plugin.name }}` · Version: {{ site.data.plugin.version }} · [Source on GitHub]({{ site.repo_url }})
+Plugin: <code>{{ site.data.plugin.name | escape }}</code> · Version: {{ site.data.plugin.version | escape }} · [Source on GitHub]({{ site.repo_url }})
 
 ## Explore
 
@@ -19,5 +19,5 @@ Plugin: `{{ site.data.plugin.name }}` · Version: {{ site.data.plugin.version }}
 ## The phases
 
 {% for phase in site.data.readme.phases -%}
-- [Phase {{ phase.number }}: {{ phase.name }}]({{ '/phases/' | append: phase.slug | append: '/' | relative_url }})
+- <a href="{{ '/phases/' | append: phase.slug | append: '/' | relative_url }}">Phase {{ phase.number }}: {{ phase.name | escape }}</a>
 {% endfor %}

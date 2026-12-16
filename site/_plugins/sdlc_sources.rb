@@ -43,15 +43,16 @@ module SdlcSources
   # Text under a "## <heading>" line, up to the next "## " heading.
   def section(md, heading, file)
     lines = md.lines
-    start = lines.index { |l| l.chomp.start_with?("## #{heading}") }
+    start = lines.index { |l| l.chomp.rstrip == "## #{heading}" }
     fail!("#{file} has no '## #{heading}' section") if start.nil?
     body = lines[(start + 1)..] || []
     stop = body.index { |l| l.start_with?("## ") } || body.length
     body[0, stop].join
   end
 
+  # Splits on unescaped pipes only; "\|" inside a cell becomes a literal "|".
   def cells(line)
-    line.strip.sub(/\A\|/, "").sub(/\|\z/, "").split("|").map(&:strip)
+    line.strip.sub(/\A\|/, "").sub(/\|\z/, "").split(/(?<!\\)\|/).map { |c| c.strip.gsub("\\|", "|") }
   end
 
   # Rows of the Markdown table whose header equals `columns`, as arrays of cells.
@@ -95,7 +96,7 @@ module SdlcSources
   end
 
   def parse_gates(md)
-    text = section(md, "Gates", README)
+    text = section(md, "Gates (you decide)", README)
     table(text, GATE_COLUMNS, README, "gates").map do |gate, whn, approve|
       m = gate.match(/\A(G\d+)\s+(.+)\z/)
       fail!("#{README}: gate cell '#{gate}' is not 'G<n> <name>'") if m.nil?

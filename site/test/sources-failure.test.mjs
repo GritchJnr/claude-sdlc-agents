@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { repoRoot, readme } from "./sources.mjs";
 
 // Builds a throwaway copy of the repo sources whose README is `mutate(readme)`.
-function buildWith(mutate) {
+function buildWith(mutate, mutatePlugin) {
   const dir = mkdtempSync(join(tmpdir(), "sdlc-site-"));
   try {
     cpSync(join(repoRoot, ".claude-plugin"), join(dir, ".claude-plugin"), { recursive: true });
@@ -20,11 +20,17 @@ function buildWith(mutate) {
       cpSync(join(repoRoot, "site", d), join(dir, "site", d), { recursive: true });
     }
     writeFileSync(join(dir, "README.md"), mutate(readme));
+    if (mutatePlugin) {
+      const pj = join(dir, ".claude-plugin", "plugin.json");
+      writeFileSync(pj, JSON.stringify(mutatePlugin(JSON.parse(readFileSync(pj, "utf8")))));
+    }
     const r = spawnSync("bundle", ["exec", "jekyll", "build", "--destination", "_site/claude-sdlc-agents"],
       { cwd: join(dir, "site"), encoding: "utf8",
         // Use the real checkout's Gemfile and bundler config (CI installs gems under site/).
         env: { ...process.env, BUNDLE_GEMFILE: join(repoRoot, "site", "Gemfile") } });
-    return { status: r.status, out: (r.stdout || "") + (r.stderr || "") };
+    let html = "";
+    try { html = readFileSync(join(dir, "site", "_site", "claude-sdlc-agents", "index.html"), "utf8"); } catch {}
+    return { status: r.status, out: (r.stdout || "") + (r.stderr || ""), html };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -47,4 +53,23 @@ test("build fails naming README.md and the gates table when the table is missing
 test("control: an unmodified README builds", () => {
   const r = buildWith((md) => md);
   assert.equal(r.status, 0, r.out);
+});
+
+test("source values are HTML-escaped on the landing page", () => {
+  const r = buildWith(
+    (md) => md.replace("| 1 Requirements |", "| 1 Requirements <b>x</b> & <script>p</script> |"),
+    (pj) => ({ ...pj, name: "sdlc<i>n</i>", version: "1.0<script>v</script>&" }));
+  assert.equal(r.status, 0, r.out);
+  assert.doesNotMatch(r.html, /<script>v/);
+  assert.doesNotMatch(r.html, /<script>p/);
+  assert.doesNotMatch(r.html, /<b>x<\/b>/);
+  assert.doesNotMatch(r.html, /<i>n<\/i>/);
+  assert.match(r.html, /1\.0&lt;script&gt;v&lt;\/script&gt;&amp;/);
+  assert.match(r.html, /Requirements &lt;b&gt;x&lt;\/b&gt; &amp; &lt;script&gt;p&lt;\/script&gt;/);
+});
+
+test("an escaped pipe in a table cell does not split the row", () => {
+  const r = buildWith((md) => md.replace("| 1 Requirements |", "| 1 Require\\|ments |"));
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.html, /Require\|ments/);
 });

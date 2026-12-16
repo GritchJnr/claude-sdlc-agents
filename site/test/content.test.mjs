@@ -1,8 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { listPages, read, baseUrl } from "./helpers.mjs";
 
 const pages = listPages();
+const siteDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const navRoutes = ["/", "/pipeline/", "/phases/", "/agents/", "/walkthrough/", "/quick-start/"]
   .map((r) => baseUrl + r);
@@ -61,7 +65,6 @@ test("NFR-1: skip link and main landmark on every page", () => {
 });
 
 // ---- Landing page (AC-2) ----
-import { join } from "node:path";
 import { plugin, phases } from "./sources.mjs";
 import { outDir } from "./helpers.mjs";
 
@@ -90,4 +93,21 @@ test("AC-2: landing has one link per README phase row", () => {
   for (const p of phases) {
     assert.ok(links.includes(`${baseUrl}/phases/${p.slug}/`), `landing lacks link to phase ${p.slug}`);
   }
+});
+
+test("data shape: gates yield G1-G5; requirements and mermaid are non-empty", () => {
+  // Loads the real generator module against a stub site and dumps its data.
+  const script = `
+    require "json"; require "ostruct"
+    module Jekyll; module Errors; class FatalException < StandardError; end; end
+      class Generator; def self.safe(*); end; def self.priority(*); end; end; end
+    require "./_plugins/sdlc_sources"
+    site = Struct.new(:config, :source).new({ "sdlc_sources" => { "root" => ".." } }, Dir.pwd)
+    puts JSON.generate(SdlcSources.load(site))`;
+  const r = spawnSync("bundle", ["exec", "ruby", "-e", script], { cwd: siteDir, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const d = JSON.parse(r.stdout);
+  assert.deepEqual(d.readme.gates.map((g) => g.id), ["G1", "G2", "G3", "G4", "G5"]);
+  assert.ok(d.readme.requirements.length > 0);
+  assert.ok(d.readme.mermaid.trim().length > 0);
 });
