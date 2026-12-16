@@ -6,5 +6,8 @@
   "scripts": {
     "build": "bundle exec jekyll build --destination _site/claude-sdlc-agents",
     "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "puppeteer": "26.2.0"
   }
 }
