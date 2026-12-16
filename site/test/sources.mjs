@@ -1,0 +1,24 @@
+// The tests' own reader for README.md and plugin.json. Deliberately written
+// differently from the Ruby generator (whole-file regexes, no shared code) so
+// the tests do not just repeat the generator's logic.
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+export const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+export const plugin = JSON.parse(
+  readFileSync(join(repoRoot, ".claude-plugin", "plugin.json"), "utf8"));
+
+const rowsAfter = (headerRegex) => {
+  const m = readme.match(new RegExp(headerRegex.source + "[^\\n]*\\n\\|[-| ]+\\|\\n((?:\\|[^\\n]*\\n?)+)"));
+  if (!m) throw new Error(`table ${headerRegex} not found in README.md`);
+  return m[1].trim().split("\n").map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
+};
+
+// [{ number, name, slug }] from the README phase table.
+export const phases = rowsAfter(/\|\s*Phase\s*\|\s*Skill\s*\|/).map(([cell]) => {
+  const [, number, name] = cell.match(/^(\d+)\s+(.*)$/);
+  const slug = `${number}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+  return { number: Number(number), name, slug };
+});

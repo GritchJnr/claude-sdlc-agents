@@ -1,0 +1,146 @@
+# frozen_string_literal: true
+
+require "json"
+
+# Reads the plugin's own files from the repo root (read-only) and exposes them
+# as site.data.* (ADR 0001, design C2). Phase, agent and pipeline pages are
+# built on top of this data by later tickets.
+#
+# Any missing file or table raises, so the build fails and names the culprit.
+module SdlcSources
+  README = "README.md"
+  PLUGIN = ".claude-plugin/plugin.json"
+  MARKETPLACE = ".claude-plugin/marketplace.json"
+  CONFIG = "config/sdlc.json"
+
+  PHASE_COLUMNS = ["Phase", "Skill", "Agents, in order", "Gate"].freeze
+  GATE_COLUMNS = ["Gate", "When", "How you approve"].freeze
+
+  module_function
+
+  def fail!(message)
+    raise Jekyll::Errors::FatalException, "sdlc_sources: #{message}"
+  end
+
+  def root_for(site)
+    root = site.config.dig("sdlc_sources", "root")
+    fail!("_config.yml is missing sdlc_sources.root") if root.nil? || root.to_s.empty?
+    File.expand_path(root.to_s, site.source)
+  end
+
+  def read_file(root, rel)
+    path = File.join(root, rel)
+    fail!("#{rel} not found (looked in #{root})") unless File.file?(path)
+    File.read(path, encoding: "UTF-8")
+  end
+
+  def read_json(root, rel)
+    JSON.parse(read_file(root, rel))
+  rescue JSON::ParserError => e
+    fail!("#{rel} is not valid JSON: #{e.message}")
+  end
+
+  # Text under a "## <heading>" line, up to the next "## " heading.
+  def section(md, heading, file)
+    lines = md.lines
+    start = lines.index { |l| l.chomp.start_with?("## #{heading}") }
+    fail!("#{file} has no '## #{heading}' section") if start.nil?
+    body = lines[(start + 1)..] || []
+    stop = body.index { |l| l.start_with?("## ") } || body.length
+    body[0, stop].join
+  end
+
+  def cells(line)
+    line.strip.sub(/\A\|/, "").sub(/\|\z/, "").split("|").map(&:strip)
+  end
+
+  # Rows of the Markdown table whose header equals `columns`, as arrays of cells.
+  def table(text, columns, file, name)
+    lines = text.lines.map(&:chomp)
+    head = lines.index { |l| l.start_with?("|") && cells(l) == columns }
+    fail!("#{file}: table '#{name}' (columns #{columns.join(' | ')}) not found") if head.nil?
+    rows = []
+    lines[(head + 2)..].to_a.each do |l|
+      break unless l.start_with?("|")
+      rows << cells(l)
+    end
+    fail!("#{file}: table '#{name}' has no rows") if rows.empty?
+    bad = rows.find { |r| r.length != columns.length }
+    fail!("#{file}: table '#{name}' has a row with #{bad.length} cells, expected #{columns.length}") if bad
+    rows
+  end
+
+  def kebab(name)
+    name.downcase.gsub(/[^a-z0-9]+/, "-").gsub(/\A-+|-+\z/, "")
+  end
+
+  def strip_code(cell)
+    cell.gsub("`", "")
+  end
+
+  def parse_phases(md)
+    text = section(md, "Architecture", README)
+    table(text, PHASE_COLUMNS, README, "phases").map do |phase, skill, agents, gate|
+      m = phase.match(/\A(\d+)\s+(.+)\z/)
+      fail!("#{README}: phase cell '#{phase}' is not '<number> <name>'") if m.nil?
+      {
+        "number" => m[1].to_i,
+        "name" => m[2],
+        "slug" => "#{m[1]}-#{kebab(m[2])}",
+        "skill" => strip_code(skill),
+        "agents" => agents,
+        "gate" => gate
+      }
+    end
+  end
+
+  def parse_gates(md)
+    text = section(md, "Gates", README)
+    table(text, GATE_COLUMNS, README, "gates").map do |gate, whn, approve|
+      m = gate.match(/\A(G\d+)\s+(.+)\z/)
+      fail!("#{README}: gate cell '#{gate}' is not 'G<n> <name>'") if m.nil?
+      { "id" => m[1], "name" => m[2], "when" => whn, "approve" => approve }
+    end
+  end
+
+  def parse_requirements(md)
+    text = section(md, "Requirements", README)
+    items = text.lines.grep(/\A\s*[-*]\s+/).map { |l| l.sub(/\A\s*[-*]\s+/, "").strip }
+    fail!("#{README}: '## Requirements' has no bullet items") if items.empty?
+    items
+  end
+
+  def parse_mermaid(md)
+    text = section(md, "Architecture", README)
+    m = text.match(/^```mermaid[ \t]*\n(.*?)^```/m)
+    fail!("#{README}: no ```mermaid block under '## Architecture'") if m.nil?
+    m[1]
+  end
+
+  def load(site)
+    root = root_for(site)
+    readme = read_file(root, README)
+    data = {
+      "plugin" => read_json(root, PLUGIN),
+      "sdlc_config" => read_json(root, CONFIG),
+      "readme" => {
+        "mermaid" => parse_mermaid(readme),
+        "phases" => parse_phases(readme),
+        "gates" => parse_gates(readme),
+        "requirements" => parse_requirements(readme)
+      }
+    }
+    # marketplace.json arrives with a later ticket; absence is fine.
+    data["marketplace"] = read_json(root, MARKETPLACE) if File.file?(File.join(root, MARKETPLACE))
+    data
+  end
+
+  class Generator < Jekyll::Generator
+    safe true
+    priority :highest
+
+    def generate(site)
+      SdlcSources.load(site).each { |key, value| site.data[key] = value }
+    end
+  end
+end

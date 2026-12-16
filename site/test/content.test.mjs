@@ -59,3 +59,35 @@ test("NFR-1: skip link and main landmark on every page", () => {
     assert.match(html, /<main[^>]+id="main"/i, `${route}: no <main id="main">`);
   }
 });
+
+// ---- Landing page (AC-2) ----
+import { join } from "node:path";
+import { plugin, phases } from "./sources.mjs";
+import { outDir } from "./helpers.mjs";
+
+const landing = read(join(outDir, "index.html"));
+const landingText = landing.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+const repoUrl = "https://github.com/GritchJnr/claude-sdlc-agents";
+
+test("AC-2: landing shows plugin name, description and version from plugin.json", () => {
+  assert.ok(plugin.name && plugin.description && plugin.version);
+  for (const v of [plugin.name, plugin.description, plugin.version]) {
+    assert.ok(landingText.includes(v), `landing lacks "${v}"`);
+  }
+});
+
+test("AC-2: landing links to the section pages and the repo", () => {
+  const links = hrefs(landing);
+  for (const r of ["/pipeline/", "/walkthrough/", "/quick-start/", "/phases/", "/agents/"]) {
+    assert.ok(links.includes(baseUrl + r), `landing lacks link to ${r}`);
+  }
+  assert.ok(links.includes(repoUrl), "landing lacks repo link");
+});
+
+test("AC-2: landing has one link per README phase row", () => {
+  assert.equal(phases.length, 8);
+  const links = hrefs(landing);
+  for (const p of phases) {
+    assert.ok(links.includes(`${baseUrl}/phases/${p.slug}/`), `landing lacks link to phase ${p.slug}`);
+  }
+});
