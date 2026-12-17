@@ -145,6 +145,7 @@ module SdlcSources
   # ---- Agent pages -------------------------------------------------------
 
   AGENTS_DIR = "agents"
+  AGENT_FILE_NAME = /\A[a-z0-9][a-z0-9._-]*\.md\z/
 
   # One entry per agents/*.md, sorted by file name. The slug comes from the file
   # name (not from front matter) so a hostile `name` cannot shape a URL.
@@ -153,7 +154,20 @@ module SdlcSources
     fail!("#{AGENTS_DIR}/ not found (looked in #{root})") unless File.directory?(dir)
     files = Dir.children(dir).select { |f| f.end_with?(".md") }.sort
     fail!("#{AGENTS_DIR}/ has no .md files") if files.empty?
-    files.map { |f| parse_agent(root, "#{AGENTS_DIR}/#{f}", config) }
+    files.each do |f|
+      next if f.match?(AGENT_FILE_NAME)
+      fail!("#{AGENTS_DIR}/#{f}: file name must match #{AGENT_FILE_NAME.source} (lower case, no spaces)")
+    end
+    agents = files.map { |f| parse_agent(root, "#{AGENTS_DIR}/#{f}", config) }
+    seen = {}
+    agents.each do |a|
+      fail!("#{a['file']}: file name gives an empty page slug") if a["slug"].empty?
+      if seen.key?(a["slug"])
+        fail!("#{a['file']} and #{seen[a['slug']]} give the same page slug '#{a['slug']}'")
+      end
+      seen[a["slug"]] = a["file"]
+    end
+    agents
   end
 
   def split_front_matter(text, rel)

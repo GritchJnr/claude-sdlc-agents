@@ -207,7 +207,7 @@ const agentRows = readdirSync(agentsDir).filter((f) => f.endsWith(".md")).sort()
   const name = fm.match(/^name:\s*(.+)$/m)[1].trim();
   const description = JSON.parse(fm.match(/^description:\s*(".*")\s*$/m)[1]);
   const block = body.split(/\n\s*\n/).map((b) => b.trim()).find((b) => b && !b.startsWith("#"));
-  return { file: f, name, description, firstParagraph: norm(block.replace(/[`*]/g, "")) };
+  return { file: f, slug: f.replace(/\.md$/, ""), name, description, firstParagraph: norm(block.replace(/[`*]/g, "")) };
 });
 // Inline tags are removed without adding a space, so "<strong>x</strong>." matches "x.".
 const inlineText = (html) => decode(html.replace(/<\/?(?:code|strong|em|a)(?:\s[^>]*)?>/g, "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ");
@@ -215,12 +215,12 @@ const agentPages = pages.filter((p) => /^\/claude-sdlc-agents\/agents\/[^/]+\/$/
 
 test("AC-6: exactly one agent page per agents/*.md", () => {
   assert.equal(agentRows.length, 5);
-  assert.deepEqual(agentPages.map((p) => p.route.split("/")[3]).sort(), agentRows.map((a) => a.name).sort());
+  assert.deepEqual(agentPages.map((p) => p.route.split("/")[3]).sort(), agentRows.map((a) => a.slug).sort());
 });
 
 test("AC-6: each agent page shows the model from sdlc.json, the description and the first body paragraph", () => {
   for (const a of agentRows) {
-    const html = read(join(outDir, "agents", a.name, "index.html"));
+    const html = read(join(outDir, "agents", a.slug, "index.html"));
     const text = inlineText(html);
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, `${a.name}: h1 count`);
     assert.ok(text.includes(a.name), `${a.name}: name`);
@@ -238,7 +238,7 @@ test("AC-6: each agent page shows the model from sdlc.json, the description and 
 
 test("AC-6: <example> in descriptions is escaped text, never an element", () => {
   for (const a of agentRows) {
-    const html = read(join(outDir, "agents", a.name, "index.html"));
+    const html = read(join(outDir, "agents", a.slug, "index.html"));
     assert.doesNotMatch(html, /<(example|commentary)[\s>]/i, `${a.name}: example element`);
   }
   const html = read(join(outDir, "agents", "sdlc-implementer", "index.html"));
@@ -247,7 +247,7 @@ test("AC-6: <example> in descriptions is escaped text, never an element", () => 
 
 test("AC-6: front matter does not leak into the agent body", () => {
   for (const a of agentRows) {
-    const html = read(join(outDir, "agents", a.name, "index.html"));
+    const html = read(join(outDir, "agents", a.slug, "index.html"));
     assert.doesNotMatch(html.slice(html.indexOf('class="agent-body"')), /^color: |^model: /m, `${a.name}: front matter`);
   }
 });
@@ -257,13 +257,13 @@ test("AC-6: implementer page shows the escalation note from sdlc.json", () => {
   assert.ok(text.includes(`${sdlcConfig.escalateAfterFailures} failed`), "after-failures count");
   assert.ok(text.includes(`${sdlcConfig.escalationModel}`), "escalation model");
   for (const a of agentRows.filter((x) => x.name !== "sdlc-implementer")) {
-    assert.doesNotMatch(textOf(read(join(outDir, "agents", a.name, "index.html"))), /escalat/i, `${a.name}: stray escalation note`);
+    assert.doesNotMatch(textOf(read(join(outDir, "agents", a.slug, "index.html"))), /escalat/i, `${a.name}: stray escalation note`);
   }
 });
 
 test("AC-6: agent pages link back to /agents/ and have no relative links", () => {
   for (const a of agentRows) {
-    const html = read(join(outDir, "agents", a.name, "index.html"));
+    const html = read(join(outDir, "agents", a.slug, "index.html"));
     assert.ok(hrefs(html).includes(`${baseUrl}/agents/`), `${a.name}: no link to /agents/`);
     for (const h of hrefs(html.match(/<main[\s\S]*<\/main>/)[0])) {
       assert.ok(/^(https?:\/\/|#|mailto:)/.test(h) || h.startsWith(baseUrl + "/"), `${a.name}: relative link ${h}`);
@@ -276,9 +276,9 @@ test("AC-2: /agents/ and the landing page link to every agent page, link text sh
   for (const html of [idx, landing]) {
     const links = hrefs(html);
     for (const a of agentRows) {
-      const href = `${baseUrl}/agents/${a.name}/`;
+      const href = `${baseUrl}/agents/${a.slug}/`;
       assert.ok(links.includes(href), `missing link ${href}`);
-      assert.ok(existsSync(join(outDir, "agents", a.name, "index.html")));
+      assert.ok(existsSync(join(outDir, "agents", a.slug, "index.html")));
     }
   }
   const text = textOf(idx);

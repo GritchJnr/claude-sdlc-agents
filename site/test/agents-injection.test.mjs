@@ -119,3 +119,29 @@ test("failure: an agent file without front matter fails the build with a clear m
   assert.notEqual(r.status, 0);
   assert.match(r.log, /sdlc_sources: .*broken\.md/);
 });
+
+const agentFile = (name) => `---\nname: ${name}\ndescription: "Probe agent."\nmodel: haiku\n---\n\nBody.\n`;
+
+test("failure: an agent file name with no alphanumerics (empty slug) fails the build naming the file", () => {
+  const r = buildWith((dir) => writeFileSync(join(dir, "agents", "_.md"), agentFile("sdlc-zz-empty")), []);
+  assert.notEqual(r.status, 0, r.log);
+  assert.match(r.log, /sdlc_sources: .*agents\/_\.md/);
+});
+
+test("failure: two agent files that kebab to the same slug fail the build naming both files", () => {
+  const r = buildWith((dir) => {
+    writeFileSync(join(dir, "agents", "a-b.md"), agentFile("sdlc-zz-one"));
+    writeFileSync(join(dir, "agents", "a_b.md"), agentFile("sdlc-zz-two"));
+  }, []);
+  assert.notEqual(r.status, 0, r.log);
+  assert.match(r.log, /sdlc_sources: .*agents\/a-b\.md/);
+  assert.match(r.log, /sdlc_sources: .*agents\/a_b\.md/);
+});
+
+test("failure: an agent file name outside [a-z0-9][a-z0-9._-]*.md (space, upper case) fails the build naming the file", () => {
+  for (const bad of ["my agent.md", "Upper.md"]) {
+    const r = buildWith((dir) => writeFileSync(join(dir, "agents", bad), agentFile("sdlc-zz-bad")), []);
+    assert.notEqual(r.status, 0, `${bad}: ${r.log}`);
+    assert.match(r.log, new RegExp(`sdlc_sources: .*agents/${bad.replace(".", "\\.")}`));
+  }
+});
