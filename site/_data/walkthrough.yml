@@ -14,7 +14,7 @@ gates:
     passed: "2026-12-16"
   - id: "G4"
     name: "Tickets built and merged"
-    passed: ""
+    passed: "2026-12-17"
   - id: "G5"
     name: "Final sign-off"
     passed: ""
@@ -93,31 +93,34 @@ artefacts:
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/19"
   - kind: pr
     label: "T-3 pull request"
-    url: ""
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/21"
+  - kind: pr
+    label: "T-3 follow-up pull request (review fix)"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/22"
   - kind: pr
     label: "T-4 pull request"
-    url: ""
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/23"
   - kind: pr
     label: "T-5 pull request"
-    url: ""
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/24"
   - kind: pr
     label: "T-6 pull request"
-    url: ""
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/25"
   - kind: pr
     label: "T-7 pull request"
-    url: ""
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/26"
   - kind: pr
     label: "T-8 pull request"
-    url: ""
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/20"
   - kind: pr
     label: "T-9 pull request"
-    url: ""
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/28"
   - kind: pr
     label: "T-10 pull request"
-    url: ""
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/27"
   - kind: pr
     label: "T-11 pull request"
-    url: ""
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/29"
   - kind: signoff
     label: "Sign-off report"
     url: ""

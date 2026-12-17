@@ -1,6 +1,6 @@
 {
   "name": "sdlc",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Agent-driven SDLC pipeline: requirements, design, planning, build, review, release and sign-off with human gates, tracked in GitHub.",
   "author": {
     "name": "George"
