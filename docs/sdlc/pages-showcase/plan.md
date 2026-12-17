@@ -132,9 +132,9 @@ Counts: S = 4 (ORCH-1, T-7, T-8, T-11), M = 8 (T-1 to T-6, T-9, T-10), L = 0. Im
 - **ACs:** AC-4, NFR-1, NFR-2
 - **Size:** M
 - **Depends on:** T-3
-- **Likely files:** `site/_plugins/sdlc_sources.rb` (C3 mmdc step + SHA-256 cache in `.jekyll-cache/sdlc-mermaid/`), `site/package.json` (add `@mermaid-js/mermaid-cli`), `site/puppeteer.json`, `site/pipeline.md`, `site/assets/css/site.css` (`.diagram` scroll container), `site/test/content.test.mjs`
+- **Likely files:** `site/_plugins/sdlc_sources.rb` (C3 mmdc step + SHA-256 cache in `.jekyll-cache/sdlc-mermaid/`), `site/package.json` (add `@mermaid-js/mermaid-cli`), `site/puppeteer.json`, `site/pipeline.html`, `site/assets/css/site.css` (`.diagram` scroll container), `site/test/content.test.mjs`
 - **Test approach:** `content.test`: `figure.diagram svg` exists inside `role="img"` with an `aria-label`; no text node starts with `flowchart`; gate rows equal the README Gates table cell for cell (test's own parser); every `svg` on any page has an `aria-label` or `<title>` (NFR-1). `mobile.test` (already over every page) keeps the page within 400px.
-- **Notes:** ADR 0002. `npx --no-install mmdc ... -b transparent -p puppeteer.json`; mmdc failure fails the build, no fallback to raw text. Mermaid default `securityLevel: strict`.
+- **Notes:** ADR 0002. `npx --no-install mmdc ... -b transparent -p puppeteer.json -c mermaid.json`; mmdc failure fails the build, no fallback to raw text. Mermaid default `securityLevel: strict`.
 
 ### T-7: Quick start page + `marketplace.json`
 - **Goal:** `.claude-plugin/marketplace.json` exists and validates, and `/quick-start/` lists the README requirements, the marketplace install commands, the clone + `--plugin-dir` fallback and the first commands, all in code blocks.
@@ -175,9 +175,9 @@ Counts: S = 4 (ORCH-1, T-7, T-8, T-11), M = 8 (T-1 to T-6, T-9, T-10), L = 0. Im
 - **ACs:** AC-14, AC-15, AC-8 (walkthrough links checked in CI), AC-13 (proof a bad PR goes red), NFR-1, NFR-2
 - **Size:** M
 - **Depends on:** T-4, T-5, T-6, T-7, T-8, T-10 (all pages exist, so nav links resolve; sync checks already in the same job)
-- **Likely files:** `site/lychee.toml` (C12), `site/lighthouserc.json` (C11), `site/package.json` (add `@lhci/cli`, `lhci` script), `.github/workflows/site.yml` (lychee step with `.lycheecache` restore, `npm run lhci`, upload `.lighthouseci/` artifact)
-- **Test approach:** CI: lychee exits 0 with the report in the job summary; `lhci autorun` assertions `minScore 0.9` as `error` for both categories on every page. AC-13 proof: on the ticket branch, push one commit adding a broken link, see the check go red (link to the failed run in the PR), then revert it before review. Confirm the LHCI run covered every `_site` page; if autodiscovery misses any, list URLs into `collect.url` from `_site` before `lhci` runs (design assumption).
-- **Notes:** ADR 0003. `include_fragments = true`, `max_retries = 3`, `retry_wait_time = 5`, `max_concurrency = 4`, `accept = [200, 206]`, `--root-dir "$PWD/_site"`. LHCI `upload.target: filesystem`, never public storage. If scores flap near 0.9, raise `numberOfRuns` to 3, not the threshold.
+- **Likely files:** `site/lychee.toml` (C12), `site/lighthouserc.json` (C11), `site/package.json` (add `@lhci/cli`, `lhci` script), `.github/workflows/site.yml` (lychee step with `.lycheecache` restore, `npm run lhci`, upload `.lighthouseci/` artifact with hidden files)
+- **Test approach:** CI: lychee exits 0 with the report in the job summary; `lhci autorun` assertions `minScore 0.9` as `error` for both categories on every page. AC-13 proof: on the ticket branch, push one commit adding a broken link, see the check go red (link to the failed run in the PR), then revert it before review. Confirm the LHCI run covered every `_site` page; autodiscovery found only 5 pages, so `site/scripts/lhci.mjs` generates the `collect.url` list from `_site`.
+- **Notes:** ADR 0003. `include_fragments = "full"` (lychee 0.24), `exclude = ["^data:"]` (inlined font URIs), `max_retries = 3`, `retry_wait_time = 5`, `max_concurrency = 4`, `accept = [200, 206]`, `--root-dir "$PWD/_site"`. LHCI `upload.target: filesystem`, never public storage. If scores flap near 0.9, raise `numberOfRuns` to 3, not the threshold.
 
 ### T-10: Content-sync checks (duplicates, rebuild-on-change, isolation)
 - **Goal:** CI proves no source paragraph is copied under `site/` and that a change to an agent description, a `config/sdlc.json` value, or a new agent file shows up after a rebuild with no edit under `site/`.
