@@ -50,3 +50,37 @@ export function startServer() {
     server.listen(0, "127.0.0.1", () =>
       resolve({ server, origin: `http://127.0.0.1:${server.address().port}` })));
 }
+
+// Repo root (parent of site/).
+export const repoRoot = join(siteDir, "..");
+
+const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", mdash: "-", ndash: "-", hellip: "..." };
+const decode = (s) => s
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&([a-z]+);/gi, (m, n) => entities[n.toLowerCase()] ?? m);
+
+// Reduce text to comparable prose: drop quote/list/heading markers, links to their
+// text, HTML tags, emphasis and code marks, decode entities, collapse whitespace
+// and case, so a re-marked-up or re-wrapped copy still matches.
+export const normalise = (s) => decode(
+  s.split("\n")
+    .map((l) => l.replace(/^\s*(?:>\s*)+/, "").replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "").replace(/^\s*#{1,6}\s+/, ""))
+    .join("\n")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/[*_`~]/g, ""),
+).replace(/\s+/g, " ").trim().toLowerCase();
+
+// Blank-line paragraphs of at least `min` characters after normalising.
+export function longParagraphs(text, min = 80) {
+  return text.split(/\n[ \t]*\n/).map(normalise).filter((p) => p.length >= min);
+}
+
+// Individual source lines of at least `min` characters after normalising.
+export function longLines(text, min = 80) {
+  return text.split("\n").map(normalise).filter((l) => l.length >= min);
+}
+
+// Whole paragraphs plus single lines, de-duplicated.
+export const longUnits = (text, min = 80) => [...new Set([...longParagraphs(text, min), ...longLines(text, min)])];
