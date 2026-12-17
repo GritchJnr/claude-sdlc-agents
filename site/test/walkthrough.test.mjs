@@ -37,7 +37,8 @@ test("AC-7: a gate with a date shows it, one without says pending", () => {
     const cell = strip(rows[i].match(/<td>[\s\S]*?<\/td>\s*<td>([\s\S]*?)<\/td>/)[1]);
     assert.equal(cell, g.passed ? g.passed : "pending", g.id);
   });
-  assert.ok(gates.some((g) => g.passed) && gates.some((g) => !g.passed));
+  // Non-vacuous: at least one dated gate. All five are dated once the run is signed off.
+  assert.ok(gates.some((g) => g.passed));
 });
 
 test("AC-7: every artefact with a url is a link to it, every one without is plain text", () => {
@@ -46,7 +47,8 @@ test("AC-7: every artefact with a url is a link to it, every one without is plai
     if (a.url) assert.match(items[i], new RegExp(`<a href="${a.url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}">`), a.label);
     else assert.doesNotMatch(items[i], /<a\b/, `${a.label} should be plain text`);
   });
-  assert.ok(artefacts.some((a) => a.url) && artefacts.some((a) => !a.url));
+  // Non-vacuous: at least one linked artefact. Every one has a url once the run is signed off.
+  assert.ok(artefacts.some((a) => a.url));
 });
 
 test("AC-8: every GitHub URL points at this repo", () => {
