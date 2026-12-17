@@ -71,13 +71,14 @@ jobs:
           args: --config lychee.toml --root-dir "${{ github.workspace }}/site/_site" '_site/**/*.html'
 
       - name: Lighthouse CI - mobile Accessibility and Performance >= 0.9 on every page (AC-15)
+        id: lhci
         run: |
           export CHROME_PATH="$(find ~/.cache/puppeteer/chrome -type f -name chrome | head -1)"
           echo "Using Chrome at $CHROME_PATH"
           npm run lhci
 
       - name: Upload Lighthouse reports (workflow artifact only)
-        if: always()
+        if: always() && steps.lhci.outcome != 'skipped'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: lighthouse-reports
