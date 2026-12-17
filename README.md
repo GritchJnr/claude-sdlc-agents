@@ -112,6 +112,16 @@ Escalation: after 2 failed attempts on a ticket, the same implementer definition
 - GitHub CLI (`gh`) signed in with repo scope
 - Online use: the repo attached to the session
 
+## Install
+
+```
+/plugin marketplace add GritchJnr/claude-sdlc-agents
+/plugin install sdlc@claude-sdlc-agents
+```
+
+Claude Code 2.1.275 or later also accepts
+`/plugin install sdlc --marketplace GritchJnr/claude-sdlc-agents`.
+
 ## Files
 
 ```
