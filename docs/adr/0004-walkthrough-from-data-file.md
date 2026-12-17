@@ -2,6 +2,8 @@
 
 Date: 2026-12-16 · Status: Proposed · Feature: pages-showcase
 
+Amended by [0010](0010-walkthrough-runs-data-directory.md) (one file per run, index and run pages), site-visual-design.
+
 ## Context
 AC-7 wants a walkthrough of this run that links to every artefact (epic, spec, design, ADRs, plan, ticket issues, ticket PRs, sign-off report) and shows G1–G5 with the date each passed. The artefacts appear one by one during the run, and AC-14 fails on any link to something that doesn't exist yet. AC-11 forbids copied source paragraphs, but links and dates aren't paragraphs.
 
