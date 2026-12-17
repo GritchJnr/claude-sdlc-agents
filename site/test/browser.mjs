@@ -1,5 +1,7 @@
 // Playwright harness (ADR 0009): three engines under node:test.
 import { describe, test, before, after } from "node:test";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { chromium, webkit, firefox, devices } from "playwright";
 
 const all = {
@@ -77,4 +79,25 @@ export async function openPage(browser, { theme, js = true, viewport, reducedMot
     }, storage);
   }
   return { context, page: await context.newPage() };
+}
+
+// axe-core (pinned, ADR 0009) injected into the page; returns the violations for the given rules.
+const axeSource = () => readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+export async function axe(page, rules = ["color-contrast"]) {
+  await page.evaluate(axeSource());
+  const result = await page.evaluate((r) => window.axe.run(document, { runOnly: { type: "rule", values: r } }), rules);
+  return result.violations;
+}
+
+// WCAG 2.x contrast ratio between two "rgb(r, g, b)" / "rgba(...)" strings.
+export function contrastRatio(a, b) {
+  const lum = (c) => {
+    const [r, g, bl] = c.match(/[\d.]+/g).slice(0, 3).map((v) => {
+      const s = Number(v) / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
 }
