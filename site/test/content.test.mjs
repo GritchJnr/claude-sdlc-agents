@@ -431,3 +431,27 @@ test("AC-1: 404 page links are baseurl-absolute and it is not indexed", () => {
   assert.match(html, /<meta name="robots" content="noindex">/);
 });
 function outDir404() { return join(siteDir, "_site", "claude-sdlc-agents"); }
+
+// ---- Screenshots (T-2: AC-16, AC-17)
+import { existsSync as exists } from "node:fs";
+const workflow = readFileSync(join(siteDir, "..", ".github", "workflows", "site.yml"), "utf8");
+
+test("AC-17: workflow top-level permissions is exactly contents: read and build has no override", () => {
+  const top = workflow.match(/^permissions:\n((?:[ \t]+.*\n)+)/m);
+  assert.ok(top, "no top-level permissions block");
+  assert.deepEqual(top[1].split("\n").map((l) => l.trim()).filter(Boolean), ["contents: read"]);
+  const build = workflow.match(/^  build:\n([\s\S]*?)(?=^  \w[\w-]*:\n|(?![\s\S]))/m);
+  assert.ok(build, "no build job");
+  assert.doesNotMatch(build[1], /^ {4}permissions:/m);
+});
+
+test("AC-16: every key-pages.json path exists in _site", () => {
+  const keys = JSON.parse(readFileSync(join(siteDir, "test", "key-pages.json"), "utf8"));
+  assert.ok(keys.length >= 7);
+  assert.equal(new Set(keys.map((k) => k.slug)).size, keys.length);
+  for (const { slug, path } of keys) {
+    assert.ok(path.startsWith(baseUrl + "/"), `${slug}: ${path}`);
+    const file = join(siteDir, "_site", path.endsWith("/") ? path + "index.html" : path);
+    assert.ok(exists(file), `${slug}: ${file} not built`);
+  }
+});
