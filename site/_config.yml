@@ -17,3 +17,5 @@ exclude:
   - lighthouserc.json
   - lychee.toml
   - README.md
+  - puppeteer.json
+  - mermaid.json

@@ -49,8 +49,10 @@ jobs:
           key: puppeteer-${{ runner.os }}-${{ hashFiles('site/package-lock.json') }}
 
       - run: npm ci
-      - name: Ensure Chrome for Puppeteer is installed
-        run: npx puppeteer browsers install chrome
+      - name: Ensure Chrome and headless shell for Puppeteer and mmdc are installed
+        run: |
+          npx puppeteer browsers install chrome
+          npx puppeteer browsers install chrome-headless-shell
       - run: npm run build
       - run: npm test
 

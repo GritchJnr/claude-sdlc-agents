@@ -8,6 +8,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
-    "puppeteer": "26.2.0"
+    "@mermaid-js/mermaid-cli": "12.2.0",
+    "puppeteer": "25.19.0"
   }
 }

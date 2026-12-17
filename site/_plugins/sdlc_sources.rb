@@ -334,6 +334,52 @@ module SdlcSources
     rewrite_links(strip_unsafe_attributes(html), base_dir, repo_url)
   end
 
+  # ---- Pipeline diagram (ADR 0002, design C3) -----------------------------
+
+  MMDC_CONFIG = "mermaid.json"
+  PUPPETEER_CONFIG = "puppeteer.json"
+  MERMAID_CACHE = File.join(".jekyll-cache", "sdlc-mermaid")
+
+  # Mermaid source to an inline SVG string via `mmdc`. Results are cached by the
+  # SHA-256 of the source plus both config files. Any failure raises: there is
+  # no fallback to showing the raw text.
+  def render_mermaid(site, source)
+    require "digest"
+    require "fileutils"
+    require "open3"
+    require "tmpdir"
+    configs = [MMDC_CONFIG, PUPPETEER_CONFIG].map do |f|
+      path = File.join(site.source, f)
+      fail!("#{f} not found in #{site.source}") unless File.file?(path)
+      path
+    end
+    key = Digest::SHA256.hexdigest([source, *configs.map { |c| File.read(c) }].join("\0"))
+    cache_dir = File.join(site.source, MERMAID_CACHE)
+    cached = File.join(cache_dir, "#{key}.svg")
+    return File.read(cached, encoding: "UTF-8") if File.file?(cached)
+
+    svg = Dir.mktmpdir("sdlc-mermaid") do |tmp|
+      input = File.join(tmp, "pipeline.mmd")
+      output = File.join(tmp, "pipeline.svg")
+      File.write(input, source)
+      out, status = Open3.capture2e(
+        "npx", "--no-install", "mmdc", "-i", input, "-o", output, "-b", "transparent",
+        "-c", configs[0], "-p", configs[1], chdir: site.source
+      )
+      unless status.success? && File.file?(output)
+        fail!("mermaid render (mmdc) failed for the README flowchart (exit #{status.exitstatus.inspect}). " \
+              "Run `npm ci` in site/ first. Output:\n#{out}")
+      end
+      File.read(output, encoding: "UTF-8")
+    end
+    start = svg.index("<svg")
+    fail!("mermaid render (mmdc) produced no <svg> element") if start.nil?
+    svg = svg[start..].strip
+    FileUtils.mkdir_p(cache_dir)
+    File.write(cached, svg)
+    svg
+  end
+
   class Generator < Jekyll::Generator
     safe true
     priority :highest
@@ -342,6 +388,13 @@ module SdlcSources
       SdlcSources.load(site).each { |key, value| site.data[key] = value }
       generate_phase_pages(site)
       generate_agent_pages(site)
+      generate_pipeline_svg(site)
+    end
+
+    # Only sites that have a pipeline page need the diagram (and mmdc).
+    def generate_pipeline_svg(site)
+      return unless site.pages.any? { |p| p.respond_to?(:path) && p.path == "pipeline.html" }
+      site.data["readme"]["pipeline_svg"] = SdlcSources.render_mermaid(site, site.data["readme"]["mermaid"])
     end
 
     def generate_agent_pages(site)
