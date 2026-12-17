@@ -33,14 +33,16 @@ const types = {
   ".css": "text/css",
   ".svg": "image/svg+xml",
   ".json": "application/json",
+  ".js": "text/javascript; charset=utf-8",
+  ".png": "image/png",
 };
 
-// Static server rooted at _site. Resolves directories to index.html.
-export function startServer() {
+// Static server rooted at `root` (default _site). Resolves directories to index.html.
+export function startServer(root = siteRoot) {
   const server = createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
-    let p = join(siteRoot, decodeURIComponent(url.pathname));
-    if (!p.startsWith(siteRoot)) { res.writeHead(403).end(); return; }
+    let p = join(root, decodeURIComponent(url.pathname));
+    if (!p.startsWith(root)) { res.writeHead(403).end(); return; }
     if (existsSync(p) && statSync(p).isDirectory()) p = join(p, "index.html");
     if (!existsSync(p)) { res.writeHead(404).end("not found"); return; }
     res.writeHead(200, { "content-type": types[extname(p)] || "application/octet-stream" });

@@ -6,11 +6,13 @@
   "scripts": {
     "build": "bundle exec jekyll build --destination _site/claude-sdlc-agents",
     "test": "node --test test/*.test.mjs",
+    "test:fast": "SITE_ENGINES=chromium node --test test/*.test.mjs",
     "lhci": "node scripts/lhci.mjs"
   },
   "devDependencies": {
     "@lhci/cli": "0.17.0",
     "@mermaid-js/mermaid-cli": "12.2.0",
+    "playwright": "1.65.2",
     "puppeteer": "25.19.0"
   },
   "engines": {
