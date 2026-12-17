@@ -353,7 +353,10 @@ module SdlcSources
       fail!("#{f} not found in #{site.source}") unless File.file?(path)
       path
     end
-    key = Digest::SHA256.hexdigest([source, *configs.map { |c| File.read(c) }].join("\0"))
+    pkg = File.join(site.source, "node_modules", "@mermaid-js", "mermaid-cli", "package.json")
+    fail!("@mermaid-js/mermaid-cli is not installed (run `npm ci` in site/)") unless File.file?(pkg)
+    version = JSON.parse(File.read(pkg))["version"].to_s
+    key = Digest::SHA256.hexdigest([source, version, *configs.map { |c| File.read(c) }].join("\0"))
     cache_dir = File.join(site.source, MERMAID_CACHE)
     cached = File.join(cache_dir, "#{key}.svg")
     return File.read(cached, encoding: "UTF-8") if File.file?(cached)

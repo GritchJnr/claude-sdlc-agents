@@ -10,5 +10,8 @@
   "devDependencies": {
     "@mermaid-js/mermaid-cli": "12.2.0",
     "puppeteer": "25.19.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }
