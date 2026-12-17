@@ -383,3 +383,12 @@ test("AC-9: quick start has the clone and --plugin-dir fallback and the first co
 test("AC-9: no command text outside code blocks", () => {
   assert.doesNotMatch(qsOutsideCode, /\/plugin |\/sdlc |git clone|--plugin-dir|\$ /);
 });
+
+test("AC-4: /pipeline/ diagram SVG is rendered and non-empty (render guard)", () => {
+  const svg = pipelineMain.match(/<figure[^>]*class="diagram"[^>]*>[\s\S]*?(<svg[\s\S]*?<\/svg>)/);
+  assert.ok(svg, "no inline <svg> inside figure.diagram on /pipeline/");
+  assert.ok(svg[1].length > 2000, `SVG is suspiciously small (${svg[1].length} bytes)`);
+  assert.ok((svg[1].match(/<(path|rect|polygon|circle|ellipse|line)[\s>]/g) || []).length >= 5, "SVG has too few shapes");
+  const text = svg[1].replace(/<style[\s\S]*?<\/style>/g, "").split(/<[^>]*>/).map((t) => t.trim()).filter(Boolean);
+  assert.ok(text.length >= 5, "SVG has no node labels");
+});

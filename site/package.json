@@ -5,9 +5,11 @@
   "description": "Showcase site for claude-sdlc-agents",
   "scripts": {
     "build": "bundle exec jekyll build --destination _site/claude-sdlc-agents",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "lhci": "node scripts/lhci.mjs"
   },
   "devDependencies": {
+    "@lhci/cli": "0.17.0",
     "@mermaid-js/mermaid-cli": "12.2.0",
     "puppeteer": "25.19.0"
   },
