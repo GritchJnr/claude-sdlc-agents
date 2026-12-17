@@ -79,6 +79,12 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          cleanup() {
+            rm -f "$RUNNER_TEMP/base/site/node_modules"
+            git worktree remove --force "$RUNNER_TEMP/base" 2>/dev/null || true
+            git worktree prune
+          }
+          trap cleanup EXIT
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
           ln -s "$GITHUB_WORKSPACE/site/node_modules" "$RUNNER_TEMP/base/site/node_modules"
           (
@@ -86,11 +92,11 @@ jobs:
             BUNDLE_GEMFILE="$GITHUB_WORKSPACE/site/Gemfile" bundle exec jekyll build --destination _site/claude-sdlc-agents
           )
           node scripts/screenshots.mjs --site "$RUNNER_TEMP/base/site/_site" --out "$RUNNER_TEMP/shots/before"
-          rm "$RUNNER_TEMP/base/site/node_modules"
-          git worktree remove --force "$RUNNER_TEMP/base"
 
       - name: Contact sheet, changed pages and screenshot check (AC-16, AC-17)
-        run: node scripts/contact-sheet.mjs "$RUNNER_TEMP/shots"
+        env:
+          EXPECT_BASE: ${{ github.event_name == 'pull_request' && '--expect-base' || '' }}
+        run: node scripts/contact-sheet.mjs "$RUNNER_TEMP/shots" $EXPECT_BASE
 
       - name: Upload screenshots and contact sheet (workflow artifact only)
         if: always() && steps.shots_after.outcome != 'skipped'

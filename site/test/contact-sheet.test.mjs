@@ -93,3 +93,29 @@ test("AC-17: before/ is only required for pages present in the base", () => {
   assert.equal(checkShots(r).length, 1);
   rmSync(r, { recursive: true, force: true });
 });
+
+test("AC-17: summary names the artifact and download command in every branch", () => {
+  const env = { GITHUB_RUN_ID: "12345" };
+  const want = /Artifact: `site-screenshots` — download with `gh run download 12345 -n site-screenshots` and open `index\.html`/;
+  assert.match(summaryMarkdown([{ file: "a--chromium--390--dark.png", status: "changed" }], env), want);
+  assert.match(summaryMarkdown([{ file: "a--chromium--390--dark.png", status: "same" }], env), want);
+  assert.match(summaryMarkdown([{ file: "a--chromium--390--dark.png", status: "none" }], env), want);
+  assert.match(summaryMarkdown([{ file: "a--chromium--390--dark.png", status: "same" }], {}), /gh run download <run id> -n site-screenshots/);
+});
+
+test("AC-17: on a PR run (expectBase) an empty or home-less before/ fails; otherwise passes", () => {
+  const r = mkdtempSync(join(tmpdir(), "sheet-expect-"));
+  mkdirSync(join(r, "after"));
+  writeFileSync(join(r, "index.html"), "x");
+  for (const { slug } of keyPages) for (const { engine, width } of SHOTS) for (const t of THEMES) writeFileSync(join(r, "after", shotName(slug, engine, width, t)), png(1, 1));
+  assert.deepEqual(checkShots(r, { expectBase: false }), []);
+  assert.match(checkShots(r, { expectBase: true }).join("\n"), /before\/: no screenshots/);
+  mkdirSync(join(r, "before"));
+  assert.match(checkShots(r, { expectBase: true }).join("\n"), /before\/: no screenshots/);
+  const other = keyPages.find((k) => k.slug !== "home");
+  for (const { engine, width } of SHOTS) for (const t of THEMES) writeFileSync(join(r, "before", shotName(other.slug, engine, width, t)), png(1, 1));
+  assert.match(checkShots(r, { expectBase: true }).join("\n"), /home is missing/);
+  for (const { engine, width } of SHOTS) for (const t of THEMES) writeFileSync(join(r, "before", shotName("home", engine, width, t)), png(1, 1));
+  assert.deepEqual(checkShots(r, { expectBase: true }), []);
+  rmSync(r, { recursive: true, force: true });
+});

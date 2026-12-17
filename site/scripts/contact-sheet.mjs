@@ -1,5 +1,6 @@
 // Before/after contact sheet and changed-pages table (ADR 0011).
-// Usage: node scripts/contact-sheet.mjs <shots dir with after/ and optional before/>
+// Usage: node scripts/contact-sheet.mjs <shots dir with after/ and optional before/> [--expect-base]
+// --expect-base (PR runs): fail if before/ has no PNGs or lacks the home page.
 // Writes <shots>/index.html (static, no JS), appends a table to $GITHUB_STEP_SUMMARY,
 // and exits 1 if an expected screenshot is missing or empty.
 import { readdirSync, readFileSync, writeFileSync, appendFileSync, existsSync, statSync } from "node:fs";
@@ -84,19 +85,26 @@ ${sections}
 `;
 }
 
-export function summaryMarkdown(results) {
+export function summaryMarkdown(results, env = process.env) {
+  const id = env.GITHUB_RUN_ID || "<run id>";
+  const artifact = `\nArtifact: \`site-screenshots\` — download with \`gh run download ${id} -n site-screenshots\` and open \`index.html\`\n`;
   const { changed, isNew } = summarise(results);
-  if (results.length && results.every((r) => r.status === "none")) return "### Changed pages\n\nNo PR base to compare against (not a pull request run).\n";
+  if (results.length && results.every((r) => r.status === "none")) return "### Changed pages\n\nNo PR base to compare against (not a pull request run).\n" + artifact;
   const rows = [...changed].map(([slug, what]) => `| ${slug} | changed | ${what.join(", ")} |`)
     .concat([...isNew].map((slug) => `| ${slug} | new page | |`));
-  if (!rows.length) return "### Changed pages\n\n0 changed pages.\n";
-  return `### Changed pages\n\n| Page | Status | Images |\n|---|---|---|\n${rows.join("\n")}\n`;
+  if (!rows.length) return "### Changed pages\n\n0 changed pages.\n" + artifact;
+  return `### Changed pages\n\n| Page | Status | Images |\n|---|---|---|\n${rows.join("\n")}\n` + artifact;
 }
 
 // Missing or empty expected files. `before` is only checked for pages present in the base.
-export function checkShots(shots) {
+export function checkShots(shots, { expectBase = false } = {}) {
   const problems = [];
   const hasBefore = existsSync(join(shots, "before"));
+  if (expectBase) {
+    const before = pngs(join(shots, "before"));
+    if (!before.length) problems.push("before/: no screenshots (base build produced none)");
+    else if (!before.some((f) => f.startsWith("home--"))) problems.push("before/: home is missing (base build incomplete)");
+  }
   const expected = (slug) => SHOTS.flatMap(({ engine, width }) => THEMES.map((t) => shotName(slug, engine, width, t)));
   const bad = (dir, f) => {
     const p = join(shots, dir, f);
@@ -114,14 +122,17 @@ export function checkShots(shots) {
 }
 
 async function main() {
-  const shots = resolve(process.argv[2] ?? "");
-  if (!process.argv[2]) throw new Error("Usage: contact-sheet.mjs <shots dir>");
+  const args = process.argv.slice(2);
+  const expectBase = args.includes("--expect-base");
+  const dir = args.find((a) => !a.startsWith("--"));
+  const shots = resolve(dir ?? "");
+  if (!dir) throw new Error("Usage: contact-sheet.mjs <shots dir>");
   const results = await compareSets(shots);
   writeFileSync(join(shots, "index.html"), renderSheet(results));
   const md = summaryMarkdown(results);
   console.log(md);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
-  const problems = checkShots(shots);
+  const problems = checkShots(shots, { expectBase });
   if (problems.length) {
     console.error(`Screenshot check failed:\n${problems.join("\n")}`);
     process.exit(1);
