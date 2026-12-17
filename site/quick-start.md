@@ -27,3 +27,5 @@ claude --plugin-dir ./claude-sdlc-agents</code></pre>
 <pre><code>/sdlc start "idea"
 /sdlc status
 /sdlc resume</code></pre>
+
+[broken anchor proof](/claude-sdlc-agents/agents/#no-such-anchor)

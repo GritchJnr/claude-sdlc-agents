@@ -68,7 +68,7 @@ jobs:
         with:
           workingDirectory: site
           output: ${{ runner.temp }}/lychee-out.md
-          args: --config lychee.toml --root-dir "${{ github.workspace }}/site/_site" '_site/**/*.html'
+          args: -vv --config lychee.toml --root-dir "${{ github.workspace }}/site/_site" '_site/**/*.html'
 
       - name: Lighthouse CI - mobile Accessibility and Performance >= 0.9 on every page (AC-15)
         run: |
