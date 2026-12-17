@@ -338,3 +338,48 @@ test("NFR-1: every inline svg has an aria-label or a <title>, or sits in a role=
     }
   }
 });
+
+// ---- Quick start + marketplace.json (AC-9) ----
+
+const marketplace = JSON.parse(
+  readFileSync(join(repoRoot, ".claude-plugin", "marketplace.json"), "utf8"));
+const qsHtml = read(join(outDir, "quick-start", "index.html"));
+const qsMain = qsHtml.match(/<main[\s\S]*?<\/main>/i)[0];
+const qsCode = [...qsMain.matchAll(/<pre[^>]*>\s*<code[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/g)]
+  .map((m) => decode(m[1])).join("\n");
+const qsOutsideCode = textOf(qsMain.replace(/<pre[\s\S]*?<\/pre>/g, " "));
+
+test("AC-9: marketplace.json has the fields Claude Code needs", () => {
+  assert.ok(marketplace.name && marketplace.owner?.name && marketplace.description);
+  assert.equal(marketplace.plugins.length, 1);
+  const [entry] = marketplace.plugins;
+  assert.equal(entry.name, plugin.name);
+  assert.equal(entry.source, "./");
+  assert.ok(!("version" in entry), "entry must not set version (plugin.json wins)");
+});
+
+test("AC-9: quick start lists the README requirements inside code blocks", () => {
+  const section = readmeText.match(/^## Requirements\s*\n([\s\S]*?)^## /m)[1];
+  const items = section.split("\n").filter((l) => /^\s*[-*]\s+/.test(l))
+    .map((l) => l.replace(/^\s*[-*]\s+/, "").replace(/`/g, "").trim());
+  assert.ok(items.length > 0);
+  for (const it of items) assert.ok(qsCode.includes(it), `requirement missing from code blocks: ${it}`);
+});
+
+test("AC-9: quick start has marketplace install commands built from marketplace.json", () => {
+  const id = `${marketplace.plugins[0].name}@${marketplace.name}`;
+  assert.ok(qsCode.includes("/plugin marketplace add GritchJnr/claude-sdlc-agents"));
+  assert.ok(qsCode.includes(`/plugin install ${id}`), `missing /plugin install ${id}`);
+});
+
+test("AC-9: quick start has the clone and --plugin-dir fallback and the first commands", () => {
+  assert.ok(qsCode.includes("git clone https://github.com/GritchJnr/claude-sdlc-agents.git"));
+  assert.match(qsCode, /claude --plugin-dir \.\/claude-sdlc-agents/);
+  for (const c of ['/sdlc start "idea"', "/sdlc status", "/sdlc resume"]) {
+    assert.ok(qsCode.includes(c), `missing ${c}`);
+  }
+});
+
+test("AC-9: no command text outside code blocks", () => {
+  assert.doesNotMatch(qsOutsideCode, /\/plugin |\/sdlc |git clone|--plugin-dir|\$ /);
+});
