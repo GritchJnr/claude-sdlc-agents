@@ -1,0 +1,26 @@
+---
+layout: default
+---
+<article class="agent">
+  <h1>{{ page.title | escape }}</h1>
+  <dl class="agent-meta">
+    <dt>Model</dt>
+    <dd><code>{{ page.agent.model | escape }}</code></dd>
+    <dt>Source</dt>
+    <dd><a href="{{ site.repo_url }}/blob/main/{{ page.agent.file | uri_escape | escape }}"><code>{{ page.agent.file | escape }}</code></a></dd>
+  </dl>
+  {% if page.agent.escalation -%}
+  <p class="agent-escalation"><strong>Escalation:</strong> after {{ page.agent.escalation.after_failures | escape }} failed attempts on a ticket, the next run uses the <code>{{ page.agent.escalation.model | escape }}</code> model instead.</p>
+  {%- endif %}
+  <p><a href="{{ '/agents/' | relative_url }}">All agents</a></p>
+  <h2>Description</h2>
+  <p class="agent-summary">{{ page.agent.summary | escape }}</p>
+  <details class="agent-full">
+    <summary>Full description, with examples</summary>
+    <pre class="agent-description">{{ page.agent.description | escape }}</pre>
+  </details>
+  <h2>Agent definition</h2>
+  <div class="agent-body">
+    {{ content }}
+  </div>
+</article>

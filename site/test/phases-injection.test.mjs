@@ -10,7 +10,7 @@ import { repoRoot, readme } from "./sources.mjs";
 function buildWith(mutate) {
   const dir = mkdtempSync(join(tmpdir(), "sdlc-phases-"));
   try {
-    for (const d of [".claude-plugin", "config", "skills"]) {
+    for (const d of [".claude-plugin", "config", "skills", "agents"]) {
       cpSync(join(repoRoot, d), join(dir, d), { recursive: true });
     }
     writeFileSync(join(dir, "README.md"), readme);
@@ -18,7 +18,7 @@ function buildWith(mutate) {
     for (const f of ["_config.yml", "Gemfile", "Gemfile.lock", "index.md"]) {
       cpSync(join(repoRoot, "site", f), join(dir, "site", f));
     }
-    for (const d of ["_plugins", "_layouts", "_includes", "_data", "assets", "phases"]) {
+    for (const d of ["_plugins", "_layouts", "_includes", "_data", "assets", "phases", "agents"]) {
       cpSync(join(repoRoot, "site", d), join(dir, "site", d), { recursive: true });
     }
     mutate(dir);
