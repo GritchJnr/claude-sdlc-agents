@@ -30,9 +30,6 @@ For an installer of the plugin:
 /plugin install sdlc@claude-sdlc-agents
 ```
 
-Claude Code 2.1.275 or later also accepts
-`/plugin install sdlc --marketplace GritchJnr/claude-sdlc-agents`.
-
 ## CI checks
 
 - Build and tests for the site (#18, #19).
@@ -46,7 +43,8 @@ Last run before merge: 78/78 tests passing, CI green.
 
 ## Known follow-ups
 
-- Node 20 deprecation annotations on pinned GitHub Actions.
+- Pinned GitHub Actions target the deprecated Node 20 Actions runtime
+  (the site build itself uses Node 22).
 
 ## Links
 

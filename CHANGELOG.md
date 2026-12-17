@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.3.0] - 2026-12-17
 
 ### Added
-- GitHub Pages showcase site: landing, pipeline, phases, agents, walkthrough, quick start and 404 pages, with the landing-page review fix (#18, #19, #20, #21, #22, #23, #24, #25, #26, #29)
+- GitHub Pages showcase site: landing, pipeline, phases, agents, walkthrough, quick start and 404 pages (#20, #21, #22, #23, #24, #25, #26, #29)
 - `.claude-plugin/marketplace.json` for `/plugin marketplace add` (#26)
 - CI: site build and tests (#18, #19)
 - CI: content-sync checks for duplicates, rebuild-on-change and isolation (#27)
@@ -21,6 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Removed the dashboard, hooks and logging scripts; run state now lives only in the GitHub epic issue
 
-## [0.1.0]
+## [0.1.1]
 
 First version.

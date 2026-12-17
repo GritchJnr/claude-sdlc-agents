@@ -106,7 +106,7 @@ Escalation: after 2 failed attempts on a ticket, the same implementer definition
 
 - **0.3.0** — Added the GitHub Pages showcase site and marketplace install.
 - **0.2.0** — Removed the dashboard, hooks and logging scripts; run state lives only in the GitHub epic issue.
-- **0.1.0** — First version.
+- **0.1.1** — First version.
 
 ## Requirements
 
@@ -119,9 +119,6 @@ Escalation: after 2 failed attempts on a ticket, the same implementer definition
 /plugin marketplace add GritchJnr/claude-sdlc-agents
 /plugin install sdlc@claude-sdlc-agents
 ```
-
-Claude Code 2.1.275 or later also accepts
-`/plugin install sdlc --marketplace GritchJnr/claude-sdlc-agents`.
 
 ## Files
 
