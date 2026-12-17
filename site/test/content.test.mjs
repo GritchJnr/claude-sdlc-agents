@@ -384,8 +384,20 @@ test("AC-9: no command text outside code blocks", () => {
   assert.doesNotMatch(qsOutsideCode, /\/plugin |\/sdlc |git clone|--plugin-dir|\$ /);
 });
 
+// The SVG must sit inside the figure, before its closing tag.
+function diagramSvg(html) {
+  const fig = html.match(/<figure[^>]*class="diagram"[^>]*>([\s\S]*?)<\/figure>/);
+  return fig ? fig[1].match(/(<svg[\s\S]*?<\/svg>)/) : null;
+}
+
+test("AC-4: render guard fails on a figure without an svg even if a later element has one", () => {
+  const bad = '<figure class="diagram"><img src="x.png"></figure><p>x</p><svg><rect/></svg>';
+  assert.equal(diagramSvg(bad), null);
+  assert.ok(diagramSvg('<figure class="diagram"><svg><rect/></svg></figure>'));
+});
+
 test("AC-4: /pipeline/ diagram SVG is rendered and non-empty (render guard)", () => {
-  const svg = pipelineMain.match(/<figure[^>]*class="diagram"[^>]*>[\s\S]*?(<svg[\s\S]*?<\/svg>)/);
+  const svg = diagramSvg(pipelineMain);
   assert.ok(svg, "no inline <svg> inside figure.diagram on /pipeline/");
   assert.ok(svg[1].length > 2000, `SVG is suspiciously small (${svg[1].length} bytes)`);
   assert.ok((svg[1].match(/<(path|rect|polygon|circle|ellipse|line)[\s>]/g) || []).length >= 5, "SVG has too few shapes");

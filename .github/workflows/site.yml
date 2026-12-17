@@ -65,8 +65,6 @@ jobs:
 
       - name: Link check - internal links, anchors and external links (AC-14)
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           workingDirectory: site
           output: ${{ runner.temp }}/lychee-out.md
@@ -84,7 +82,8 @@ jobs:
         with:
           name: lighthouse-reports
           path: site/.lighthouseci
-          if-no-files-found: ignore
+          include-hidden-files: true
+          if-no-files-found: error
 
       - name: Guard - build touched nothing outside site/ (NFR-6)
         working-directory: .
