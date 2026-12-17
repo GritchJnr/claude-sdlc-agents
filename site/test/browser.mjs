@@ -9,13 +9,25 @@ const all = {
   firefox: { type: firefox, context: {} },
 };
 
-const wanted = (process.env.SITE_ENGINES || "chromium,webkit,firefox")
-  .split(",").map((s) => s.trim()).filter(Boolean);
-for (const e of wanted) if (!all[e]) throw new Error(`Unknown engine in SITE_ENGINES: ${e}`);
-export const ENGINES = wanted;
+const REQUIRED = ["chromium", "webkit", "firefox"];
 
-// Retry once, and only for launch / network-level failures, never assertion failures.
-const transient = (err) => /browserType\.launch|net::ERR_/.test(String(err?.message ?? err));
+// SITE_ENGINES is a local-only shortcut (e.g. test:fast). In CI the full set is mandatory,
+// so a bad value fails loudly instead of silently skipping engines.
+export function parseEngines(env, ci) {
+  const wanted = (env.SITE_ENGINES || REQUIRED.join(","))
+    .split(",").map((s) => s.trim()).filter(Boolean);
+  if (wanted.length === 0) throw new Error("SITE_ENGINES parsed to no engines");
+  for (const e of wanted) if (!all[e]) throw new Error(`Unknown engine in SITE_ENGINES: ${e}`);
+  if (ci && (wanted.length !== REQUIRED.length || !REQUIRED.every((e) => wanted.includes(e)))) {
+    throw new Error(`In CI all engines must run (${REQUIRED.join(", ")}); got: ${wanted.join(", ")}`);
+  }
+  return wanted;
+}
+export const ENGINES = parseEngines(process.env, Boolean(process.env.CI));
+
+// Only browser launch is retried (once), as launch can flake on a cold runner.
+// Navigation and assertions are never retried: a failure there is a real failure.
+const transient = (err) => /browserType\.launch/.test(String(err?.message ?? err));
 async function retryOnce(fn) {
   try { return await fn(); } catch (err) {
     if (!transient(err)) throw err;
@@ -23,8 +35,7 @@ async function retryOnce(fn) {
   }
 }
 
-export const goto = (page, url, options = { waitUntil: "load" }) =>
-  retryOnce(() => page.goto(url, options));
+export const goto = (page, url, options = { waitUntil: "load" }) => page.goto(url, options);
 
 // One `describe` per engine. Browsers launch once per file; engines run concurrently.
 // `fn(t)` registers tests with `t.test(...)` and reads the browser as `t.browser`.
