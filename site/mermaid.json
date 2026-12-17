@@ -1,6 +1,11 @@
 {
   "securityLevel": "strict",
   "htmlLabels": false,
-  "flowchart": { "htmlLabels": false },
-  "themeVariables": { "fontSize": "16px" }
+  "flowchart": {
+    "htmlLabels": false
+  },
+  "themeVariables": {
+    "fontSize": "16px"
+  },
+  "handDrawnSeed": 1
 }
