@@ -56,6 +56,35 @@ jobs:
       - run: npm run build
       - run: npm test
 
+      - name: Cache lychee results
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: site/.lycheecache
+          key: lychee-${{ github.run_id }}
+          restore-keys: lychee-
+
+      - name: Link check - internal links, anchors and external links (AC-14)
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          workingDirectory: site
+          output: ${{ runner.temp }}/lychee-out.md
+          args: --config lychee.toml --root-dir "${{ github.workspace }}/site/_site" '_site/**/*.html'
+
+      - name: Lighthouse CI - mobile Accessibility and Performance >= 0.9 on every page (AC-15)
+        run: |
+          export CHROME_PATH="$(find ~/.cache/puppeteer/chrome -type f -name chrome | head -1)"
+          echo "Using Chrome at $CHROME_PATH"
+          npm run lhci
+
+      - name: Upload Lighthouse reports (workflow artifact only)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lighthouse-reports
+          path: site/.lighthouseci
+          include-hidden-files: true
+          if-no-files-found: error
+
       - name: Guard - build touched nothing outside site/ (NFR-6)
         working-directory: .
         run: |
