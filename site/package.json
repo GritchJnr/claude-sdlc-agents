@@ -7,7 +7,8 @@
     "build": "bundle exec jekyll build --destination _site/claude-sdlc-agents",
     "test": "node --test test/*.test.mjs",
     "test:fast": "SITE_ENGINES=chromium node --test test/*.test.mjs",
-    "lhci": "node scripts/lhci.mjs"
+    "lhci": "node scripts/lhci.mjs",
+    "screenshots": "node scripts/screenshots.mjs --site _site --out .screenshots/after && node scripts/contact-sheet.mjs .screenshots"
   },
   "devDependencies": {
     "@lhci/cli": "0.17.0",

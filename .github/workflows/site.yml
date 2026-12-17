@@ -29,6 +29,8 @@ jobs:
         working-directory: site
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
 
       - uses: ruby/setup-ruby@4a9ddd6f338a97768b8006bf671dfbad383215f4 # v1.207.0
         with:
@@ -67,6 +69,37 @@ jobs:
         run: npx playwright install --with-deps chromium webkit firefox
       - run: npm run build
       - run: npm test
+
+      - name: Screenshots (after) - key pages, 3 engines/widths, both themes (AC-16)
+        id: shots_after
+        run: node scripts/screenshots.mjs --site _site --out "$RUNNER_TEMP/shots/after"
+
+      - name: Build PR base and screenshot (before) (AC-17)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          ln -s "$GITHUB_WORKSPACE/site/node_modules" "$RUNNER_TEMP/base/site/node_modules"
+          (
+            cd "$RUNNER_TEMP/base/site"
+            BUNDLE_GEMFILE="$GITHUB_WORKSPACE/site/Gemfile" bundle exec jekyll build --destination _site/claude-sdlc-agents
+          )
+          node scripts/screenshots.mjs --site "$RUNNER_TEMP/base/site/_site" --out "$RUNNER_TEMP/shots/before"
+          rm "$RUNNER_TEMP/base/site/node_modules"
+          git worktree remove --force "$RUNNER_TEMP/base"
+
+      - name: Contact sheet, changed pages and screenshot check (AC-16, AC-17)
+        run: node scripts/contact-sheet.mjs "$RUNNER_TEMP/shots"
+
+      - name: Upload screenshots and contact sheet (workflow artifact only)
+        if: always() && steps.shots_after.outcome != 'skipped'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: site-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Cache lychee results
         uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
