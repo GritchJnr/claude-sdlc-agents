@@ -404,3 +404,30 @@ test("AC-4: /pipeline/ diagram SVG is rendered and non-empty (render guard)", ()
   const text = svg[1].replace(/<style[\s\S]*?<\/style>/g, "").split(/<[^>]*>/).map((t) => t.trim()).filter(Boolean);
   assert.ok(text.length >= 5, "SVG has no node labels");
 });
+
+test("AC-1: every route in the design Interfaces table is built", async () => {
+  const { readdirSync, existsSync } = await import("node:fs");
+  const { outDir, repoRoot } = await import("./helpers.mjs");
+  const agentNames = readdirSync(join(repoRoot, "agents"))
+    .filter((f) => f.endsWith(".md")).map((f) => f.replace(/\.md$/, ""));
+  assert.ok(agentNames.length > 0, "no agents/*.md found");
+  const phaseDirs = readdirSync(join(outDir, "phases"), { withFileTypes: true })
+    .filter((d) => d.isDirectory());
+  assert.equal(phaseDirs.length, 8, "expected 8 phase pages");
+  const routes = [
+    "index.html", "pipeline/index.html", "phases/index.html", "agents/index.html",
+    "walkthrough/index.html", "quick-start/index.html", "404.html",
+    ...phaseDirs.map((d) => `phases/${d.name}/index.html`),
+    ...agentNames.map((n) => `agents/${n}/index.html`),
+  ];
+  for (const r of routes) assert.ok(existsSync(join(outDir, r)), `missing built route ${r}`);
+});
+
+test("AC-1: 404 page links are baseurl-absolute and it is not indexed", () => {
+  const html = read(join(outDir404(), "404.html"));
+  for (const h of hrefs(html).filter((h) => !/^(https?:|#)/.test(h))) {
+    assert.ok(h.startsWith(baseUrl + "/"), `404 link not baseurl-absolute: ${h}`);
+  }
+  assert.match(html, /<meta name="robots" content="noindex">/);
+});
+function outDir404() { return join(siteDir, "_site", "claude-sdlc-agents"); }
