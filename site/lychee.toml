@@ -1,6 +1,6 @@
 # Link check for the built site (AC-14). Run from site/:
 #   lychee --config lychee.toml --root-dir "$PWD/_site" '_site/**/*.html'
-include_fragments = true
+include_fragments = "full"
 max_retries = 3
 retry_wait_time = 5
 max_concurrency = 4
