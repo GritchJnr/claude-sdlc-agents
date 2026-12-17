@@ -2,6 +2,8 @@
 
 Date: 2026-12-16 · Status: Proposed · Feature: pages-showcase
 
+Amended by [0007](0007-first-party-js-and-csp-self.md) (no-JS sentence) and [0008](0008-mermaid-clean-look-and-svg-slimming.md) (look, font, SVG post-processing), site-visual-design.
+
 ## Context
 AC-4 wants the README's Mermaid flowchart shown as an SVG in the DOM, not raw text. AC-15 and NFR-2 want Lighthouse mobile Performance of at least 90 on every page. The client-side `mermaid` bundle is close to 1 MB of JS, and Lighthouse's throttled mobile run marks it down for blocking time. NFR-4 favours no third-party scripts.
 
