@@ -17,7 +17,7 @@ gates:
     passed: "2026-12-17"
   - id: "G5"
     name: "Final sign-off"
-    passed: ""
+    passed: "2026-12-17"
 artefacts:
   - kind: spec
     label: "Specification"
@@ -123,4 +123,4 @@ artefacts:
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/29"
   - kind: signoff
     label: "Sign-off report"
-    url: ""
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/signoff.md"
