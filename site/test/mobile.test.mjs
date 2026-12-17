@@ -16,8 +16,8 @@ after(() => {
 
 // Moved from Puppeteer to Playwright (AC-22): the assertions are the v0.3.0 ones, unchanged.
 forEachEngine("mobile", (t) => {
-  t.test("AC-10 / NFR-3: every page fits 400px and uses >= 16px text; NFR-4: no cookies", async () => {
-    const { context, page } = await openPage(t.browser, { viewport: { width: 400, height: 800 } });
+  for (const theme of ["dark", "light"]) t.test(`AC-10 / NFR-3 / AC-6: every page fits 400px and uses >= 16px text; NFR-4: no cookies (${theme})`, async () => {
+    const { context, page } = await openPage(t.browser, { theme, viewport: { width: 400, height: 800 } });
     try {
       for (const { route } of pages) {
         await goto(page, origin + route);

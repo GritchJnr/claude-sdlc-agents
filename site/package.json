@@ -13,6 +13,7 @@
   "devDependencies": {
     "@lhci/cli": "0.17.0",
     "@mermaid-js/mermaid-cli": "12.2.0",
+    "axe-core": "4.14.1",
     "playwright": "1.65.2",
     "puppeteer": "25.19.0"
   },
