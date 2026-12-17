@@ -8,7 +8,7 @@ The walkthrough must cover two runs: pages-showcase (#3) and this run (#34). `/w
 ## Decision
 - Move `site/_data/walkthrough.yml` to `site/_data/walkthrough/pages-showcase.yml` with `git mv`, so history follows the file. Jekyll exposes it as `site.data.walkthrough["pages-showcase"]`.
 - Schema per file (additions in bold): **`feature`** (string, equals the file name), `run`, **`epic`** (integer), `epic_url`, `gates[{id, name, passed}]`, `artefacts[{kind, label, url, **gate**}]`. `gate` is `G1`…`G5`, or empty for "after the gates". It only says where the artefact sits on the timeline.
-- Add `site/_data/walkthrough/site-visual-design.yml` with the same shape. It starts with what exists at G2 and grows ticket by ticket, as ADR 0004 says.
+- Add `site/_data/walkthrough/site-visual-design.yml` with the same shape. It is created by one ticket (T-8 in this run's plan) with what exists then, and after that only the release PR and the post-G5 PR edit it, as in pages-showcase.
 - Run pages are two short stub files, `site/walkthrough/pages-showcase.md` and `site/walkthrough/site-visual-design.md`. Their front matter is `layout: walkthrough-run`, `run: <feature>` and `permalink`. The pages-showcase stub keeps the existing intro sentence as its body. Titles and the new run's intro come from `site/_data/copy.yml` (`runs.<feature>.title`, `runs.<feature>.intro`).
 - `walkthrough.md` stays at `/walkthrough/` with `layout: walkthrough-index`. It sorts runs by `epic`, highest first.
 
