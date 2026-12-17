@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { mkdirSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { repoRoot } from "./helpers.mjs";
 
@@ -12,9 +11,11 @@ import { repoRoot } from "./helpers.mjs";
 // the tracked tree, so the real checkout is never written (NFR-6).
 const git = (...a) => execFileSync("git", a, { cwd: repoRoot, encoding: "utf8" });
 const porcelain = () => git("status", "--porcelain", "--", ".", ":!site");
+const srcState = () => git("status", "--porcelain", "--", "agents", "config");
 
 test("AC-12: description, config and new agent changes appear after a rebuild", { timeout: 300000 }, () => {
   const before = porcelain();
+  const srcBefore = srcState();
   const dir = mkdtempSync(join(tmpdir(), "sdlc-sync-"));
   try {
     for (const f of git("ls-files", "-z").split("\0").filter(Boolean)) {
@@ -56,5 +57,5 @@ test("AC-12: description, config and new agent changes appear after a rebuild", 
     rmSync(dir, { recursive: true, force: true });
   }
   assert.equal(porcelain(), before, "sync test changed files outside site/");
-  assert.equal(git("status", "--porcelain", "--", "agents", "config"), "");
+  assert.equal(srcState(), srcBefore, "sync test changed agents/ or config/");
 });
