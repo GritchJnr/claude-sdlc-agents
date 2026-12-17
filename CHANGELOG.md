@@ -18,4 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.2.0]
 
-Initial tracked version.
+### Changed
+- Removed the dashboard, hooks and logging scripts; run state now lives only in the GitHub epic issue
+
+## [0.1.0]
+
+First version.
