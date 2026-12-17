@@ -7,3 +7,5 @@ max_concurrency = 4
 accept = [200, 206]
 cache = true
 no_progress = true
+# data: URIs (inlined fonts) are not links; lychee reports them as Unsupported.
+exclude = ["^data:"]
