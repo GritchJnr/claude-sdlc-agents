@@ -34,4 +34,17 @@ Repo at `main` @ `056929f`, run at 2026-12-16T11:08:42Z.
 
 ## Re-run at sign-off
 
-_To be added by the verifier (AC-17)._
+Repo at `main` @ `86f4c8f` (release v0.3.0), run at 2026-12-17T10:49Z by the verifier. Commands are S1–S4 from `design.md`, run exactly as written, with `P=.sdlc/scrub-patterns.txt` (the patterns in `.sdlc/scrub-patterns.txt`; not reproduced here). Scope: all commits, issues and PRs since ORCH-1, across 58 commits reachable from all refs, 18 PRs and the issues in the repo.
+
+| Check | AC | Count | Matches |
+|---|---|---|---|
+| S1 | AC-18 | 0 | none |
+| S2 | AC-19a | 0 | none |
+| S3 | AC-19b | 0 | none |
+| S4 | AC-20 | 0 | none |
+
+Author and committer emails in `git log --all` (counts of lines, each commit has both): the GitHub noreply address for the owner 21, `gritchjnr@gmail.com` 76, `noreply@anthropic.com` 2, `noreply@github.com` 17. All are on the allow-list. Repo-local `user.email` is `gritchjnr@gmail.com`.
+
+The `12e895a` note in the first section still stands: the commit is unreachable from any ref, so S1 does not cover it.
+
+**ready to make public: yes** (still holds at sign-off)
