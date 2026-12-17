@@ -48,11 +48,19 @@ jobs:
           path: ~/.cache/puppeteer
           key: puppeteer-${{ runner.os }}-${{ hashFiles('site/package-lock.json') }}
 
+      - name: Cache Playwright browsers
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('site/package-lock.json') }}
+
       - run: npm ci
       - name: Ensure Chrome and headless shell for Puppeteer and mmdc are installed
         run: |
           npx puppeteer browsers install chrome
           npx puppeteer browsers install chrome-headless-shell
+      - name: Install Playwright Chromium, WebKit and Firefox with system deps (3E tests)
+        run: npx playwright install --with-deps chromium webkit firefox
       - run: npm run build
       - run: npm test
 
