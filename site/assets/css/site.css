@@ -82,7 +82,8 @@ pre {
 }
 pre code { background: none; padding: 0; }
 
-.diagram { overflow-x: auto; max-width: 100%; }
+.diagram { overflow-x: auto; max-width: 100%; margin: 1rem 0; }
+.diagram svg { min-width: 40rem; max-width: none; }
 
 table {
   display: block;

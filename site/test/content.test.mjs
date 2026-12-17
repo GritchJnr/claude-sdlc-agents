@@ -284,3 +284,57 @@ test("AC-2: /agents/ and the landing page link to every agent page, link text sh
   const text = textOf(idx);
   for (const a of agentRows) assert.ok(text.includes(sdlcConfig.models[a.name]), `${a.name}: model on index`);
 });
+
+// ---- Pipeline page (AC-4, NFR-1, NFR-2) ----
+// Independent gates parser: every row whose first cell starts "G<n> ".
+const gateRows = readmeText
+  .split("\n")
+  .filter((l) => /^\|\s*G\d+ /.test(l))
+  .map((l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/)
+    .map((c) => c.trim().replace(/\\\|/g, "|")));
+
+const pipelineHtml = read(join(outDir, "pipeline", "index.html"));
+const pipelineMain = pipelineHtml.match(/<main[\s\S]*<\/main>/)[0];
+
+test("AC-4: /pipeline/ has figure.diagram with an inline svg inside role=img and an aria-label", () => {
+  const fig = pipelineMain.match(/<figure[^>]*class="diagram"[^>]*>([\s\S]*?)<\/figure>/);
+  assert.ok(fig, "no <figure class=diagram>");
+  assert.match(fig[0], /<figure[^>]*role="img"[^>]*aria-label="[^"]+"|<figure[^>]*aria-label="[^"]+"[^>]*role="img"/);
+  assert.match(fig[1], /<svg[\s>]/);
+});
+
+test("AC-4: no text node on /pipeline/ starts with the raw Mermaid source", () => {
+  const nodes = pipelineMain.split(/<[^>]*>/).map((t) => decode(t).trim()).filter(Boolean);
+  for (const n of nodes) assert.ok(!/^flowchart\b/.test(n), `raw mermaid text: ${n.slice(0, 40)}`);
+  assert.doesNotMatch(pipelineMain, /```/);
+});
+
+test("AC-4: gates table equals the README Gates table cell for cell", () => {
+  assert.equal(gateRows.length, 5);
+  const tables = [...pipelineMain.matchAll(/<table[\s\S]*?<\/table>/g)].map((m) => m[0]);
+  const rowsOf = (t) => [...t.matchAll(/<tr[\s\S]*?<\/tr>/g)]
+    .map((r) => [...r[0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => norm(textOf(c[1]))))
+    .filter((r) => r.length);
+  const found = tables.map(rowsOf).find((r) => r.length === gateRows.length && r[0][0] === norm(gateRows[0][0].replace(/[`*]/g, "")));
+  assert.ok(found, "no gates table found on /pipeline/");
+  const expected = gateRows.map((r) => r.map((c) => norm(c.replace(/[`*]/g, ""))));
+  assert.deepEqual(found, expected);
+});
+
+test("AC-4: /pipeline/ has no script or inline event handlers", () => {
+  assert.doesNotMatch(pipelineHtml, /<script[\s>]/i);
+  assert.doesNotMatch(pipelineHtml, /\son[a-z]+\s*=/i);
+});
+
+test("NFR-1: every inline svg has an aria-label or a <title>, or sits in a role=img figure with aria-label", () => {
+  for (const { file, route } of pages) {
+    const html = read(file);
+    for (const m of html.matchAll(/<svg[\s\S]*?<\/svg>/g)) {
+      const open = m[0].match(/<svg[^>]*>/)[0];
+      const labelled = /aria-label="[^"]+"/.test(open) || /<title[\s>]/.test(m[0]) ||
+        /aria-hidden="true"/.test(open);
+      const wrapped = /<(figure|div)[^>]*role="img"[^>]*aria-label="[^"]+"/.test(html.slice(0, m.index).split(/<\/figure>/).pop());
+      assert.ok(labelled || wrapped, `${route}: unlabelled svg`);
+    }
+  }
+});

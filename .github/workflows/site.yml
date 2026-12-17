@@ -38,7 +38,7 @@ jobs:
 
       - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: site/package-lock.json
 
@@ -49,8 +49,10 @@ jobs:
           key: puppeteer-${{ runner.os }}-${{ hashFiles('site/package-lock.json') }}
 
       - run: npm ci
-      - name: Ensure Chrome for Puppeteer is installed
-        run: npx puppeteer browsers install chrome
+      - name: Ensure Chrome and headless shell for Puppeteer and mmdc are installed
+        run: |
+          npx puppeteer browsers install chrome
+          npx puppeteer browsers install chrome-headless-shell
       - run: npm run build
       - run: npm test
 
