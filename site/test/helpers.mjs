@@ -50,3 +50,14 @@ export function startServer() {
     server.listen(0, "127.0.0.1", () =>
       resolve({ server, origin: `http://127.0.0.1:${server.address().port}` })));
 }
+
+// Repo root (parent of site/).
+export const repoRoot = join(siteDir, "..");
+
+// Collapse whitespace and case so a re-wrapped or re-cased copy still matches.
+export const normalise = (s) => s.replace(/\s+/g, " ").trim().toLowerCase();
+
+// Blank-line paragraphs of at least `min` characters after normalising.
+export function longParagraphs(text, min = 80) {
+  return text.split(/\n[ \t]*\n/).map(normalise).filter((p) => p.length >= min);
+}
