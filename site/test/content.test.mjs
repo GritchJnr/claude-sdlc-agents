@@ -196,3 +196,91 @@ test("AC-5: no relative links remain in phase pages (all point at GitHub blob UR
     }
   }
 });
+
+// ---- Agent pages (AC-6, AC-2) ----
+const agentsDir = join(repoRoot, "agents");
+const sdlcConfig = JSON.parse(readFileSync(join(repoRoot, "config", "sdlc.json"), "utf8"));
+// Independent reader: every agent file is `---\nname: ..\ndescription: "<json string>"\n...---\nbody`.
+const agentRows = readdirSync(agentsDir).filter((f) => f.endsWith(".md")).sort().map((f) => {
+  const raw = readFileSync(join(agentsDir, f), "utf8");
+  const [, fm, body] = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const name = fm.match(/^name:\s*(.+)$/m)[1].trim();
+  const description = JSON.parse(fm.match(/^description:\s*(".*")\s*$/m)[1]);
+  const block = body.split(/\n\s*\n/).map((b) => b.trim()).find((b) => b && !b.startsWith("#"));
+  return { file: f, name, description, firstParagraph: norm(block.replace(/[`*]/g, "")) };
+});
+// Inline tags are removed without adding a space, so "<strong>x</strong>." matches "x.".
+const inlineText = (html) => decode(html.replace(/<\/?(?:code|strong|em|a)(?:\s[^>]*)?>/g, "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ");
+const agentPages = pages.filter((p) => /^\/claude-sdlc-agents\/agents\/[^/]+\/$/.test(p.route));
+
+test("AC-6: exactly one agent page per agents/*.md", () => {
+  assert.equal(agentRows.length, 5);
+  assert.deepEqual(agentPages.map((p) => p.route.split("/")[3]).sort(), agentRows.map((a) => a.name).sort());
+});
+
+test("AC-6: each agent page shows the model from sdlc.json, the description and the first body paragraph", () => {
+  for (const a of agentRows) {
+    const html = read(join(outDir, "agents", a.name, "index.html"));
+    const text = inlineText(html);
+    assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, `${a.name}: h1 count`);
+    assert.ok(text.includes(a.name), `${a.name}: name`);
+    assert.ok(sdlcConfig.models[a.name], `${a.name}: model in sdlc.json`);
+    assert.ok(text.includes(`Model ${sdlcConfig.models[a.name]}`), `${a.name}: model`);
+    assert.ok(text.includes(a.firstParagraph), `${a.name}: first body paragraph`);
+    // Description: summary (first paragraph) visible, full text preformatted.
+    const summary = norm(a.description.split(/\n\s*\n|<example/)[0]);
+    assert.ok(text.includes(summary), `${a.name}: description summary`);
+    const pre = html.match(/<pre class="agent-description">([\s\S]*?)<\/pre>/);
+    assert.ok(pre, `${a.name}: preformatted description`);
+    assert.equal(decode(pre[1]).trim(), a.description.trim(), `${a.name}: full description`);
+  }
+});
+
+test("AC-6: <example> in descriptions is escaped text, never an element", () => {
+  for (const a of agentRows) {
+    const html = read(join(outDir, "agents", a.name, "index.html"));
+    assert.doesNotMatch(html, /<(example|commentary)[\s>]/i, `${a.name}: example element`);
+  }
+  const html = read(join(outDir, "agents", "sdlc-implementer", "index.html"));
+  assert.match(html, /&lt;example&gt;/);
+});
+
+test("AC-6: front matter does not leak into the agent body", () => {
+  for (const a of agentRows) {
+    const html = read(join(outDir, "agents", a.name, "index.html"));
+    assert.doesNotMatch(html.slice(html.indexOf('class="agent-body"')), /^color: |^model: /m, `${a.name}: front matter`);
+  }
+});
+
+test("AC-6: implementer page shows the escalation note from sdlc.json", () => {
+  const text = textOf(read(join(outDir, "agents", "sdlc-implementer", "index.html")));
+  assert.ok(text.includes(`${sdlcConfig.escalateAfterFailures} failed`), "after-failures count");
+  assert.ok(text.includes(`${sdlcConfig.escalationModel}`), "escalation model");
+  for (const a of agentRows.filter((x) => x.name !== "sdlc-implementer")) {
+    assert.doesNotMatch(textOf(read(join(outDir, "agents", a.name, "index.html"))), /escalat/i, `${a.name}: stray escalation note`);
+  }
+});
+
+test("AC-6: agent pages link back to /agents/ and have no relative links", () => {
+  for (const a of agentRows) {
+    const html = read(join(outDir, "agents", a.name, "index.html"));
+    assert.ok(hrefs(html).includes(`${baseUrl}/agents/`), `${a.name}: no link to /agents/`);
+    for (const h of hrefs(html.match(/<main[\s\S]*<\/main>/)[0])) {
+      assert.ok(/^(https?:\/\/|#|mailto:)/.test(h) || h.startsWith(baseUrl + "/"), `${a.name}: relative link ${h}`);
+    }
+  }
+});
+
+test("AC-2: /agents/ and the landing page link to every agent page, link text shows the name and model", () => {
+  const idx = read(join(outDir, "agents", "index.html"));
+  for (const html of [idx, landing]) {
+    const links = hrefs(html);
+    for (const a of agentRows) {
+      const href = `${baseUrl}/agents/${a.name}/`;
+      assert.ok(links.includes(href), `missing link ${href}`);
+      assert.ok(existsSync(join(outDir, "agents", a.name, "index.html")));
+    }
+  }
+  const text = textOf(idx);
+  for (const a of agentRows) assert.ok(text.includes(sdlcConfig.models[a.name]), `${a.name}: model on index`);
+});

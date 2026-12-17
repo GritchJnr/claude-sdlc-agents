@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "yaml"
 require "cgi"
 require "pathname"
 require "kramdown"
@@ -137,7 +138,62 @@ module SdlcSources
     }
     # marketplace.json arrives with a later ticket; absence is fine.
     data["marketplace"] = read_json(root, MARKETPLACE) if File.file?(File.join(root, MARKETPLACE))
+    data["agents"] = parse_agents(root, data["sdlc_config"])
     data
+  end
+
+  # ---- Agent pages -------------------------------------------------------
+
+  AGENTS_DIR = "agents"
+
+  # One entry per agents/*.md, sorted by file name. The slug comes from the file
+  # name (not from front matter) so a hostile `name` cannot shape a URL.
+  def parse_agents(root, config)
+    dir = File.join(root, AGENTS_DIR)
+    fail!("#{AGENTS_DIR}/ not found (looked in #{root})") unless File.directory?(dir)
+    files = Dir.children(dir).select { |f| f.end_with?(".md") }.sort
+    fail!("#{AGENTS_DIR}/ has no .md files") if files.empty?
+    files.map { |f| parse_agent(root, "#{AGENTS_DIR}/#{f}", config) }
+  end
+
+  def split_front_matter(text, rel)
+    m = text.match(/\A\uFEFF?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*\r?\n(.*)\z/m)
+    fail!("#{rel} has no YAML front matter") if m.nil?
+    fm =
+      begin
+        YAML.safe_load(m[1])
+      rescue Psych::Exception => e
+        fail!("#{rel}: front matter is not valid YAML: #{e.message}")
+      end
+    fail!("#{rel}: front matter is not a mapping") unless fm.is_a?(Hash)
+    [fm, m[2]]
+  end
+
+  def parse_agent(root, rel, config)
+    fm, body = split_front_matter(read_file(root, rel), rel)
+    base = File.basename(rel, ".md")
+    name = fm["name"].to_s.strip
+    name = base if name.empty?
+    description = fm["description"].to_s.strip
+    fail!("#{rel}: front matter has no description") if description.empty?
+    model = (config["models"] || {})[name] || fm["model"]
+    fail!("#{rel}: no model for '#{name}' in #{CONFIG} or front matter") if model.to_s.empty?
+    agent = {
+      "name" => name,
+      "slug" => kebab(base),
+      "file" => rel,
+      "model" => model.to_s,
+      "description" => description,
+      "summary" => description.split(/\n[ \t]*\n|<example/).first.to_s.gsub(/\s+/, " ").strip,
+      "body" => body
+    }
+    if name == "sdlc-implementer"
+      agent["escalation"] = {
+        "model" => config["escalationModel"].to_s,
+        "after_failures" => config["escalateAfterFailures"].to_s
+      }
+    end
+    agent
   end
 
   # ---- Phase pages -------------------------------------------------------
@@ -250,13 +306,18 @@ module SdlcSources
 
   def render_skill(root, phase, repo_url)
     rel = skill_path(phase)
-    md = strip_front_matter(read_file(root, rel))
+    render_markdown(strip_front_matter(read_file(root, rel)), File.dirname(rel), repo_url)
+  end
+
+  # Source Markdown to safe HTML: escaped inline HTML, no attribute lists, no
+  # Liquid, headings pushed down one level, relative links sent to GitHub.
+  def render_markdown(md, base_dir, repo_url)
     html = Kramdown::Document.new(
       escape_source_html(md),
       input: "GFM", smart_quotes: %w[apos apos quot quot], typographic_symbols: {}, hard_wrap: false,
       header_offset: 1
     ).to_html
-    rewrite_links(strip_unsafe_attributes(html), File.dirname(rel), repo_url)
+    rewrite_links(strip_unsafe_attributes(html), base_dir, repo_url)
   end
 
   class Generator < Jekyll::Generator
@@ -266,6 +327,22 @@ module SdlcSources
     def generate(site)
       SdlcSources.load(site).each { |key, value| site.data[key] = value }
       generate_phase_pages(site)
+      generate_agent_pages(site)
+    end
+
+    def generate_agent_pages(site)
+      site.data["agents"].each do |agent|
+        html = SdlcSources.render_markdown(agent["body"], File.dirname(agent["file"]), site.config["repo_url"])
+        page = Jekyll::PageWithoutAFile.new(site, site.source, "agents/#{agent['slug']}", "index.html")
+        page.content = html
+        page.data.merge!(
+          "layout" => "agent",
+          "title" => agent["name"],
+          "agent" => agent.reject { |k, _| k == "body" },
+          "render_with_liquid" => false
+        )
+        site.pages << page
+      end
     end
 
     def generate_phase_pages(site)

@@ -21,3 +21,9 @@ Plugin: <code>{{ site.data.plugin.name | escape }}</code> · Version: {{ site.da
 {% for phase in site.data.readme.phases -%}
 - <a href="{{ '/phases/' | append: phase.slug | append: '/' | relative_url }}">Phase {{ phase.number }}: {{ phase.name | escape }}</a>
 {% endfor %}
+
+## The agents
+
+{% for agent in site.data.agents -%}
+- <a href="{{ '/agents/' | append: agent.slug | append: '/' | relative_url }}">{{ agent.name | escape }}</a> (model <code>{{ agent.model | escape }}</code>)
+{% endfor %}
