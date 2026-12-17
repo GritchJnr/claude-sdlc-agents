@@ -1,0 +1,12 @@
+{
+  "name": "claude-sdlc-agents",
+  "description": "Agent-driven SDLC pipeline plugin for Claude Code",
+  "owner": { "name": "George", "url": "https://github.com/GritchJnr" },
+  "plugins": [
+    {
+      "name": "sdlc",
+      "source": "./",
+      "description": "Agent-driven SDLC pipeline: requirements, design, planning, build, review, release and sign-off with human gates, tracked in GitHub."
+    }
+  ]
+}
