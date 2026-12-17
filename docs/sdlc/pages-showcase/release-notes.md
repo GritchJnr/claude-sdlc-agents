@@ -46,8 +46,7 @@ Last run before merge: 78/78 tests passing, CI green.
 
 ## Known follow-ups
 
-- Node 20 deprecation annotations on pinned GitHub Actions. Consider a
-  follow-up issue to move the pins to Node 22-compatible versions.
+- Node 20 deprecation annotations on pinned GitHub Actions.
 
 ## Links
 
