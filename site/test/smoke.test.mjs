@@ -17,7 +17,7 @@ test("stylesheet href starts with the base URL and the file exists", () => {
   const m = tag && tag.match(/\bhref="([^"]+)"/i);
   assert.ok(m, "no stylesheet link found");
   assert.ok(m[1].startsWith("/claude-sdlc-agents/"), `href was ${m[1]}`);
-  const file = join(siteDir, "_site", m[1]);
+  const file = join(siteDir, "_site", m[1].split("?")[0]);
   assert.ok(existsSync(file), `missing ${file}`);
 });
 

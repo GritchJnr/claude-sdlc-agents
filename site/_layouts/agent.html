@@ -5,7 +5,7 @@ layout: default
   <h1>{{ page.title | escape }}</h1>
   <dl class="agent-meta">
     <dt>Model</dt>
-    <dd><code>{{ page.agent.model | escape }}</code></dd>
+    <dd><code class="badge">{{ page.agent.model | escape }}</code></dd>
     <dt>Source</dt>
     <dd><a href="{{ site.repo_url }}/blob/main/{{ page.agent.file | uri_escape | escape }}"><code>{{ page.agent.file | escape }}</code></a></dd>
   </dl>

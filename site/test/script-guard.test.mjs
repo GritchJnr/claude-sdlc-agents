@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALLOWED_SCRIPT_TAGS, stripAllowedScripts, baseUrl } from "./helpers.mjs";
+import { exampleScriptTags as ALLOWED_SCRIPT_TAGS, stripAllowedScripts, baseUrl } from "./helpers.mjs";
 
 const live = (html) => /<script/i.test(stripAllowedScripts(html));
 const A = `${baseUrl}/assets/js`;
@@ -10,6 +10,11 @@ test("AC-22 guard: the layout's own two tags are allowed", () => {
 });
 
 for (const [name, tag] of [
+  ["an unversioned allowed tag", `<script src="${A}/theme.js"></script>`],
+  ["a non-hex version", `<script src="${A}/theme.js?v=zzzzzzzzzz"></script>`],
+  ["a version with a suffix", `<script src="${A}/theme.js?v=0123456789&x=1"></script>`],
+  ["a version of the wrong length", `<script src="${A}/site.js?v=0123456789ab" defer></script>`],
+  ["an off-site version", `<script src="https://x.test${A}/theme.js?v=0123456789"></script>`],
   ["a different file under assets/js", `<script src="${A}/evil.js"></script>`],
   ["theme.js with onerror", `<script src="${A}/theme.js" onerror="x()"></script>`],
   ["an allowed src with an inline body", `<script src="${A}/theme.js">alert(1)</script>`],
