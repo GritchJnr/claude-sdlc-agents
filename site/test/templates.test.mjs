@@ -42,6 +42,22 @@ test("AC-20: every template declares its headings on line 1 and passes its own g
   }
 });
 
+// Pins each declaration to the design table (design.md, "Required-heading declaration"; ADR 0016).
+// Overrides are checked against the plugin declaration, so a weakened one weakens the guard for every repo.
+test("AC-20: each declaration matches the design table", () => {
+  const expected = {
+    spec: { headings: ["## Acceptance criteria"], tables: [["ID", "Criterion", "Check by"]] },
+    design: { headings: ["## AC \u2192 design map"], tables: [["AC", "Satisfied by", "How it will be tested"]] },
+    plan: { headings: ["## AC coverage"], tables: [["AC", "Tickets"]], prefixes: ["### T-"] },
+    "pr-body": { headings: ["## Documentation impact", "## AC coverage"], tables: [["AC", "Test"]] },
+    // The design table also lists `## CI` for signoff; T-9 adds it with the verifier change. Update this then.
+    signoff: { headings: ["## Acceptance criteria"], tables: [["AC", "Status", "Evidence"]] },
+    adr: {},
+    "release-checklist": {},
+  };
+  for (const [n, want] of Object.entries(expected)) assert.deepEqual(parseRequires(read(tplDir, `${n}.md`)), want, n);
+});
+
 test("AC-32: pr-body requires a Documentation impact section", () => {
   assert.ok(parseRequires(read(tplDir, "pr-body.md")).headings.includes("## Documentation impact"));
 });
@@ -59,6 +75,8 @@ for (const [dir, as, missing] of [
   ["no-ac-table", "spec", "ID | Criterion | Check by"],
   ["renamed-column", "spec", "ID | Criterion | Check by"],
   ["pr-body-no-docs", "pr-body", "## Documentation impact"],
+  ["design-no-map", "design", "AC | Satisfied by | How it will be tested"],
+  ["signoff-no-ac", "signoff", "## Acceptance criteria"],
 ]) {
   test(`AC-20: override fixture ${dir} fails the guard and names ${missing}`, () => {
     const r = cli("guard", "--file", join(fixtures, dir, `${as}.md`), "--as", as);
