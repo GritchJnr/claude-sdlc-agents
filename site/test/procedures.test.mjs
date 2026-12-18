@@ -296,6 +296,37 @@ test("NFR-3: relabelling a gated step is allowed", () => {
   assert.equal(r.tracks.tracks.find((t) => t.id === "UC2").before.find((s) => s.id === "requirements").label, "Discovery");
 });
 
+// A gated step keeps its agents, skill, kind and phase; only labels may change.
+const fieldError = (r, track, step, gate, field) =>
+  r.errors.some((e) => e === `.sdlc/tracks.json: tracks.${track}: step "${step}" carries gate ${gate} and its ${field} cannot be changed by a repo`);
+for (const [field, step, gate, patch] of [
+  ["agents", "design", "G2", { agents: ["sdlc-scribe"] }],
+  ["skill", "signoff", "G5", { skill: "sdlc-build" }],
+  ["kind", "plan", "G3", { kind: "agent" }],
+  ["phase", "requirements", "G1", { phase: 5 }],
+]) {
+  test(`NFR-3: changing the ${field} of gated step "${step}" on UC2 is an error naming the field`, () => {
+    const uc2 = trackById("UC2");
+    const inBefore = uc2.before.some((s) => s.id === step);
+    const r = resolveTwice(override("UC2", inBefore ? edit(uc2.before, step, patch) : uc2.before, inBefore ? uc2.after : edit(uc2.after, step, patch)));
+    assert.ok(fieldError(r, "UC2", step, gate, field), r.errors.join("\n"));
+    assert.equal(cli("resolve", "--plugin", repoRoot, "--repo", repoWith(override("UC2", inBefore ? edit(uc2.before, step, patch) : uc2.before, inBefore ? uc2.after : edit(uc2.after, step, patch)))).status, 1);
+  });
+}
+
+test("NFR-3: changing the skill of gated step \"design-check\" on UC3 is an error", () => {
+  const uc3 = trackById("UC3");
+  const r = resolveTwice(override("UC3", edit(uc3.before, "design-check", { skill: "sdlc-build" }), uc3.after));
+  assert.ok(fieldError(r, "UC3", "design-check", "G2", "skill"), r.errors.join("\n"));
+});
+
+test("NFR-3: relabelling a gated step with its other fields intact still passes", () => {
+  const uc2 = trackById("UC2");
+  const d = uc2.before.find((s) => s.id === "design");
+  const r = resolveTwice(override("UC2", edit(uc2.before, "design", { ...d, label: "Architecture" }), uc2.after));
+  assert.deepEqual(r.errors, []);
+});
+
 test("NFR-3: removing, reordering and adding steps without a gate is allowed", () => {
   const uc2 = trackById("UC2");
   const r = resolveTwice(override("UC2", without(uc2.before, "adr-compliance"), [...without(uc2.after, "retro"), { id: "notify", label: "Notify", kind: "skill", planned: true }]));

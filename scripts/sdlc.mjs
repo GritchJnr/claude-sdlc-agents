@@ -319,7 +319,7 @@ function mergeById(base, over) {
 }
 
 // Gate steps (G0 to G5) of the plugin's track must survive any override: same id and gate, same
-// relative order among gated steps, and not made planned or conditional. Returns error strings.
+// agents, skill, kind and phase, same relative order among gated steps, and not made planned or conditional. Returns error strings.
 function gateErrors(was, now, file) {
   const flat = (t) => [...(t.before ?? []), ...(t.after ?? [])];
   const after = flat(now);
@@ -330,7 +330,12 @@ function gateErrors(was, now, file) {
     const n = after[i];
     const changed = !n || n.gate !== s.gate || (n.planned === true && s.planned !== true) || (n.condition !== undefined && s.condition === undefined) || i < last;
     if (changed) errors.push(`${file}: tracks.${was.id}: step "${s.id}" carries gate ${s.gate} and cannot be removed or changed by a repo`);
-    else last = i;
+    else {
+      last = i;
+      for (const f of ["agents", "skill", "kind", "phase"]) {
+        if (!same(n[f], s[f])) errors.push(`${file}: tracks.${was.id}: step "${s.id}" carries gate ${s.gate} and its ${f} cannot be changed by a repo`);
+      }
+    }
   }
   return errors;
 }
