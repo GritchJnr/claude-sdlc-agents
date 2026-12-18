@@ -51,21 +51,26 @@ forEachEngine("motion", (t) => {
 
   // T-10 (carried over from the T-7 review): the hero entrance is the first real animation, so the
   // loops above are no longer empty. Restart it so the check does not depend on load timing.
+  // Restart and list in one page task: a 400 ms animation can finish between two round trips (seen on Firefox in CI).
   const restartHero = (page) => page.evaluate(() => {
     const hero = document.querySelector(".hero");
     hero.style.animation = "none";
     void hero.offsetWidth;
     hero.style.animation = "";
-    return document.getAnimations().length;
+    return document.getAnimations().map((a) => {
+      const timing = a.effect.getComputedTiming();
+      const props = new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)));
+      for (const k of ["offset", "easing", "composite", "computedOffset"]) props.delete(k);
+      return { name: a.animationName || "", duration: timing.duration, iterations: timing.iterations, props: [...props] };
+    });
   });
   t.test("AC-7: the landing hero has an entrance animation (opacity + translate, 400 ms, once)", async () => {
     const { context, page } = await openPage(t.browser, { reducedMotion: "no-preference" });
     try {
       await goto(page, origin + "/claude-sdlc-agents/");
-      assert.ok(await restartHero(page) > 0, "document.getAnimations() is empty on the landing page");
-      const list = await animations(page);
-      const hero = list.find((a) => a.props.includes("opacity"));
-      assert.ok(hero, `no opacity animation: ${JSON.stringify(list)}`);
+      const list = await restartHero(page);
+      const hero = list.find((a) => a.name === "hero-in");
+      assert.ok(hero, `no hero-in animation: ${JSON.stringify(list)}`);
       assert.deepEqual([...hero.props].sort(), ["opacity", "translate"]);
       assert.equal(hero.duration, 400);
       assert.equal(hero.iterations, 1);
@@ -76,8 +81,9 @@ forEachEngine("motion", (t) => {
     const { context, page } = await openPage(t.browser, { reducedMotion: "reduce" });
     try {
       await goto(page, origin + "/claude-sdlc-agents/");
-      assert.ok(await restartHero(page) > 0, "document.getAnimations() is empty on the landing page");
-      for (const a of await animations(page)) {
+      const list = await restartHero(page);
+      assert.ok(list.length > 0, "document.getAnimations() is empty on the landing page");
+      for (const a of list) {
         const opacityOnly = a.props.length > 0 && a.props.every((p) => p === "opacity");
         assert.ok(opacityOnly || a.duration <= 1, JSON.stringify(a));
       }
@@ -101,8 +107,8 @@ forEachEngine("motion", (t) => {
       await goto(page, origin + "/claude-sdlc-agents/pipeline/");
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
       const list = await openPanel(page);
-      const open = list.find((a) => a.props.includes("opacity"));
-      assert.ok(open, `no opacity animation after opening a panel: ${JSON.stringify(list)}`);
+      const open = list.find((a) => a.name === "panel-in");
+      assert.ok(open, `no panel-in animation after opening a panel: ${JSON.stringify(list)}`);
       assert.deepEqual(open.props, ["opacity"]);
       assert.equal(open.duration, 150);
       assert.equal(open.iterations, 1);
