@@ -173,8 +173,12 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
       ? [...phaseRows.flatMap((p) => [`${p.number} ${p.name}`, p.skill, p.agents, p.gate]),
         ...[...baseline].filter(([r]) => r.startsWith("/claude-sdlc-agents/phases/")).flatMap(([, b]) => b)]
       : [];
+    // T-12: the escalation badge on /agents/ shows config/sdlc.json's escalationModel (data, not new copy).
+    const agentData = route === "/claude-sdlc-agents/agents/"
+      ? [JSON.parse(readFileSync(join(repoRoot, "config", "sdlc.json"), "utf8")).escalationModel] : [];
     const allowed = [
       ...pipelineData,
+      ...agentData,
       ...copyLeaves.map((l) => l.value),
       builtByText(copyLeaves),
       ...(isWalkthrough(route) ? [...dataValues, ...composedWalkthroughText(copyLeaves, parsed)] : []),

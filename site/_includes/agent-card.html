@@ -1,0 +1,9 @@
+{%- comment -%} One agent card (design C9). The title keeps "name (model X):" contiguous; the one link is stretched over the card. {%- endcomment -%}
+<li class="card">
+<div class="card__head">{% include icon.html name=include.agent.slug %}
+<p class="card__title"><a href="{{ '/agents/' | append: include.agent.slug | append: '/' | relative_url }}">{{ include.agent.name | escape }}</a> (model <code class="badge">{{ include.agent.model | escape }}</code>):</p></div>
+<p class="card__summary">{{ include.agent.summary | escape }}</p>
+{%- if include.agent.escalation %}
+<div class="card__esc"><p>{{ site.data.copy.agent_card.escalates_to | escape }}</p><p class="badge badge--esc">{{ include.agent.escalation.model | escape }}</p></div>
+{%- endif %}
+</li>

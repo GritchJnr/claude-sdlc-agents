@@ -53,6 +53,10 @@ test("AC-12: description, config and new agent changes appear after a rebuild", 
     assert.ok(index.includes("zzsyncmodel") && scribePage.includes("zzsyncmodel"), "model change missing");
     assert.ok(index.includes("sdlc-zz-probe"), "new agent missing from index");
     assert.ok(existsSync(join(out, "sdlc-zz-probe", "index.html")), "new agent page missing");
+    // T-12: the new agent gets a card with the default icon.
+    const probeCard = index.match(/<li class="card"[^>]*>(?:(?!<\/li>)[\s\S])*sdlc-zz-probe(?:(?!<\/li>)[\s\S])*<\/li>/);
+    assert.ok(probeCard, "new agent has no card");
+    assert.match(probeCard[0], /data-icon="default"/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
