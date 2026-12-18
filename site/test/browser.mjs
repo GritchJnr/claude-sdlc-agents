@@ -103,3 +103,23 @@ export function contrastRatio(a, b) {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+// Shared "run interactions" helper (T-7). Each step exercises one interactive feature of a page
+// and returns after it has settled. nojs/network/motion tests call `runInteractions` so a new
+// feature (T-9 timeline AC-13, T-11 pipeline AC-10) is added here once and every guard covers it.
+// A step is { name, run(page) }; `run` must be a no-op when its feature is absent from the page.
+export const interactions = [
+  {
+    name: "AC-5 theme toggle",
+    async run(page) {
+      const toggle = page.locator(".theme-toggle");
+      if ((await toggle.count()) === 0) return;
+      await toggle.click();
+      await toggle.click();
+    },
+  },
+];
+
+export async function runInteractions(page) {
+  for (const step of interactions) await step.run(page);
+}
