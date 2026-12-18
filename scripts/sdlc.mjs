@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+// Deterministic procedures for the sdlc plugin (ADR 0014).
+// Zero dependencies: only node: built-ins. Reads files, writes only stdout and
+// stderr, spawns nothing and makes no network calls.
+//
+// Usage: node scripts/sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>]
+// Exit codes: 0 ok, 1 validation failure, 2 usage error.
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DEFAULT_PLUGIN_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+
+// ---------------------------------------------------------------------------
+// JSON Schema subset (ADR 0015). Anything else in a schema is rejected by
+// unsupportedKeywords(), so a schema edit cannot silently use a keyword that
+// this validator ignores.
+// ---------------------------------------------------------------------------
+export const SUPPORTED_KEYWORDS = [
+  "type", "required", "properties", "additionalProperties", "propertyNames", "enum", "const",
+  "pattern", "items", "minItems", "uniqueItems", "$ref", "$defs", "if", "then",
+];
+export const ANNOTATION_KEYWORDS = ["$schema", "$id", "title", "description"];
+
+// Keywords found in a schema (annotations excluded) that the subset does not support.
+export function unsupportedKeywords(schema) {
+  const found = [];
+  const visit = (node, path) => {
+    if (node === null || typeof node !== "object" || Array.isArray(node)) return;
+    for (const key of Object.keys(node)) {
+      if (!SUPPORTED_KEYWORDS.includes(key) && !ANNOTATION_KEYWORDS.includes(key)) found.push(`${path}${key}`);
+    }
+    for (const [k, v] of Object.entries(node.properties ?? {})) visit(v, `${path}properties.${k}.`);
+    for (const [k, v] of Object.entries(node.$defs ?? {})) visit(v, `${path}$defs.${k}.`);
+    if (node.items) visit(node.items, `${path}items.`);
+    if (node.additionalProperties && typeof node.additionalProperties === "object") visit(node.additionalProperties, `${path}additionalProperties.`);
+    if (node.propertyNames) visit(node.propertyNames, `${path}propertyNames.`);
+    if (node.if) visit(node.if, `${path}if.`);
+    if (node.then) visit(node.then, `${path}then.`);
+  };
+  visit(schema, "");
+  return found;
+}
+
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const typeOf = (v) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v === "number" && Number.isInteger(v) ? "integer" : typeof v);
+const typeMatches = (want, v) => (want === "number" ? typeof v === "number" : typeOf(v) === want);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Path rendering: "tracks[3].before[1].condition". The root is "$".
+const key = (path, k) => (path === "$" ? k : `${path}.${k}`);
+const idx = (path, i) => `${path === "$" ? "" : path}[${i}]`;
+
+// Validate `data` against `schema`. Returns [{path, message}].
+export function validateSchema(data, schema) {
+  const errors = [];
+  const resolveRef = (ref) => {
+    if (!ref.startsWith("#/$defs/")) throw new Error(`unsupported $ref "${ref}"`);
+    const target = schema.$defs?.[ref.slice("#/$defs/".length)];
+    if (!target) throw new Error(`unresolved $ref "${ref}"`);
+    return target;
+  };
+  const check = (node, s, path) => {
+    if (s.$ref) check(node, resolveRef(s.$ref), path);
+    if (s.type !== undefined && !typeMatches(s.type, node)) {
+      errors.push({ path, message: `must be ${s.type}, got ${typeOf(node)}` });
+      return;
+    }
+    if (s.const !== undefined && !same(node, s.const)) errors.push({ path, message: `must be ${JSON.stringify(s.const)}` });
+    if (s.enum !== undefined && !s.enum.some((e) => same(e, node))) {
+      errors.push({ path, message: `${JSON.stringify(node)} is not one of ${s.enum.map((e) => JSON.stringify(e)).join(", ")}` });
+    }
+    if (s.pattern !== undefined && typeof node === "string" && !new RegExp(s.pattern, "u").test(node)) {
+      errors.push({ path, message: `${JSON.stringify(node)} does not match ${s.pattern}` });
+    }
+    if (Array.isArray(node)) {
+      if (s.minItems !== undefined && node.length < s.minItems) errors.push({ path, message: `must have at least ${s.minItems} item(s)` });
+      if (s.uniqueItems) {
+        const seen = new Set();
+        node.forEach((item, i) => {
+          const k = JSON.stringify(item);
+          if (seen.has(k)) errors.push({ path: idx(path, i), message: "duplicate item" });
+          seen.add(k);
+        });
+      }
+      if (s.items) node.forEach((item, i) => check(item, s.items, idx(path, i)));
+    }
+    if (isObject(node)) {
+      for (const r of s.required ?? []) {
+        if (!(r in node)) errors.push({ path, message: `missing required property "${r}"` });
+      }
+      if (s.propertyNames) {
+        for (const k of Object.keys(node)) {
+          const before = errors.length;
+          check(k, s.propertyNames, key(path, k));
+          // Name the property rather than repeating its value.
+          for (let i = before; i < errors.length; i++) errors[i].message = `property name ${errors[i].message}`;
+        }
+      }
+      const props = s.properties ?? {};
+      for (const [k, v] of Object.entries(node)) {
+        if (k in props) check(v, props[k], key(path, k));
+        else if (s.additionalProperties === false) errors.push({ path: key(path, k), message: "unknown property" });
+        else if (isObject(s.additionalProperties)) check(v, s.additionalProperties, key(path, k));
+      }
+    }
+    if (s.if !== undefined && s.then !== undefined) {
+      const probe = validateSchema(node, { ...s.if, $defs: schema.$defs });
+      if (probe.length === 0) check(node, s.then, path);
+    }
+  };
+  check(data, schema, "$");
+  return errors;
+}
+
+// ---------------------------------------------------------------------------
+// File helpers
+// ---------------------------------------------------------------------------
+export function loadJson(file) {
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+const fmt = (file, errs) => errs.map((e) => `${file}: ${e.path}: ${e.message}`);
+
+function schemaFor(name, opts) {
+  return opts.schema ?? loadJson(join(opts.pluginRoot ?? DEFAULT_PLUGIN_ROOT, "config", name));
+}
+
+// ---------------------------------------------------------------------------
+// validateTracks: schema, then the semantic checks a schema cannot express.
+// opts: { file, schema, pluginRoot, config }. Returns {ok, errors[]}.
+// ---------------------------------------------------------------------------
+export function validateTracks(tracks, opts = {}) {
+  const file = opts.file ?? "config/tracks.json";
+  const schemaErrors = validateSchema(tracks, schemaFor("tracks.schema.json", opts));
+  if (schemaErrors.length) return { ok: false, errors: fmt(file, schemaErrors) };
+
+  const errs = [];
+  const bad = (path, message) => errs.push({ path, message });
+  const types = tracks.types;
+  const loopIds = new Set(tracks.loop.map((s) => s.id));
+
+  const stepChecks = (step, path, where) => {
+    if (step.condition !== undefined && !(step.condition in tracks.conditions)) {
+      bad(`${path}.condition`, `"${step.condition}" is not defined in conditions`);
+    }
+    if (step.kind === "loop") {
+      const extra = Object.keys(step).filter((k) => !["id", "label", "kind"].includes(k));
+      if (where === "loop") bad(`${path}.kind`, `a step in loop cannot have kind "loop"`);
+      if (extra.length) bad(path, `a loop step holds nothing else (found ${extra.join(", ")})`);
+    }
+    if (where !== "loop" && loopIds.has(step.id)) bad(`${path}.id`, `"${step.id}" repeats a core loop step`);
+  };
+  const uniqueIds = (steps, path) => {
+    const seen = new Set();
+    steps.forEach((s, i) => {
+      if (seen.has(s.id)) bad(`${path}[${i}].id`, `duplicate step id "${s.id}"`);
+      seen.add(s.id);
+    });
+  };
+
+  tracks.loop.forEach((s, i) => stepChecks(s, `loop[${i}]`, "loop"));
+  uniqueIds(tracks.loop, "loop");
+
+  // Track ids are unique and contiguous UC1..UCn.
+  const seenTracks = new Set();
+  tracks.tracks.forEach((t, i) => {
+    if (seenTracks.has(t.id)) bad(`tracks[${i}].id`, `duplicate track id "${t.id}"`);
+    else if (t.id !== `UC${i + 1}`) bad(`tracks[${i}].id`, `"${t.id}" is out of order, expected "UC${i + 1}"`);
+    seenTracks.add(t.id);
+  });
+
+  const owner = {};
+  const served = new Set();
+  tracks.tracks.forEach((t, i) => {
+    const base = `tracks[${i}]`;
+    t.types.forEach((id, j) => {
+      if (!(id in types)) bad(`${base}.types[${j}]`, `"${id}" is not a defined type`);
+      else if (owner[id]) bad(`${base}.types[${j}]`, `type "${id}" is already served by track ${owner[id]}`);
+      else owner[id] = t.id;
+      if (t.usesLoop) served.add(id);
+    });
+    if (t.status === "planned" && t.plannedRun === undefined) bad(`${base}.plannedRun`, "a planned track needs plannedRun");
+    let loopSteps = 0;
+    for (const where of ["before", "after"]) {
+      t[where].forEach((s, j) => {
+        stepChecks(s, `${base}.${where}[${j}]`, where);
+        if (s.kind === "loop") loopSteps += 1;
+      });
+      uniqueIds(t[where], `${base}.${where}`);
+    }
+    if (loopSteps > 0 && !t.usesLoop) bad(`${base}.usesLoop`, "a track with a loop step must set usesLoop: true");
+    if (loopSteps > 1) bad(base, "a track holds at most one loop step");
+  });
+
+  for (const [id, def] of Object.entries(types)) {
+    if (def.shipsCode && !served.has(id)) bad(`types.${id}`, `type "${id}" ships code but no track with usesLoop: true serves it`);
+  }
+
+  tracks.triage.disqualifiers.forEach((d, i) => {
+    const base = `triage.disqualifiers[${i}]`;
+    if (d.kind === "words" && !d.words) bad(base, `a "words" disqualifier needs words`);
+    if (d.kind === "fact" && !d.fact) bad(base, `a "fact" disqualifier needs fact`);
+    if (d.kind !== "words" && d.words) bad(`${base}.words`, `only a "words" disqualifier takes words`);
+    if (d.kind !== "fact" && d.fact) bad(`${base}.fact`, `only a "fact" disqualifier takes fact`);
+  });
+  const dq = new Set();
+  tracks.triage.disqualifiers.forEach((d, i) => {
+    if (dq.has(d.id)) bad(`triage.disqualifiers[${i}].id`, `duplicate disqualifier id "${d.id}"`);
+    dq.add(d.id);
+  });
+
+  // Every specialist named in the loop has a specialists entry, once the config defines any.
+  const specialistsCfg = opts.config?.specialists;
+  if (specialistsCfg) {
+    tracks.loop.forEach((s, i) => {
+      if (s.id !== "specialists") return;
+      (s.agents ?? []).forEach((a, j) => {
+        if (!(a in specialistsCfg)) bad(`loop[${i}].agents[${j}]`, `"${a}" has no entry in config specialists`);
+      });
+    });
+  }
+
+  return { ok: errs.length === 0, errors: fmt(file, errs) };
+}
+
+// ---------------------------------------------------------------------------
+// validateConfig: config/sdlc.json against config/sdlc.schema.json.
+// ---------------------------------------------------------------------------
+export function validateConfig(config, opts = {}) {
+  const file = opts.file ?? "config/sdlc.json";
+  const errs = validateSchema(config, schemaFor("sdlc.schema.json", opts));
+  return { ok: errs.length === 0, errors: fmt(file, errs) };
+}
+
+// ---------------------------------------------------------------------------
+// CLI
+// ---------------------------------------------------------------------------
+const FLAGS = { validate: ["--plugin", "--tracks", "--config"] };
+
+function parseArgs(argv) {
+  const [command, ...rest] = argv;
+  if (!command) return { usage: "no command given" };
+  if (!(command in FLAGS)) return { usage: `unknown command "${command}"` };
+  const flags = {};
+  for (let i = 0; i < rest.length; i += 2) {
+    const flag = rest[i];
+    if (!FLAGS[command].includes(flag)) return { usage: `unknown option "${flag}" for ${command}` };
+    if (rest[i + 1] === undefined || rest[i + 1].startsWith("--")) return { usage: `option ${flag} needs a value` };
+    flags[flag.slice(2)] = rest[i + 1];
+  }
+  return { command, flags };
+}
+
+function readOrReport(file, errors) {
+  try {
+    return loadJson(file);
+  } catch (e) {
+    errors.push(`${file}: $: ${e.code === "ENOENT" ? "file not found" : `cannot read as JSON (${e.message})`}`);
+    return undefined;
+  }
+}
+
+export function runCli(argv) {
+  const parsed = parseArgs(argv);
+  if (parsed.usage) {
+    return { code: 2, stdout: "", stderr: `usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] (${parsed.usage})` };
+  }
+  const root = resolve(parsed.flags.plugin ?? DEFAULT_PLUGIN_ROOT);
+  const tracksFile = parsed.flags.tracks ?? join(root, "config", "tracks.json");
+  const configFile = parsed.flags.config ?? join(root, "config", "sdlc.json");
+  const errors = [];
+  const config = readOrReport(configFile, errors);
+  const tracks = readOrReport(tracksFile, errors);
+  if (config !== undefined) errors.push(...validateConfig(config, { file: configFile, pluginRoot: root }).errors);
+  if (tracks !== undefined) errors.push(...validateTracks(tracks, { file: tracksFile, pluginRoot: root, config }).errors);
+  const result = { ok: errors.length === 0, errors };
+  return { code: result.ok ? 0 : 1, stdout: `${JSON.stringify(result, null, 2)}\n`, stderr: errors.map((e) => `${e}\n`).join("") };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { code, stdout, stderr } = runCli(process.argv.slice(2));
+  if (stdout) process.stdout.write(stdout);
+  if (stderr) process.stderr.write(stderr.endsWith("\n") ? stderr : `${stderr}\n`);
+  process.exitCode = code;
+}

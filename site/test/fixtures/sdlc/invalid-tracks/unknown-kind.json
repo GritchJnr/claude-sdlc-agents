@@ -1,0 +1,2 @@
+{ "description": "step kind outside the enum", "layer": "schema", "path": "tracks[1].before[0].kind", "contains": "wizard",
+  "ops": [{ "op": "set", "path": ["tracks", 1, "before", 0, "kind"], "value": "wizard" }] }

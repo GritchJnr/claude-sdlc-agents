@@ -1,0 +1,2 @@
+{ "description": "planned track with no plannedRun", "layer": "schema", "path": "tracks[3]", "contains": "plannedRun",
+  "ops": [{ "op": "remove", "path": ["tracks", 3, "plannedRun"] }] }

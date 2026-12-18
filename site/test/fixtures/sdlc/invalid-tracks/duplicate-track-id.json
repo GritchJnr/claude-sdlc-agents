@@ -1,0 +1,2 @@
+{ "description": "UC3 renamed to UC2", "layer": "semantic", "path": "tracks[2].id", "contains": "duplicate track id",
+  "ops": [{ "op": "set", "path": ["tracks", 2, "id"], "value": "UC2" }] }

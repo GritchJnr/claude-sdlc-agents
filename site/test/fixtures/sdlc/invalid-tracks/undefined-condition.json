@@ -1,0 +1,2 @@
+{ "description": "step condition not in conditions", "layer": "semantic", "path": "tracks[2].before[2].condition", "contains": "adr-worthy2",
+  "ops": [{ "op": "set", "path": ["tracks", 2, "before", 2, "condition"], "value": "adr-worthy2" }] }

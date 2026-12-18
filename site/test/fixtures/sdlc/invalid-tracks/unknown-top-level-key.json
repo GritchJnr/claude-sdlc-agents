@@ -1,0 +1,2 @@
+{ "description": "extra top-level key", "layer": "schema", "path": "extra", "contains": "unknown property",
+  "ops": [{ "op": "set", "path": ["extra"], "value": 1 }] }
