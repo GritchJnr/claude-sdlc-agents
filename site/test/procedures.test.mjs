@@ -1,0 +1,207 @@
+// AC-16, AC-17, AC-20, AC-21, NFR-4: layered config, tracks, template guard and repo instructions via `resolve`.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { repoRoot } from "./sources.mjs";
+import { deepMerge, resolve } from "../../scripts/sdlc.mjs";
+
+const script = join(repoRoot, "scripts", "sdlc.mjs");
+const cli = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+const fixtures = join(import.meta.dirname, "fixtures", "sdlc", "template-overrides");
+const pluginTracks = JSON.parse(readFileSync(join(repoRoot, "config", "tracks.json"), "utf8"));
+const pluginConfig = JSON.parse(readFileSync(join(repoRoot, "config", "sdlc.json"), "utf8"));
+
+// A repo whose .sdlc/ holds the given files: a string is written as is, anything else as JSON.
+function repoWith(files = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "sdlc-resolve-"));
+  for (const [rel, body] of Object.entries(files)) {
+    const f = join(dir, ".sdlc", rel);
+    mkdirSync(dirname(f), { recursive: true });
+    writeFileSync(f, typeof body === "string" ? body : JSON.stringify(body));
+  }
+  return dir;
+}
+// Resolve twice and require identical output (NFR-4).
+function resolveTwice(files) {
+  const repo = repoWith(files);
+  const a = resolve(repoRoot, repo);
+  assert.deepEqual(resolve(repoRoot, repo), a);
+  return a;
+}
+
+// --- AC-16: config layering -------------------------------------------------
+test("AC-16: no .sdlc/ gives the plugin config and tracks unchanged", () => {
+  const r = resolveTwice({});
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.config, pluginConfig);
+  assert.deepEqual(r.tracks, pluginTracks);
+  assert.deepEqual(r.repoInstructions, {});
+  assert.deepEqual(r.warnings, []);
+  assert.ok(r.templates.spec.endsWith(join("templates", "spec.md")));
+});
+
+test("AC-16: a scalar override replaces that key and keeps the rest", () => {
+  const r = resolveTwice({ "config.json": { maxFixRounds: 5 } });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.config.maxFixRounds, 5);
+  assert.deepEqual({ ...r.config, maxFixRounds: pluginConfig.maxFixRounds }, pluginConfig);
+});
+
+test("AC-16: objects merge key by key (models), so other agents keep their model", () => {
+  const r = resolveTwice({ "config.json": { models: { "sdlc-scribe": "sonnet" } } });
+  assert.equal(r.config.models["sdlc-scribe"], "sonnet");
+  assert.equal(r.config.models["sdlc-architect"], pluginConfig.models["sdlc-architect"]);
+});
+
+test("AC-16: arrays and scalars in the override replace the default; objects merge", () => {
+  assert.deepEqual(deepMerge({ a: [1, 2, 3], o: { x: 1, y: 2 }, s: 1 }, { a: [9], o: { y: 3 }, s: 2 }), { a: [9], o: { x: 1, y: 3 }, s: 2 });
+  assert.deepEqual(deepMerge({ a: { b: 1 } }, { a: [1] }), { a: [1] });
+});
+
+test("AC-16: a merged config that breaks the schema stops with an error naming the file and path", () => {
+  const r = resolveTwice({ "config.json": { maxFixRounds: "two", bogus: 1 } });
+  assert.ok(r.errors.some((e) => e.includes(".sdlc/config.json: maxFixRounds")), r.errors.join("\n"));
+  assert.ok(r.errors.some((e) => e.includes(".sdlc/config.json: bogus")), r.errors.join("\n"));
+});
+
+test("AC-16: .sdlc/config.json that is not JSON is an error naming the file", () => {
+  const r = resolve(repoRoot, repoWith({ "config.json": "{nope" }));
+  assert.ok(r.errors.some((e) => e.startsWith(".sdlc/config.json:")), r.errors.join("\n"));
+});
+
+// --- AC-17: tracks layering --------------------------------------------------
+test("AC-17: a valid override of a type contract text is merged", () => {
+  const text = "Restores the documented behaviour, proven by a failing test, and nothing else.";
+  const r = resolveTwice({ "tracks.json": { types: { bug: { contract: text } } } });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.tracks.types.bug.contract, text);
+  assert.equal(r.tracks.types.bug.name, pluginTracks.types.bug.name);
+  assert.equal(r.tracks.types.feature.contract, pluginTracks.types.feature.contract);
+});
+
+test("AC-17: a track override merges by id and replaces its fields", () => {
+  const r = resolveTwice({ "tracks.json": { tracks: [{ id: "UC2", description: "Our feature flow." }] } });
+  assert.deepEqual(r.errors, []);
+  const uc2 = r.tracks.tracks.find((t) => t.id === "UC2");
+  assert.equal(uc2.description, "Our feature flow.");
+  assert.deepEqual(uc2.before, pluginTracks.tracks[1].before);
+  assert.equal(r.tracks.tracks.length, pluginTracks.tracks.length);
+});
+
+test("AC-17: an added type id is an error naming the file and path", () => {
+  const r = resolveTwice({ "tracks.json": { types: { epic: { name: "Epic", description: "d", contract: "c", shipsCode: false, maxSize: "L" } } } });
+  assert.ok(r.errors.some((e) => e.startsWith(".sdlc/tracks.json: types.epic:") && e.includes("new type")), r.errors.join("\n"));
+});
+
+test("AC-17: an added track id is an error naming the file and path", () => {
+  const r = resolveTwice({ "tracks.json": { tracks: [{ id: "UC99", name: "Mine" }] } });
+  assert.ok(r.errors.some((e) => e.startsWith(".sdlc/tracks.json: tracks[UC99]:") && e.includes("new track")), r.errors.join("\n"));
+});
+
+test("AC-17: marking a planned track available is an error", () => {
+  const planned = pluginTracks.tracks.find((t) => t.status === "planned");
+  assert.ok(planned, "fixture needs a planned track in the plugin");
+  const r = resolveTwice({ "tracks.json": { tracks: [{ id: planned.id, status: "available" }] } });
+  assert.ok(r.errors.some((e) => e.startsWith(`.sdlc/tracks.json: tracks[${planned.id}].status:`)), r.errors.join("\n"));
+});
+
+test("AC-17: removing the loop from a track that serves a code-shipping type is an error", () => {
+  const r = resolveTwice({ "tracks.json": { tracks: [{ id: "UC2", usesLoop: false }] } });
+  assert.ok(r.errors.some((e) => e.startsWith(".sdlc/tracks.json: tracks[UC2].usesLoop:")), r.errors.join("\n"));
+  const uc2 = pluginTracks.tracks[1];
+  const strip = (steps) => steps.filter((s) => s.kind !== "loop");
+  if ([...uc2.before, ...uc2.after].some((s) => s.kind === "loop")) {
+    const r2 = resolveTwice({ "tracks.json": { tracks: [{ id: "UC2", before: strip(uc2.before), after: strip(uc2.after) }] } });
+    assert.ok(r2.errors.some((e) => e.startsWith(".sdlc/tracks.json: tracks[UC2]")), r2.errors.join("\n"));
+  }
+});
+
+test("AC-17: a merged tracks file that breaks the schema or semantics is an error", () => {
+  const r = resolveTwice({ "tracks.json": { tracks: [{ id: "UC2", before: [{ id: "x", label: "X", kind: "agent", condition: "nope" }] }] } });
+  assert.ok(r.errors.some((e) => e.includes(".sdlc/tracks.json")), r.errors.join("\n"));
+});
+
+// --- AC-20: template overrides are guarded -----------------------------------
+test("AC-20: a valid template override is resolved to the repo path", () => {
+  const repo = repoWith({ "templates/spec.md": readFileSync(join(repoRoot, "templates", "spec.md"), "utf8") + "\nExtra.\n" });
+  const r = resolve(repoRoot, repo);
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.templates.spec, join(repo, ".sdlc", "templates", "spec.md"));
+});
+
+for (const [dir, as, missing] of [
+  ["no-ac-table", "spec", "ID | Criterion | Check by"],
+  ["pr-body-no-docs", "pr-body", "## Documentation impact"],
+  ["design-no-map", "design", "AC | Satisfied by | How it will be tested"],
+]) {
+  test(`AC-20: override ${dir} stops resolve (exit 1) naming the file and ${missing}`, () => {
+    const repo = repoWith({ [`templates/${as}.md`]: readFileSync(join(fixtures, dir, `${as}.md`), "utf8") });
+    const r = cli("resolve", "--plugin", repoRoot, "--repo", repo);
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stderr.includes(join(".sdlc", "templates", `${as}.md`)), r.stderr);
+    assert.ok(r.stderr.includes(missing), r.stderr);
+    assert.ok(JSON.parse(r.stdout).errors.length > 0);
+  });
+}
+
+test("AC-20: an override named for no plugin template is a warning, not used", () => {
+  const r = resolve(repoRoot, repoWith({ "templates/mystery.md": "# x\n" }));
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => w.includes("mystery")), r.warnings.join("\n"));
+  assert.equal(r.templates.mystery, undefined);
+});
+
+// --- AC-21: repo instructions ------------------------------------------------
+test("AC-21: .sdlc/agents/<agent>.md is listed under repoInstructions", () => {
+  const repo = repoWith({ "agents/sdlc-implementer.md": "Use pnpm.\n" });
+  const r = resolve(repoRoot, repo);
+  assert.deepEqual(r.warnings, []);
+  assert.deepEqual(r.repoInstructions, { "sdlc-implementer": join(repo, ".sdlc", "agents", "sdlc-implementer.md") });
+});
+
+test("AC-21: an unknown agent name gives a warning that names it", () => {
+  const r = resolveTwice({ "agents/foo.md": "hi\n" });
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => w.includes("foo")), r.warnings.join("\n"));
+  assert.equal(r.repoInstructions.foo, undefined);
+});
+
+// --- CLI and exit codes -------------------------------------------------------
+test("CLI: resolve prints JSON on stdout, exits 0, and prints warnings on stderr", () => {
+  const repo = repoWith({ "agents/foo.md": "hi\n" });
+  const r = cli("resolve", "--plugin", repoRoot, "--repo", repo);
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(Object.keys(out).sort(), ["config", "errors", "repoInstructions", "templates", "tracks", "warnings"]);
+  assert.match(r.stderr, /foo/);
+});
+
+test("CLI: resolve without --repo uses the plugin only", () => {
+  assert.equal(cli("resolve", "--plugin", repoRoot).status, 0);
+});
+
+test("CLI: resolve exits 1 with the errors on stderr, one per line", () => {
+  const r = cli("resolve", "--plugin", repoRoot, "--repo", repoWith({ "tracks.json": { tracks: [{ id: "UC99" }] } }));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^\.sdlc\/tracks\.json: tracks\[UC99\]/m);
+});
+
+test("CLI: a missing or unreadable input file is a usage error (exit 2) on every command", () => {
+  const nope = join(tmpdir(), "sdlc-does-not-exist");
+  assert.equal(cli("validate", "--plugin", repoRoot, "--tracks", join(nope, "t.json")).status, 2);
+  assert.equal(cli("validate", "--plugin", repoRoot, "--config", join(nope, "c.json")).status, 2);
+  assert.equal(cli("guard", "--plugin", repoRoot, "--file", join(nope, "x.md"), "--as", "spec").status, 2);
+  assert.equal(cli("resolve", "--plugin", repoRoot, "--repo", nope).status, 2);
+  assert.equal(cli("resolve", "--plugin", nope).status, 2);
+  assert.equal(cli("templates", "--plugin", repoRoot, "--repo", nope, "--names", "spec").status, 2);
+  assert.equal(cli("validate", "--plugin", repoRoot, "--tracks", tmpdir()).status, 2);
+  assert.match(cli("validate", "--plugin", repoRoot, "--tracks", join(nope, "t.json")).stderr, /t\.json: \$: file not found/);
+});
+
+test("CLI: a file that exists but is not JSON is still a validation failure (exit 1)", () => {
+  const f = join(repoWith({ "x.json": "{nope" }), ".sdlc", "x.json");
+  assert.equal(cli("validate", "--plugin", repoRoot, "--tracks", f).status, 1);
+});
