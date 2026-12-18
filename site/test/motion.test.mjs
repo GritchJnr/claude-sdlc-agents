@@ -1,0 +1,75 @@
+import { before, after } from "node:test";
+import assert from "node:assert/strict";
+import { startServer, listPages } from "./helpers.mjs";
+import { forEachEngine, openPage, goto, runInteractions } from "./browser.mjs";
+
+let server, origin;
+before(async () => { ({ server, origin } = await startServer()); });
+after(() => { server?.close(); });
+
+const routes = listPages().map((p) => p.route).filter((r) => !r.endsWith("404.html"));
+
+const animations = (page) => page.evaluate(() => document.getAnimations().map((a) => {
+  const timing = a.effect.getComputedTiming();
+  const props = new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)));
+  for (const k of ["offset", "easing", "composite", "computedOffset"]) props.delete(k);
+  return { name: a.animationName || a.transitionProperty || "", duration: timing.duration, iterations: timing.iterations, props: [...props] };
+}));
+const scrollBehavior = (page) => page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior);
+
+// AC-7 (3E): motion respects prefers-reduced-motion.
+forEachEngine("motion", (t) => {
+  t.test("AC-7: with reduced motion, animations are opacity-only or <= 1 ms, scroll is instant", async () => {
+    for (const route of routes) {
+      const { context, page } = await openPage(t.browser, { reducedMotion: "reduce" });
+      try {
+        await goto(page, origin + route);
+        assert.equal(await scrollBehavior(page), "auto", route);
+        await runInteractions(page);
+        for (const a of await animations(page)) {
+          const opacityOnly = a.props.length > 0 && a.props.every((p) => p === "opacity");
+          assert.ok(opacityOnly || a.duration <= 1, `${route}: ${JSON.stringify(a)}`);
+        }
+      } finally { await context.close(); }
+    }
+  });
+
+  t.test("AC-7: without the preference, nothing loops or runs over 5 s, and smooth scroll is on", async () => {
+    for (const route of routes) {
+      const { context, page } = await openPage(t.browser, { reducedMotion: "no-preference" });
+      try {
+        await goto(page, origin + route);
+        assert.equal(await scrollBehavior(page), "smooth", route);
+        await runInteractions(page);
+        for (const a of await animations(page)) {
+          assert.notEqual(a.iterations, Infinity, `${route}: ${JSON.stringify(a)}`);
+          assert.ok(a.duration <= 5000, `${route}: ${JSON.stringify(a)}`);
+        }
+      } finally { await context.close(); }
+    }
+  });
+
+  t.test("AC-7: hover/focus transitions are 150 ms ease-out on colour properties only", async () => {
+    const { context, page } = await openPage(t.browser, { reducedMotion: "no-preference" });
+    try {
+      await goto(page, origin + "/claude-sdlc-agents/");
+      const s = await page.evaluate(() => {
+        const el = document.querySelector(".theme-toggle") || document.querySelector("main a");
+        const c = getComputedStyle(el);
+        return { props: c.transitionProperty, dur: c.transitionDuration, fn: c.transitionTimingFunction };
+      });
+      assert.deepEqual(s.props.split(/,\s*/).sort(), ["background-color", "border-color", "color"]);
+      assert.match(s.dur, /^0\.15s(,\s*0\.15s)*$/);
+      assert.match(s.fn, /ease-out/);
+    } finally { await context.close(); }
+  });
+
+  t.test("AC-7: the reduce block shortens transitions to <= 1 ms", async () => {
+    const { context, page } = await openPage(t.browser, { reducedMotion: "reduce" });
+    try {
+      await goto(page, origin + "/claude-sdlc-agents/");
+      const d = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".theme-toggle")).transitionDuration));
+      assert.ok(d <= 0.001, `transition-duration ${d}s`);
+    } finally { await context.close(); }
+  });
+});
