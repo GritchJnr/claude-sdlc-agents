@@ -141,14 +141,14 @@ test("AC-4: a track repeating a loop step, or a code type with no loop track, fa
   assert.ok(validateTracks(noLoop).errors.some((e) => e.includes('type "feature" ships code')));
 });
 
-test("CLI: validate exits 0 on the plugin, 1 on an invalid file, 2 on a usage error", () => {
+test("CLI: validate exits 0 on the plugin, 1 on an invalid file, 2 on a usage error or a missing file", () => {
   const node = (args) => spawnSync(process.execPath, [join(repoRoot, "scripts", "sdlc.mjs"), ...args], { encoding: "utf8" });
   const ok = node(["validate", "--plugin", repoRoot]);
   assert.equal(ok.status, 0, ok.stderr);
   assert.deepEqual(JSON.parse(ok.stdout), { ok: true, errors: [] });
 
   const missing = node(["validate", "--plugin", repoRoot, "--tracks", join(repoRoot, "config", "nope.json")]);
-  assert.equal(missing.status, 1);
+  assert.equal(missing.status, 2); // a missing input file is a usage error, not a rule failure
   assert.match(missing.stderr, /nope\.json: \$: file not found/);
 
   assert.equal(node(["frobnicate"]).status, 2);

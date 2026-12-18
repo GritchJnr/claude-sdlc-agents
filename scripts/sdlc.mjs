@@ -6,9 +6,10 @@
 // Usage: node scripts/sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>]
 //        node scripts/sdlc.mjs templates --names a,b [--plugin <root>] [--repo <root>]
 //        node scripts/sdlc.mjs guard --file <f> --as <name> [--plugin <root>]
-// Exit codes: 0 ok, 1 validation failure, 2 usage error.
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+//        node scripts/sdlc.mjs resolve [--plugin <root>] [--repo <root>]
+// Exit codes: 0 ok, 1 validation failure, 2 usage error (including a missing or unreadable input file).
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_PLUGIN_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -292,6 +293,175 @@ export function resolveTemplates(pluginRoot, repoRoot, names) {
   return out;
 }
 
+
+// ---------------------------------------------------------------------------
+// Layering (ADR 0015): plugin config and tracks, overlaid by <repo>/.sdlc/.
+// ---------------------------------------------------------------------------
+// Objects merge key by key. Arrays and scalars in the override replace the default.
+export function deepMerge(base, over) {
+  if (!isObject(base) || !isObject(over)) return over;
+  const out = { ...base };
+  for (const [k, v] of Object.entries(over)) out[k] = k in base ? deepMerge(base[k], v) : v;
+  return out;
+}
+
+// Merge arrays of {id} objects: an override entry merges into the entry with the same id
+// (its fields replace, arrays included), and an unknown id goes to `unknown`.
+function mergeById(base, over) {
+  const unknown = [];
+  const out = base.map((x) => ({ ...x }));
+  for (const o of over) {
+    const i = out.findIndex((x) => x.id === o.id);
+    if (i < 0) unknown.push(o);
+    else out[i] = { ...out[i], ...o };
+  }
+  return { out, unknown };
+}
+
+// Gate steps (G0 to G5) of the plugin's track must survive any override: same id and gate, same
+// relative order among gated steps, and not made planned or conditional. Returns error strings.
+function gateErrors(was, now, file) {
+  const flat = (t) => [...(t.before ?? []), ...(t.after ?? [])];
+  const after = flat(now);
+  const errors = [];
+  let last = -1;
+  for (const s of flat(was).filter((x) => x.gate)) {
+    const i = after.findIndex((x) => x.id === s.id);
+    const n = after[i];
+    const changed = !n || n.gate !== s.gate || (n.planned === true && s.planned !== true) || (n.condition !== undefined && s.condition === undefined) || i < last;
+    if (changed) errors.push(`${file}: tracks.${was.id}: step "${s.id}" carries gate ${s.gate} and cannot be removed or changed by a repo`);
+    else last = i;
+  }
+  return errors;
+}
+
+const hasLoopStep = (t) => [...(t.before ?? []), ...(t.after ?? [])].some((s) => s.kind === "loop");
+
+// Reads an optional JSON layer file. Returns {value} or {error}; absent gives {}.
+function readLayer(file, label) {
+  if (!existsSync(file)) return {};
+  try {
+    return { value: loadJson(file) };
+  } catch (e) {
+    return { error: `${label}: $: cannot read as JSON (${e.message})` };
+  }
+}
+
+function mergeTracks(base, over, file) {
+  const errors = [];
+  if (!isObject(over)) return { errors: [`${file}: $: must be an object`] };
+  const merged = { ...base };
+  for (const [k, v] of Object.entries(over)) {
+    if (["types", "loop", "tracks", "conditions", "triage"].includes(k)) continue;
+    merged[k] = deepMerge(base[k], v);
+  }
+  if (over.types !== undefined) {
+    merged.types = { ...base.types };
+    for (const [id, def] of Object.entries(over.types)) {
+      if (!(id in base.types)) errors.push(`${file}: types.${id}: a repo cannot add a new type id`);
+      else merged.types[id] = deepMerge(base.types[id], def);
+    }
+  }
+  if (over.triage !== undefined) merged.triage = deepMerge(base.triage, over.triage);
+  if (over.conditions !== undefined) merged.conditions = deepMerge(base.conditions, over.conditions);
+  if (over.loop !== undefined) {
+    errors.push(`${file}: loop: the core loop is owned by the plugin and cannot be overridden by a repo`);
+  }
+  if (over.tracks !== undefined) {
+    const { out, unknown } = mergeById(base.tracks, over.tracks);
+    for (const t of unknown) errors.push(`${file}: tracks[${t.id}]: a repo cannot add a new track id`);
+    merged.tracks = out;
+    for (const o of over.tracks) {
+      const was = base.tracks.find((t) => t.id === o.id);
+      const now = out.find((t) => t.id === o.id);
+      if (!was) continue;
+      if (was.status === "planned" && now.status === "available") {
+        errors.push(`${file}: tracks[${o.id}].status: a planned track cannot be marked available`);
+      }
+      if (now.usesLoop !== was.usesLoop) {
+        errors.push(`${file}: tracks[${o.id}].usesLoop: a repo cannot change whether a track uses the loop`);
+      }
+      errors.push(...gateErrors(was, now, file));
+      const ships = was.types.some((id) => base.types[id]?.shipsCode);
+      if (ships && hasLoopStep(was) && !hasLoopStep(now)) {
+        errors.push(`${file}: tracks[${o.id}]: the loop step cannot be removed from a track that serves a code-shipping type`);
+      }
+    }
+  }
+  return { merged, errors };
+}
+
+function listMd(dir) {
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
+  return readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
+}
+
+// resolve: plugin layer + <repo>/.sdlc/ layer. Pure reads. Returns
+// {config, tracks, templates, repoInstructions, warnings, errors}. A key whose layer failed keeps the plugin value.
+export function resolve(pluginRoot, repoRoot) {
+  const errors = [];
+  const warnings = [];
+  const sdlc = repoRoot ? join(repoRoot, ".sdlc") : undefined;
+
+  let config = loadJson(join(pluginRoot, "config", "sdlc.json"));
+  let tracks = loadJson(join(pluginRoot, "config", "tracks.json"));
+  const pluginTracks = tracks;
+
+  if (sdlc) {
+    const c = readLayer(join(sdlc, "config.json"), ".sdlc/config.json");
+    if (c.error) errors.push(c.error);
+    else if (c.value !== undefined) {
+      const merged = deepMerge(config, c.value);
+      const v = validateConfig(merged, { file: ".sdlc/config.json", pluginRoot });
+      if (v.ok) config = merged;
+      else errors.push(...v.errors);
+    }
+    const t = readLayer(join(sdlc, "tracks.json"), ".sdlc/tracks.json");
+    if (t.error) errors.push(t.error);
+    else if (t.value !== undefined) {
+      const m = mergeTracks(pluginTracks, t.value, ".sdlc/tracks.json");
+      errors.push(...m.errors);
+      if (!m.errors.length) {
+        const v = validateTracks(m.merged, { file: ".sdlc/tracks.json", pluginRoot, config });
+        if (v.ok) tracks = m.merged;
+        else errors.push(...v.errors);
+      }
+    }
+  }
+
+  // Template catalogue: the plugin's names, with a guarded repo override where one exists.
+  const templates = {};
+  const names = listMd(join(pluginRoot, "templates")).map((f) => f.replace(/\.md$/, ""));
+  for (const n of names) templates[n] = join(pluginRoot, "templates", `${n}.md`);
+  if (sdlc) {
+    for (const f of listMd(join(sdlc, "templates"))) {
+      const n = f.replace(/\.md$/, "");
+      const label = join(".sdlc", "templates", f);
+      if (!names.includes(n)) {
+        warnings.push(`${label}: no plugin template named "${n}", so this file is not used`);
+        continue;
+      }
+      const requires = parseRequires(readFileSync(templates[n], "utf8"));
+      const result = checkHeadings(readFileSync(join(sdlc, "templates", f), "utf8"), requires);
+      if (result.ok) templates[n] = join(sdlc, "templates", f);
+      else for (const m of result.missing) errors.push(`${label}: missing ${m} (required by templates/${n}.md)`);
+    }
+  }
+
+  // Repo instructions for known agents; a file for an unknown agent is a warning.
+  const repoInstructions = {};
+  if (sdlc) {
+    const known = listMd(join(pluginRoot, "agents")).map((f) => f.replace(/\.md$/, ""));
+    for (const f of listMd(join(sdlc, "agents"))) {
+      const n = f.replace(/\.md$/, "");
+      if (known.includes(n)) repoInstructions[n] = join(sdlc, "agents", f);
+      else warnings.push(`${join(".sdlc", "agents", f)}: no agent named "${n}", so this file is not used`);
+    }
+  }
+
+  return { config, tracks, templates, repoInstructions, warnings, errors };
+}
+
 // ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
@@ -299,8 +469,11 @@ const FLAGS = {
   validate: ["--plugin", "--tracks", "--config"],
   templates: ["--plugin", "--repo", "--names"],
   guard: ["--plugin", "--file", "--as"],
+  resolve: ["--plugin", "--repo"],
 };
-const USAGE = "usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] | templates --names a,b [--plugin <root>] [--repo <root>] | guard --file <f> --as <name> [--plugin <root>]";
+const USAGE = "usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] | templates --names a,b [--plugin <root>] [--repo <root>] | guard --file <f> --as <name> [--plugin <root>] | resolve [--plugin <root>] [--repo <root>]";
+
+const statSyncSafe = (p) => { try { return statSync(p); } catch { return undefined; } };
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
@@ -316,11 +489,16 @@ function parseArgs(argv) {
   return { command, flags };
 }
 
-function readOrReport(file, errors) {
+// A file that cannot be read at all is a usage error (exit 2). One that reads but is not JSON is a rule failure (exit 1).
+const UNREADABLE = new Set(["ENOENT", "EACCES", "EISDIR", "EPERM", "ENOTDIR"]);
+const unreadable = (file, e) => `${file}: $: ${e.code === "ENOENT" || e.code === "ENOTDIR" ? "file not found" : `cannot read file (${e.code})`}\n`;
+
+function readOrReport(file, errors, usage) {
   try {
     return loadJson(file);
   } catch (e) {
-    errors.push(`${file}: $: ${e.code === "ENOENT" ? "file not found" : `cannot read as JSON (${e.message})`}`);
+    if (UNREADABLE.has(e.code)) usage.push(unreadable(file, e).trimEnd());
+    else errors.push(`${file}: $: cannot read as JSON (${e.message})`);
     return undefined;
   }
 }
@@ -330,11 +508,28 @@ export function runCli(argv) {
   if (parsed.usage) {
     return { code: 2, stdout: "", stderr: `${USAGE} (${parsed.usage})` };
   }
-  const root = resolve(parsed.flags.plugin ?? DEFAULT_PLUGIN_ROOT);
+  const root = resolvePath(parsed.flags.plugin ?? DEFAULT_PLUGIN_ROOT);
+  const missingDir = (flag, dir) => (statSyncSafe(dir)?.isDirectory() ? undefined : { code: 2, stdout: "", stderr: `${flag} ${dir}: not a directory\n` });
+  const bad = missingDir("--plugin", root) ?? (parsed.flags.repo ? missingDir("--repo", resolvePath(parsed.flags.repo)) : undefined);
+  if (bad) return bad;
+  if (parsed.command === "resolve") {
+    let r;
+    try {
+      r = resolve(root, parsed.flags.repo && resolvePath(parsed.flags.repo));
+    } catch (e) {
+      if (UNREADABLE.has(e.code)) return { code: 2, stdout: "", stderr: unreadable(e.path ?? root, e) };
+      return { code: 1, stdout: "", stderr: `${e.message}\n` };
+    }
+    return {
+      code: r.errors.length ? 1 : 0,
+      stdout: `${JSON.stringify(r, null, 2)}\n`,
+      stderr: [...r.errors.map((e) => `${e}\n`), ...r.warnings.map((w) => `warning: ${w}\n`)].join(""),
+    };
+  }
   if (parsed.command === "templates") {
     if (!parsed.flags.names) return { code: 2, stdout: "", stderr: `${USAGE} (templates needs --names)` };
     try {
-      const map = resolveTemplates(root, parsed.flags.repo && resolve(parsed.flags.repo), parsed.flags.names.split(",").filter(Boolean));
+      const map = resolveTemplates(root, parsed.flags.repo && resolvePath(parsed.flags.repo), parsed.flags.names.split(",").filter(Boolean));
       return { code: 0, stdout: `${JSON.stringify(map, null, 2)}\n`, stderr: "" };
     } catch (e) {
       return { code: 1, stdout: "", stderr: `${e.message}\n` };
@@ -351,7 +546,7 @@ export function runCli(argv) {
     if (!requires) return { code: 1, stdout: "", stderr: `templates/${parsed.flags.as}.md: line 1: no sdlc:requires declaration\n` };
     let text;
     try { text = readFileSync(parsed.flags.file, "utf8"); } catch (e) {
-      return { code: 1, stdout: "", stderr: `${parsed.flags.file}: $: ${e.code === "ENOENT" ? "file not found" : e.message}\n` };
+      return { code: 2, stdout: "", stderr: unreadable(parsed.flags.file, e) };
     }
     const result = checkHeadings(text, requires);
     return { code: result.ok ? 0 : 1, stdout: `${JSON.stringify(result, null, 2)}\n`, stderr: result.missing.map((m) => `${parsed.flags.file}: missing ${m} (required by templates/${parsed.flags.as}.md)\n`).join("") };
@@ -359,15 +554,17 @@ export function runCli(argv) {
   const tracksFile = parsed.flags.tracks ?? join(root, "config", "tracks.json");
   const configFile = parsed.flags.config ?? join(root, "config", "sdlc.json");
   const errors = [];
-  const config = readOrReport(configFile, errors);
-  const tracks = readOrReport(tracksFile, errors);
+  const usage = [];
+  const config = readOrReport(configFile, errors, usage);
+  const tracks = readOrReport(tracksFile, errors, usage);
+  if (usage.length) return { code: 2, stdout: "", stderr: usage.map((u) => `${u}\n`).join("") };
   if (config !== undefined) errors.push(...validateConfig(config, { file: configFile, pluginRoot: root }).errors);
   if (tracks !== undefined) errors.push(...validateTracks(tracks, { file: tracksFile, pluginRoot: root, config }).errors);
   const result = { ok: errors.length === 0, errors };
   return { code: result.ok ? 0 : 1, stdout: `${JSON.stringify(result, null, 2)}\n`, stderr: errors.map((e) => `${e}\n`).join("") };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolvePath(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { code, stdout, stderr } = runCli(process.argv.slice(2));
   if (stdout) process.stdout.write(stdout);
   if (stderr) process.stderr.write(stderr.endsWith("\n") ? stderr : `${stderr}\n`);

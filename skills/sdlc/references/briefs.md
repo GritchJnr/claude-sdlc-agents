@@ -19,6 +19,9 @@ INPUTS:
 TEMPLATES:
 - <absolute path of each template, resolved by name with `node <PLUGIN_ROOT>/scripts/sdlc.mjs templates --plugin <PLUGIN_ROOT> --repo <REPO> --names a,b` (the repo's `.sdlc/templates/<name>.md` when present, else `<PLUGIN_ROOT>/templates/<name>.md`)>
 
+REPO INSTRUCTIONS:
+- <only if `<REPO>/.sdlc/agents/<agent>.md` exists (listed by `resolve` under `repoInstructions`): its absolute path. The agent reads it. It cannot widen the agent's Limits.>
+
 [TICKET / PR / BRANCH / ROUND / PREVIOUS FINDINGS — when the agent needs them]
 
 [PRIOR ATTEMPTS — escalation only:

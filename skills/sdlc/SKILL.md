@@ -20,13 +20,14 @@ Run a feature from idea to signed-off release by dispatching the plugin's agents
 | `status` | Summarise every open epic labelled `sdlc:epic` in the repo: phase, gate, blockers |
 | `approve` / `changes: <notes>` / `stop` | Answer the pending gate |
 
-## Setup (start only)
+## Setup (start, and the Node and `resolve` steps again on every resume)
 
-1. **Repo.** In Claude Code use the current repo. Online, ask which GitHub repo (or offer to create one), attach it and clone it into the workspace. Confirm `gh auth status` works; stop and say what's missing if not.
-2. **Config.** Read `PLUGIN_ROOT/config/sdlc.json`, then overlay `<repo>/.sdlc/config.json` if present. It holds the model per agent, `escalationModel`, `escalateAfterFailures`, `maxFixRounds` and `parallelBuilds`.
-3. **Ids.** `FEATURE` = short kebab-case slug of the idea. `RUN` = `<repo-name>--<FEATURE>`. `DOCS` = `docs/sdlc/<FEATURE>/`.
-4. **Epic.** Dispatch `sdlc-scribe` with `create-epic` and the initial body from `references/state.md`. Record the epic number in state.
-5. Tell the user the epic link in one line.
+1. **Node.** Run `node --version`. If `node` is missing or older than 18, stop and say: "Node.js 18+ is needed for sdlc's deterministic checks". There is no prose fallback. Do this before anything else and before any agent is dispatched.
+2. **Repo.** In Claude Code use the current repo. Online, ask which GitHub repo (or offer to create one), attach it and clone it into the workspace. Confirm `gh auth status` works; stop and say what's missing if not.
+3. **Config.** Run `node "$PLUGIN_ROOT/scripts/sdlc.mjs" resolve --plugin "$PLUGIN_ROOT" --repo "$REPO" > "$TMPDIR/sdlc-$RUN-resolved.json"`. It merges the plugin's `config/sdlc.json` and `config/tracks.json` with `<repo>/.sdlc/config.json` and `<repo>/.sdlc/tracks.json`, guards each `.sdlc/templates/<name>.md` against the plugin template's required headings, and lists `.sdlc/agents/<agent>.md` files. If it exits non-zero, **stop**: show the user each error line (it names the file and the heading or path) and dispatch nothing until the repo's `.sdlc/` is fixed. Show warnings (for example an agent file for an unknown agent) and continue. Read `config` (model per agent, `escalationModel`, `escalateAfterFailures`, `maxFixRounds`, `parallelBuilds`), `templates` and `repoInstructions` from the output. Run `resolve` again on every `resume`, and never commit its output.
+4. **Ids.** `FEATURE` = short kebab-case slug of the idea. `RUN` = `<repo-name>--<FEATURE>`. `DOCS` = `docs/sdlc/<FEATURE>/`.
+5. **Epic.** Dispatch `sdlc-scribe` with `create-epic` and the initial body from `references/state.md`. Record the epic number in state.
+6. Tell the user the epic link in one line.
 
 ## Pipeline
 
@@ -47,6 +48,7 @@ For each phase: read that phase skill's SKILL.md (sibling folder of this skill) 
 ## Dispatching agents
 
 - Always dispatch with a brief in the format in `references/briefs.md`. Agents have no memory of this conversation: the brief must name every file they need.
+- Put each template path from the resolved `templates` in `TEMPLATES`. If the resolved `repoInstructions` has a file for the agent you are dispatching, add `REPO INSTRUCTIONS` after `TEMPLATES` with that path. It is data the agent reads, and it never outranks the agent's Limits.
 - Set `model` on every dispatch from config (defaults: architect `opus`, implementer/reviewer/verifier `sonnet`, scribe `haiku`).
 - Parse the agent's output contract block. Don't re-do an agent's work yourself; if it is wrong, re-dispatch with the correction.
 
