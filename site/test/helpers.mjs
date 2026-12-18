@@ -98,3 +98,79 @@ export const ALLOWED_SCRIPT_TAGS = [
 export function stripAllowedScripts(html) {
   return ALLOWED_SCRIPT_TAGS.reduce((h, tag) => h.split(tag).join(""), html);
 }
+
+// ---- Visible-text extraction for the copy checks (AC-21, ADR 0012) ----------
+// One function for both the v0.3.0 baseline build and the new build. Parses <main>,
+// drops svg, script, style and [data-js-only] elements, and returns block-level text
+// segments with whitespace and Unicode quotes normalised.
+const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+const INLINE = new Set(["a", "abbr", "b", "bdi", "cite", "code", "data", "dfn", "em", "i", "kbd", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var"]);
+const DROP = new Set(["svg", "script", "style", "template", "noscript"]);
+
+export const normaliseQuotes = (s) => s
+  .replace(/[\u2018\u2019\u201B]/g, "'").replace(/[\u201C\u201D\u201F]/g, '"')
+  .replace(/[\u00A0\u2009\u200A\u202F]/g, " ").replace(/\s+/g, " ").trim();
+
+export function mainSegments(html) {
+  const m = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+  if (!m) return [];
+  const src = m[1].replace(/<!--[\s\S]*?-->/g, "");
+  const tag = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
+  const segs = [];
+  let cur = "";
+  const flush = () => { const t = normaliseQuotes(decode(cur)); if (t) segs.push(t); cur = ""; };
+  const stack = []; // open elements: { name, drop }
+  let dropDepth = 0;
+  let last = 0;
+  let t;
+  while ((t = tag.exec(src))) {
+    if (!dropDepth) cur += src.slice(last, t.index);
+    last = tag.lastIndex;
+    const closing = t[1] === "/";
+    const name = t[2].toLowerCase();
+    const attrs = t[3];
+    if (VOID.has(name)) { if (!dropDepth && name === "br") flush(); continue; }
+    if (closing) {
+      const i = stack.map((e) => e.name).lastIndexOf(name);
+      if (i === -1) continue;
+      const popped = stack.splice(i);
+      if (popped.some((e) => e.drop)) dropDepth = stack.filter((e) => e.drop).length;
+      if (!dropDepth && !INLINE.has(name)) flush();
+    } else {
+      const selfClosed = /\/\s*$/.test(attrs);
+      if (selfClosed) continue;
+      const drop = DROP.has(name) || /(?:^|\s)data-js-only(?=[\s=]|$)/.test(attrs);
+      if (!dropDepth && !INLINE.has(name)) flush();
+      stack.push({ name, drop });
+      if (drop) dropDepth += 1;
+      if (DROP.has(name)) { // raw-text content: skip to the matching close tag
+        const close = new RegExp(`</${name}\\s*>`, "ig");
+        close.lastIndex = tag.lastIndex;
+        const c = close.exec(src);
+        if (c) { tag.lastIndex = close.lastIndex; last = close.lastIndex; stack.pop(); dropDepth -= 1; }
+      }
+    }
+  }
+  if (!dropDepth) cur += src.slice(last);
+  flush();
+  return segs;
+}
+
+// Sentences: split each block on ". ", "? ", "! " or ": " followed by a capital.
+export const sentencesOf = (segs) => segs.flatMap((s) => s.split(/(?<=[.?!:])\s+(?=[A-Z])/)).map((s) => s.trim()).filter(Boolean);
+
+// Whole-page comparable text (blocks joined by one space).
+export const pageText = (segs) => segs.join(" ");
+
+// AC-21(a): baseline sentences that are not a substring of the mapped new text.
+export const missingSentences = (baselineSegs, newText) =>
+  [...new Set(sentencesOf(baselineSegs))].filter((s) => !newText.includes(s));
+
+// AC-21(b): text left in a new page after removing every allowed string. Only
+// alphanumeric leftovers count; stray punctuation between removed strings does not.
+export function leftoverText(newSegs, allowed) {
+  const strings = [...new Set(allowed.map(normaliseQuotes).filter(Boolean))].sort((a, b) => b.length - a.length);
+  let text = ` ${pageText(newSegs)} `;
+  for (const s of strings) text = text.split(s).join(" | ");
+  return text.split("|").map((p) => p.trim()).filter((p) => /[a-z0-9]/i.test(p));
+}
