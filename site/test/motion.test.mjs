@@ -64,6 +64,22 @@ forEachEngine("motion", (t) => {
     } finally { await context.close(); }
   });
 
+  for (const [theme, hover] of [["dark", "rgb(196, 181, 253)"], ["light", "rgb(91, 33, 182)"]]) {
+    t.test(`AC-7: hovering a body link fades its colour to --color-accent-hover (${theme})`, async () => {
+      const { context, page } = await openPage(t.browser, { theme, reducedMotion: "no-preference" });
+      try {
+        await goto(page, origin + "/claude-sdlc-agents/");
+        const sel = "main a:not(.skip-link)";
+        const before = await page.evaluate((q) => getComputedStyle(document.querySelector(q)).color, sel);
+        await page.hover(sel);
+        await page.waitForTimeout(400);
+        const after = await page.evaluate((q) => getComputedStyle(document.querySelector(q)).color, sel);
+        assert.notEqual(after, before);
+        assert.equal(after, hover);
+      } finally { await context.close(); }
+    });
+  }
+
   t.test("AC-7: the reduce block shortens transitions to <= 1 ms", async () => {
     const { context, page } = await openPage(t.browser, { reducedMotion: "reduce" });
     try {

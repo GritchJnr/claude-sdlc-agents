@@ -15,7 +15,7 @@
     {% include nav.html %}
     {% include theme-toggle.html %}
   </header>
-  <main id="main">
+  <main id="main"{% if page.width == "wide" %} class="wide"{% endif %}>
     {{ content }}
   </main>
   <footer class="site-footer">

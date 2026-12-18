@@ -1,0 +1,159 @@
+# Walkthrough of run claude-sdlc-agents--site-visual-design (ADRs 0004, 0010).
+# Hand-edited. An empty url renders as plain text; an empty passed renders as pending.
+feature: "site-visual-design"
+epic: 34
+run: "claude-sdlc-agents--site-visual-design"
+epic_url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/34"
+gates:
+  - id: "G1"
+    name: "Spec approved"
+    passed: "2026-12-17"
+  - id: "G2"
+    name: "Design approved"
+    passed: "2026-12-17"
+  - id: "G3"
+    name: "Ticket plan approved"
+    passed: "2026-12-17"
+  - id: "G4"
+    name: "Tickets built and merged"
+    passed: ""
+  - id: "G5"
+    name: "Final sign-off"
+    passed: ""
+artefacts:
+  - kind: spec
+    label: "Specification"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/site-visual-design/spec.md"
+    gate: "G1"
+  - kind: pr
+    label: "Docs PR #35 (spec, design)"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/35"
+    gate: "G1"
+  - kind: design
+    label: "Design"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/site-visual-design/design.md"
+    gate: "G2"
+  - kind: adr
+    label: "ADR 0006: Design tokens and theme attribute"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0006-design-tokens-and-theme-attribute.md"
+    gate: "G2"
+  - kind: adr
+    label: "ADR 0007: First-party JS and CSP self"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0007-first-party-js-and-csp-self.md"
+    gate: "G2"
+  - kind: adr
+    label: "ADR 0008: Mermaid clean look and SVG slimming"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0008-mermaid-clean-look-and-svg-slimming.md"
+    gate: "G2"
+  - kind: adr
+    label: "ADR 0009: Playwright library under node test"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0009-playwright-library-under-node-test.md"
+    gate: "G2"
+  - kind: adr
+    label: "ADR 0010: Walkthrough runs data directory"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0010-walkthrough-runs-data-directory.md"
+    gate: "G2"
+  - kind: adr
+    label: "ADR 0011: Screenshots and before/after"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0011-screenshots-and-before-after.md"
+    gate: "G2"
+  - kind: adr
+    label: "ADR 0012: Copy file and v0.3.0 baseline"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0012-copy-file-and-v030-baseline.md"
+    gate: "G2"
+  - kind: pr
+    label: "Docs PR #36 (design, ADRs)"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/36"
+    gate: "G2"
+  - kind: plan
+    label: "Ticket plan"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/site-visual-design/plan.md"
+    gate: "G3"
+  - kind: pr
+    label: "Plan PR #37"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/37"
+    gate: "G3"
+  - kind: ticket
+    label: "T-1 issue #38: Walking skeleton: Playwright harness on three engines in CI"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/38"
+    gate: "G3"
+  - kind: ticket
+    label: "T-2 issue #39: Screenshot artifact and before/after contact sheet"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/39"
+    gate: "G3"
+  - kind: ticket
+    label: "T-3 issue #40: Design tokens and both themes, with contrast checks"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/40"
+    gate: "G3"
+  - kind: ticket
+    label: "T-4 issue #41: Theme script, toggle and CSP script-src self"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/41"
+    gate: "G3"
+  - kind: ticket
+    label: "T-5 issue #42: Copy file and v0.3.0 copy-preservation check"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/42"
+    gate: "G3"
+  - kind: ticket
+    label: "T-6 issue #43: Mermaid clean look and slim_svg"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/43"
+    gate: "G3"
+  - kind: ticket
+    label: "T-7 issue #44: Guard rails: no-JS parity, same-origin network, motion"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/44"
+    gate: "G3"
+  - kind: ticket
+    label: "T-8 issue #45: Walkthrough runs: data directory, index and run pages"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/45"
+    gate: "G3"
+  - kind: ticket
+    label: "T-9 issue #46: Walkthrough timeline"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/46"
+    gate: "G3"
+  - kind: ticket
+    label: "T-10 issue #47: Landing hero and built-by statement"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/47"
+    gate: "G3"
+  - kind: ticket
+    label: "T-11 issue #48: Interactive pipeline"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/48"
+    gate: "G3"
+  - kind: ticket
+    label: "T-12 issue #49: Agent cards and icons"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/49"
+    gate: "G3"
+  - kind: ticket
+    label: "T-13 issue #50: Dev-tool polish on phase, agent and remaining pages"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/50"
+    gate: "G3"
+  - kind: ticket
+    label: "T-14 issue #51: site/README.md and the NFR-8 CI time measurement"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/51"
+    gate: "G3"
+  - kind: pr
+    label: "T-1 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/52"
+    gate: "G4"
+  - kind: pr
+    label: "T-2 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/53"
+    gate: "G4"
+  - kind: pr
+    label: "T-3 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/54"
+    gate: "G4"
+  - kind: pr
+    label: "T-4 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/55"
+    gate: "G4"
+  - kind: pr
+    label: "T-5 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/56"
+    gate: "G4"
+  - kind: pr
+    label: "T-6 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/57"
+    gate: "G4"
+  - kind: pr
+    label: "T-7 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/59"
+    gate: "G4"

@@ -1,0 +1,21 @@
+---
+layout: default
+---
+{% assign copy = site.data.copy %}
+{% assign runs = "" | split: "" %}
+{% for pair in site.data.walkthrough %}{% assign runs = runs | push: pair[1] %}{% endfor %}
+{% comment %}Sorted by epic number, newest first.{% endcomment %}
+{% assign runs = runs | sort: "epic" | reverse %}
+<h1>{{ page.title }}</h1>
+{{ content }}
+<ol class="runs">
+{% for wt in runs %}
+  {% assign g5 = wt.gates | where: "id", "G5" | first %}
+  <li class="run-entry">
+    <div class="run-entry__title"><a href="{{ '/walkthrough/' | append: wt.feature | append: '/' | relative_url }}">{{ copy.runs[wt.feature].title }}</a></div>
+    <div class="run-entry__run"><code>{{ wt.run }}</code></div>
+    <div class="run-entry__epic">{{ copy.walkthrough.epic }} #{{ wt.epic }}</div>
+    {% if g5.passed and g5.passed != "" %}<div class="run-entry__status"><time datetime="{{ g5.passed }}">{{ g5.passed }}</time></div>{% else %}<div class="run-entry__status">{{ copy.walkthrough.in_progress }}</div>{% endif %}
+  </li>
+{% endfor %}
+</ol>

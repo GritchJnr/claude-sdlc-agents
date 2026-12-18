@@ -1,5 +1,7 @@
 # Walkthrough of run claude-sdlc-agents--pages-showcase (ADR 0004).
 # Hand-edited. An empty url renders as plain text; an empty passed renders as pending.
+feature: "pages-showcase"
+epic: 3
 run: "claude-sdlc-agents--pages-showcase"
 epic_url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/3"
 gates:
@@ -22,105 +24,140 @@ artefacts:
   - kind: spec
     label: "Specification"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/spec.md"
+    gate: "G1"
   - kind: design
     label: "Design"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/design.md"
+    gate: "G2"
   - kind: adr
     label: "ADR 0001: Jekyll generator reads repo sources"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0001-jekyll-generator-reads-repo-sources.md"
+    gate: "G2"
   - kind: adr
     label: "ADR 0002: Mermaid diagram rendered to SVG at build time"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0002-mermaid-build-time-svg.md"
+    gate: "G2"
   - kind: adr
     label: "ADR 0003: CI checks and workflow layout"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0003-ci-checks-and-workflow-layout.md"
+    gate: "G2"
   - kind: adr
     label: "ADR 0004: Walkthrough driven by a data file"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0004-walkthrough-from-data-file.md"
+    gate: "G2"
   - kind: adr
     label: "ADR 0005: Scrub as documented commands"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0005-scrub-as-documented-commands.md"
+    gate: "G2"
   - kind: plan
     label: "Ticket plan"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/plan.md"
+    gate: "G3"
   - kind: plan
     label: "Pre-public scrub report"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/scrub-report.md"
+    gate: "G3"
   - kind: pr
     label: "Docs PR #5 (spec, design, ADRs)"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/5"
+    gate: "G1"
   - kind: pr
     label: "Plan PR #6 (plan, scrub report)"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/6"
+    gate: "G3"
   - kind: ticket
     label: "T-1 issue #7: Walking skeleton"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/7"
+    gate: "G3"
   - kind: ticket
     label: "T-2 issue #8: Site shell, CSS and test harness"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/8"
+    gate: "G3"
   - kind: ticket
     label: "T-3 issue #9: Generator data layer + landing page"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/9"
+    gate: "G3"
   - kind: ticket
     label: "T-4 issue #10: Generated phase pages"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/10"
+    gate: "G3"
   - kind: ticket
     label: "T-5 issue #11: Generated agent pages"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/11"
+    gate: "G3"
   - kind: ticket
     label: "T-6 issue #12: Pipeline page with build-time Mermaid SVG"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/12"
+    gate: "G3"
   - kind: ticket
     label: "T-7 issue #13: Quick start page + marketplace.json"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/13"
+    gate: "G3"
   - kind: ticket
     label: "T-8 issue #14: Walkthrough page + initial walkthrough.yml"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/14"
+    gate: "G3"
   - kind: ticket
     label: "T-9 issue #15: Link check + Lighthouse CI gates"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/15"
+    gate: "G3"
   - kind: ticket
     label: "T-10 issue #16: Content-sync checks"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/16"
+    gate: "G3"
   - kind: ticket
     label: "T-11 issue #17: README, 404 page, route-list check"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/17"
+    gate: "G3"
   - kind: pr
     label: "T-1 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/18"
+    gate: "G4"
   - kind: pr
     label: "T-2 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/19"
+    gate: "G4"
   - kind: pr
     label: "T-3 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/21"
+    gate: "G4"
   - kind: pr
     label: "T-3 follow-up pull request (review fix)"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/22"
+    gate: "G4"
   - kind: pr
     label: "T-4 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/23"
+    gate: "G4"
   - kind: pr
     label: "T-5 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/24"
+    gate: "G4"
   - kind: pr
     label: "T-6 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/25"
+    gate: "G4"
   - kind: pr
     label: "T-7 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/26"
+    gate: "G4"
   - kind: pr
     label: "T-8 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/20"
+    gate: "G4"
   - kind: pr
     label: "T-9 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/28"
+    gate: "G4"
   - kind: pr
     label: "T-10 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/27"
+    gate: "G4"
   - kind: pr
     label: "T-11 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/29"
+    gate: "G4"
   - kind: signoff
     label: "Sign-off report"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/signoff.md"
+    gate: "G5"

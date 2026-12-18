@@ -1,15 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { outDir, siteDir, read } from "./helpers.mjs";
+import { outDir, siteDir, repoRoot, read, baseUrl } from "./helpers.mjs";
 
-const html = read(join(outDir, "walkthrough", "index.html"));
-const yml = readFileSync(join(siteDir, "_data", "walkthrough.yml"), "utf8");
 const PREFIX = "https://github.com/GritchJnr/claude-sdlc-agents/";
+const dataDir = join(siteDir, "_data", "walkthrough");
+const features = readdirSync(dataDir).filter((f) => f.endsWith(".yml")).map((f) => f.replace(/\.yml$/, "")).sort();
 
-// Minimal parser for the fixed list-of-maps shape of walkthrough.yml.
-const section = (name) => {
+// Minimal parser for the fixed list-of-maps shape of the walkthrough data files.
+const section = (yml, name) => {
   const m = yml.match(new RegExp(`^${name}:\\n((?:[ ]+.*\\n?)*)`, "m"));
   return m[1].split(/^  - /m).slice(1).map((blk) => {
     const o = {};
@@ -20,43 +21,143 @@ const section = (name) => {
     return o;
   });
 };
-const gates = section("gates");
-const artefacts = section("artefacts");
-const rows = [...html.matchAll(/<tr class="gate">([\s\S]*?)<\/tr>/g)].map((m) => m[1]);
-const items = [...html.matchAll(/<li class="artefact"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
-const strip = (s) => s.replace(/<[^>]*>/g, "").trim();
+const scalar = (yml, key) => yml.match(new RegExp(`^${key}:\\s*"?(.*?)"?\\s*$`, "m"))?.[1];
+const strip = (s) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-test("AC-7: exactly five gate rows, G1 to G5", () => {
-  assert.equal(rows.length, 5);
-  assert.deepEqual(gates.map((g) => g.id), ["G1", "G2", "G3", "G4", "G5"]);
-  gates.forEach((g, i) => assert.match(rows[i], new RegExp(`>${g.id}<`)));
+const copy = JSON.parse(spawnSync("ruby", ["-ryaml", "-rjson", "-e", 'puts JSON.generate(YAML.safe_load(File.read(ARGV[0])))', join(siteDir, "_data", "copy.yml")], { encoding: "utf8" }).stdout);
+
+test("there is one data file per run: pages-showcase and site-visual-design", () => {
+  assert.deepEqual(features, ["pages-showcase", "site-visual-design"]);
 });
 
-test("AC-7: a gate with a date shows it, one without says pending", () => {
-  gates.forEach((g, i) => {
-    const cell = strip(rows[i].match(/<td>[\s\S]*?<\/td>\s*<td>([\s\S]*?)<\/td>/)[1]);
-    assert.equal(cell, g.passed ? g.passed : "pending", g.id);
+for (const feature of features) {
+  const yml = readFileSync(join(dataDir, `${feature}.yml`), "utf8");
+  const html = read(join(outDir, "walkthrough", feature, "index.html"));
+  const gates = section(yml, "gates");
+  const artefacts = section(yml, "artefacts");
+  const rows = [...html.matchAll(/<tr class="gate">([\s\S]*?)<\/tr>/g)].map((m) => m[1]);
+  const items = [...html.matchAll(/<li class="artefact"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+
+  test(`${feature}: schema (feature equals file name, integer epic, epic_url, gate keys)`, () => {
+    assert.equal(scalar(yml, "feature"), feature);
+    assert.match(scalar(yml, "epic"), /^\d+$/);
+    assert.equal(scalar(yml, "epic_url"), `${PREFIX}issues/${scalar(yml, "epic")}`);
+    assert.ok(copy.runs[feature]?.title, "copy.yml has runs.<feature>.title");
+    artefacts.forEach((a) => assert.match(a.gate ?? "", /^(G[1-5])?$/, a.label));
+    assert.ok("gate" in artefacts[0]);
   });
-  // Non-vacuous: at least one dated gate. All five are dated once the run is signed off.
-  assert.ok(gates.some((g) => g.passed));
-});
 
-test("AC-7: every artefact with a url is a link to it, every one without is plain text", () => {
-  assert.equal(items.length, artefacts.length);
-  artefacts.forEach((a, i) => {
-    if (a.url) assert.match(items[i], new RegExp(`<a href="${a.url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}">`), a.label);
-    else assert.doesNotMatch(items[i], /<a\b/, `${a.label} should be plain text`);
+  test(`${feature}: AC-7 exactly five gate rows, G1 to G5`, () => {
+    assert.equal(rows.length, 5);
+    assert.deepEqual(gates.map((g) => g.id), ["G1", "G2", "G3", "G4", "G5"]);
+    gates.forEach((g, i) => assert.match(rows[i], new RegExp(`>${g.id}<`)));
   });
-  // Non-vacuous: at least one linked artefact. Every one has a url once the run is signed off.
-  assert.ok(artefacts.some((a) => a.url));
+
+  test(`${feature}: AC-7 a gate with a date shows it, one without says pending`, () => {
+    gates.forEach((g, i) => {
+      const cell = strip(rows[i].match(/<td>[\s\S]*?<\/td>\s*<td>([\s\S]*?)<\/td>/)[1]);
+      assert.equal(cell, g.passed ? g.passed : "pending", g.id);
+    });
+    assert.ok(gates.some((g) => g.passed), "non-vacuous: at least one dated gate");
+    // an in-progress run has pending gates; a finished one has none. Either way the dated ones come first.
+    const firstPending = gates.findIndex((g) => !g.passed);
+    if (firstPending >= 0) gates.slice(firstPending).forEach((g) => assert.ok(!g.passed, `${g.id} dated after a pending gate`));
+  });
+
+  test(`${feature}: AC-7 every artefact with a url is a link to it, every one without is plain text`, () => {
+    assert.equal(items.length, artefacts.length);
+    artefacts.forEach((a, i) => {
+      if (a.url) assert.match(items[i], new RegExp(`<a href="${esc(a.url)}">`), a.label);
+      else assert.doesNotMatch(items[i], /<a\b/, `${a.label} should be plain text`);
+      assert.ok(strip(items[i]).startsWith(a.label), a.label);
+    });
+    assert.ok(artefacts.some((a) => a.url), "non-vacuous: at least one linked artefact");
+  });
+
+  test(`${feature}: AC-8 every GitHub URL points at this repo`, () => {
+    const urls = [...yml.matchAll(/https?:\/\/[^\s"]+/g)].map((m) => m[0]);
+    assert.ok(urls.length > 10);
+    for (const u of urls) assert.ok(u.startsWith(PREFIX), u);
+    const main = html.match(/<main[\s\S]*?<\/main>/)[0];
+    const links = [...main.matchAll(/href="(https?:[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(PREFIX));
+    assert.deepEqual(links, []);
+  });
+
+  test(`${feature}: AC-15 run page shows the title, run id, epic link and both headings`, () => {
+    const main = html.match(/<main[\s\S]*?<\/main>/)[0];
+    assert.equal(strip(main.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1]), copy.runs[feature].title);
+    assert.match(html, new RegExp(`<title>${esc(copy.runs[feature].title)} · sdlc</title>`));
+    assert.match(main, new RegExp(`<code>${esc(scalar(yml, "run"))}</code>`));
+    assert.match(main, new RegExp(`<a href="${esc(scalar(yml, "epic_url"))}">${esc(copy.walkthrough.epic)} #${scalar(yml, "epic")}</a>`));
+    assert.match(main, /<h2[^>]*>Gates<\/h2>/);
+    assert.match(main, /<h2[^>]*>Artefacts<\/h2>/);
+  });
+}
+
+test("AC-15: the pages-showcase page keeps its v0.3.0 intro sentence; this run's intro comes from copy.yml", () => {
+  const a = read(join(outDir, "walkthrough", "pages-showcase", "index.html"));
+  assert.match(a, /This page follows one real run of the pipeline: the run that built this site\./);
+  const b = read(join(outDir, "walkthrough", "site-visual-design", "index.html"));
+  assert.ok(copy.runs["site-visual-design"].intro);
+  assert.ok(strip(b).includes(copy.runs["site-visual-design"].intro));
 });
 
-test("AC-8: every GitHub URL points at this repo", () => {
-  const urls = [...yml.matchAll(/https?:\/\/[^\s"]+/g)].map((m) => m[0]);
-  assert.ok(urls.length > 10);
-  for (const u of urls) assert.ok(u.startsWith(PREFIX), u);
+test("AC-7: the pages-showcase file still holds everything in v0.3.0's data file, in order", () => {
+  const old = execFileSync("git", ["show", "v0.3.0:site/_data/walkthrough.yml"], { cwd: repoRoot, encoding: "utf8" });
+  const now = readFileSync(join(dataDir, "pages-showcase.yml"), "utf8");
+  assert.equal(scalar(now, "run"), scalar(old, "run"));
+  assert.equal(scalar(now, "epic_url"), scalar(old, "epic_url"));
+  const og = section(old, "gates"), ng = section(now, "gates");
+  assert.equal(ng.length, og.length);
+  og.forEach((g, i) => { assert.equal(ng[i].id, g.id); assert.equal(ng[i].name, g.name); assert.equal(ng[i].passed, g.passed || ng[i].passed); });
+  const oa = section(old, "artefacts"), na = section(now, "artefacts");
+  assert.equal(na.length, oa.length);
+  oa.forEach((a, i) => {
+    assert.deepEqual([na[i].kind, na[i].label], [a.kind, a.label], `artefact ${i}`);
+    if (a.url) assert.equal(na[i].url, a.url, a.label);
+  });
+  // Only the three new keys were added: without them every line matches v0.3.0, except where
+  // v0.3.0 had an empty passed/url that the run has since filled in.
+  const drop = (s) => s.split("\n").filter((l) => !/^(feature|epic):/.test(l) && !/^\s+gate:/.test(l) && !/^#/.test(l));
+  const oldLines = drop(old), newLines = drop(now);
+  assert.equal(newLines.length, oldLines.length);
+  newLines.forEach((n, i) => {
+    if (n !== oldLines[i]) assert.match(oldLines[i], /^\s+(passed|url): ""$/, `line ${i}: ${oldLines[i]} -> ${n}`);
+  });
+});
+
+test("AC-14: /walkthrough/ is an index of both runs, newest first, with no redirect", () => {
+  const html = read(join(outDir, "walkthrough", "index.html"));
+  assert.doesNotMatch(html, /http-equiv="refresh"/i);
   const main = html.match(/<main[\s\S]*?<\/main>/)[0];
-  const links = [...main.matchAll(/href="(https?:[^"]+)"/g)].map((m) => m[1])
-    .filter((u) => !u.startsWith(PREFIX));
-  assert.deepEqual(links, []);
+  assert.match(main, /<h1[^>]*>Example run walkthrough<\/h1>/);
+  const entries = [...main.matchAll(/<li class="run-entry"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  assert.equal(entries.length, 2);
+  const runs = features.map((f) => {
+    const yml = readFileSync(join(dataDir, `${f}.yml`), "utf8");
+    const g5 = section(yml, "gates").find((g) => g.id === "G5");
+    return { f, epic: Number(scalar(yml, "epic")), run: scalar(yml, "run"), g5: g5.passed };
+  }).sort((a, b) => b.epic - a.epic);
+  assert.deepEqual(runs.map((r) => r.epic), [34, 3]);
+  runs.forEach((r, i) => {
+    const e = entries[i];
+    assert.match(e, new RegExp(`<a href="${baseUrl}/walkthrough/${r.f}/">${esc(copy.runs[r.f].title)}</a>`));
+    assert.match(e, new RegExp(`<code>${esc(r.run)}</code>`));
+    assert.match(strip(e), new RegExp(`${esc(copy.walkthrough.epic)} #${r.epic}\\b`));
+    assert.match(strip(e), new RegExp(r.g5 ? esc(r.g5) : esc(copy.walkthrough.in_progress)));
+    if (!r.g5) assert.doesNotMatch(strip(e), /20\d\d-\d\d-\d\d/);
+  });
+});
+
+test("AC-23: the built site has exactly the 22 pages in the design's route list", () => {
+  const found = [];
+  const walk = (d, rel = "") => readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    if (e.isDirectory()) walk(join(d, e.name), rel + e.name + "/");
+    else if (e.name.endsWith(".html")) found.push(rel + e.name);
+  });
+  walk(outDir);
+  assert.equal(found.length, 22, found.join("\n"));
+  assert.ok(found.includes("walkthrough/pages-showcase/index.html"));
+  assert.ok(found.includes("walkthrough/site-visual-design/index.html"));
 });

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { listPages, read, repoRoot, siteDir, outDir, pageSegments, pageText, missingSentences, leftoverText, sentencesOf, normaliseQuotes, assertBaseline, baselineProblems, fillBaselineData } from "./helpers.mjs";
-import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX } from "./copy-page-map.mjs";
+import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX, BASELINE_HEAD_FILE, BASELINE_ADDED_KEYS } from "./copy-page-map.mjs";
 
 // AC-21 / NFR-7 (ADR 0012). Baseline = the v0.3.0 templates rebuilt on current sources,
 // in a temp dir at test time. No snapshot of v0.3.0 text is committed.
@@ -15,7 +15,8 @@ import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PR
 const TAG = "v0.3.0";
 const BUILT_BY_MAX_WORDS = 50;
 const LABEL_MAX_WORDS = 4;
-const LONG_KEYS = { built_by: BUILT_BY_MAX_WORDS };
+const RUN_INTRO_MAX_WORDS = 20;
+const LONG_KEYS = { built_by: BUILT_BY_MAX_WORDS, intro: RUN_INTRO_MAX_WORDS };
 
 const words = (s) => s.trim().split(/\s+/).length;
 
@@ -39,6 +40,19 @@ const walkYaml = (dir) => !existsSync(dir) ? [] : readdirSync(dir).flatMap((n) =
   return statSync(p).isDirectory() ? walkYaml(p) : /\.ya?ml$/.test(n) && !n.startsWith("_") ? [p] : [];
 });
 
+const WT_ROUTE = "/claude-sdlc-agents/walkthrough/";
+// Strings the walkthrough layouts build from copy.yml plus run data: "<Epic> #<n>", the
+// "Run <id> · <Epic> #<n>" line and each run page's <title>. Built from the data, never typed here.
+function composedWalkthroughText(copyLeaves, parsed) {
+  const word = copyLeaves.find((l) => l.path === "walkthrough.epic").value;
+  const pending = copyLeaves.find((l) => l.path === "walkthrough.pending").value;
+  const titles = Object.fromEntries(copyLeaves.filter((l) => /^runs\.[^.]+\.title$/.test(l.path)).map((l) => [l.path.split(".")[1], l.value]));
+  return Object.entries(parsed).filter(([f]) => f.includes(`${sep}walkthrough${sep}`)).flatMap(([, d]) => [
+    ...(d.artefacts ?? []).filter((a) => !a.url).map((a) => `${a.label} (${pending})`),
+    `${word} #${d.epic}`, `Run ${d.run} · ${word} #${d.epic}`, `${titles[d.feature]} · sdlc`,
+  ]);
+}
+
 let baseline; // Map route -> segments
 let tmp;
 
@@ -56,10 +70,13 @@ function buildBaseline() {
   const cache = join(siteDir, ".jekyll-cache", "sdlc-mermaid");
   if (existsSync(cache)) cpSync(cache, join(site, ".jekyll-cache", "sdlc-mermaid"), { recursive: true });
   for (const [f, rules] of Object.entries(BASELINE_FILL)) {
-    const headFile = join(siteDir, f), baseFile = join(site, f);
+    const headFile = join(siteDir, BASELINE_HEAD_FILE[f] ?? f), baseFile = join(site, f);
     if (!existsSync(headFile) || !existsSync(baseFile)) continue;
     const both = yamlLeaves([headFile, baseFile]);
-    const { merged, problems } = fillBaselineData(both[baseFile], both[headFile], rules);
+    const head = both[headFile];
+    for (const k of BASELINE_ADDED_KEYS.top) delete head[k];
+    for (const a of head.artefacts ?? []) for (const k of BASELINE_ADDED_KEYS.artefacts) delete a[k];
+    const { merged, problems } = fillBaselineData(both[baseFile], head, rules);
     assert.deepEqual(problems, [], `${f}: head differs from ${TAG} outside the allow-listed fill-in fields (BASELINE_FILL):\n${problems.join("\n")}`);
     writeFileSync(baseFile, JSON.stringify(merged)); // JSON is valid YAML
   }
@@ -122,16 +139,18 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
   // Length rules for the strings that live in copy.yml.
   const tooLong = copyLeaves.filter((l) => words(l.value) > (LONG_KEYS[l.key] ?? LABEL_MAX_WORDS));
   assert.deepEqual(tooLong.map((l) => `${l.path} (${words(l.value)} words)`), [],
-    `copy.yml strings over the word limit (labels <= ${LABEL_MAX_WORDS}, built_by <= ${BUILT_BY_MAX_WORDS})`);
+    `copy.yml strings over the word limit (labels <= ${LABEL_MAX_WORDS}, built_by <= ${BUILT_BY_MAX_WORDS}, run intro <= ${RUN_INTRO_MAX_WORDS})`);
 
   const problems = [];
   const mappedBaseline = (route) => [...baseline].filter(([r]) => targetsOf(r, head).found.includes(route));
   for (const [route, segs] of head) {
+    // Walkthrough pages share the v0.3.0 walkthrough page's chrome, headings and table labels.
+    const base = [...mappedBaseline(route), ...(isWalkthrough(route) ? [[WT_ROUTE, baseline.get(WT_ROUTE)]] : [])];
     const allowed = [
       ...copyLeaves.map((l) => l.value),
-      ...(isWalkthrough(route) ? dataValues : []),
-      ...mappedBaseline(route).flatMap(([, b]) => sentencesOf(b)),
-      ...mappedBaseline(route).flatMap(([, b]) => b),
+      ...(isWalkthrough(route) ? [...dataValues, ...composedWalkthroughText(copyLeaves, parsed)] : []),
+      ...base.flatMap(([, b]) => sentencesOf(b)),
+      ...base.flatMap(([, b]) => b),
     ];
     for (const left of leftoverText(segs, allowed)) problems.push(`${route}: unlisted text: ${left}`);
   }

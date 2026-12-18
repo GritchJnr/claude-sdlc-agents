@@ -128,7 +128,17 @@ jobs:
         run: |
           export CHROME_PATH="$(find ~/.cache/puppeteer/chrome -type f -name chrome | head -1)"
           echo "Using Chrome at $CHROME_PATH"
-          npm run lhci
+          rc=0
+          npm run lhci > "$RUNNER_TEMP/lhci.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/lhci.log"
+          exit $rc
+
+      - name: Check Lighthouse CI covered every page (AC-23)
+        run: |
+          built="$(find _site -name '*.html' | wc -l | tr -d ' ')"
+          logged="$(sed -n 's/^Lighthouse CI over \([0-9][0-9]*\) pages.*/\1/p' "$RUNNER_TEMP/lhci.log" | head -1)"
+          echo "built HTML pages: $built; Lighthouse CI pages: $logged"
+          test -n "$logged" && test "$built" = "$logged"
 
       - name: Upload Lighthouse reports (workflow artifact only)
         if: always() && steps.lhci.outcome != 'skipped'
