@@ -1,11 +1,14 @@
 {
   "securityLevel": "strict",
+  "look": "classic",
+  "theme": "base",
   "htmlLabels": false,
   "flowchart": {
     "htmlLabels": false
   },
+  "fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
   "themeVariables": {
-    "fontSize": "16px"
-  },
-  "handDrawnSeed": 1
+    "fontSize": "16px",
+    "fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif"
+  }
 }
