@@ -348,8 +348,7 @@ function mergeTracks(base, over, file) {
   if (over.triage !== undefined) merged.triage = deepMerge(base.triage, over.triage);
   if (over.conditions !== undefined) merged.conditions = deepMerge(base.conditions, over.conditions);
   if (over.loop !== undefined) {
-    const { out, unknown } = mergeById(base.loop, over.loop, { deep: true });
-    merged.loop = [...out, ...unknown];
+    errors.push(`${file}: loop: the core loop is owned by the plugin and cannot be overridden by a repo`);
   }
   if (over.tracks !== undefined) {
     const { out, unknown } = mergeById(base.tracks, over.tracks);
@@ -362,10 +361,11 @@ function mergeTracks(base, over, file) {
       if (was.status === "planned" && now.status === "available") {
         errors.push(`${file}: tracks[${o.id}].status: a planned track cannot be marked available`);
       }
+      if (now.usesLoop !== was.usesLoop) {
+        errors.push(`${file}: tracks[${o.id}].usesLoop: a repo cannot change whether a track uses the loop`);
+      }
       const ships = was.types.some((id) => base.types[id]?.shipsCode);
-      if (ships && was.usesLoop && now.usesLoop === false) {
-        errors.push(`${file}: tracks[${o.id}].usesLoop: the loop cannot be removed from a track that serves a code-shipping type`);
-      } else if (ships && hasLoopStep(was) && !hasLoopStep(now)) {
+      if (ships && hasLoopStep(was) && !hasLoopStep(now)) {
         errors.push(`${file}: tracks[${o.id}]: the loop step cannot be removed from a track that serves a code-shipping type`);
       }
     }

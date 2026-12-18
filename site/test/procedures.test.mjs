@@ -119,6 +119,35 @@ test("AC-17: removing the loop from a track that serves a code-shipping type is 
   }
 });
 
+const coreLoop = pluginTracks.loop;
+const loopOverrides = {
+  "makes spec-review conditional": [{ id: coreLoop[0].id, condition: "hasUi" }],
+  "marks spec-review planned": [{ id: coreLoop[0].id, planned: true }],
+  "swaps the agents of a review stage": [{ id: coreLoop[0].id, agents: ["sdlc-scribe"] }],
+  "demotes a gate to a phase": [{ id: coreLoop[coreLoop.length - 1].id, kind: "phase" }],
+  "appends an arbitrary step": [{ id: "extra", label: "Extra", kind: "agent" }],
+};
+for (const [name, loop] of Object.entries(loopOverrides)) {
+  test(`AC-17: a repo loop override that ${name} is an error naming loop`, () => {
+    const r = resolveTwice({ "tracks.json": { loop } });
+    assert.ok(r.errors.some((e) => e.startsWith(".sdlc/tracks.json: loop:")), r.errors.join("\n"));
+  });
+}
+
+test("AC-17: a loop override stops resolve with exit 1", () => {
+  const repo = repoWith({ "tracks.json": JSON.stringify({ loop: loopOverrides["swaps the agents of a review stage"] }) });
+  const r = cli("resolve", "--plugin", repoRoot, "--repo", repo);
+  assert.equal(r.status, 1, r.stderr);
+  assert.ok(r.stderr.includes("loop"), r.stderr);
+});
+
+test("AC-17: changing usesLoop on any track is an error", () => {
+  for (const t of pluginTracks.tracks) {
+    const r = resolveTwice({ "tracks.json": { tracks: [{ id: t.id, usesLoop: !t.usesLoop }] } });
+    assert.ok(r.errors.some((e) => e.startsWith(`.sdlc/tracks.json: tracks[${t.id}].usesLoop:`)), `${t.id}: ${r.errors.join("\n")}`);
+  }
+});
+
 test("AC-17: a merged tracks file that breaks the schema or semantics is an error", () => {
   const r = resolveTwice({ "tracks.json": { tracks: [{ id: "UC2", before: [{ id: "x", label: "X", kind: "agent", condition: "nope" }] }] } });
   assert.ok(r.errors.some((e) => e.includes(".sdlc/tracks.json")), r.errors.join("\n"));

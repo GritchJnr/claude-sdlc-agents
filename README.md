@@ -134,7 +134,7 @@ A repo can layer its own settings over the plugin's without forking it. Every fi
   agents/sdlc-implementer.md   # added to that agent's brief as REPO INSTRUCTIONS
 ```
 
-Setup runs `node scripts/sdlc.mjs resolve` and stops on any error. Objects merge key by key, and arrays and scalars replace the default. A tracks override cannot add a type or track id, mark a planned track available, or remove the loop from a track that ships code. A template override must keep the headings and table columns the plugin's template declares on line 1, or setup stops naming the file and the missing heading. Agent files never widen an agent's limits.
+Setup runs `node scripts/sdlc.mjs resolve` and stops on any error. Objects merge key by key, and arrays and scalars replace the default. A tracks override cannot add a type or track id, mark a planned track available, change a track's `usesLoop`, or remove the loop step from a track that ships code. The core loop itself cannot be overridden: a `loop` key in a tracks override is an error. A template override must keep the headings and table columns the plugin's template declares on line 1, or setup stops naming the file and the missing heading. Agent files never widen an agent's limits.
 
 ## Install
 
