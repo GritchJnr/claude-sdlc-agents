@@ -14,7 +14,7 @@ AC-21(a): every sentence of visible text on every v0.3.0 page must still appear,
   4. run `bundle exec jekyll build --config _config.yml,_baseline.yml` with the head `BUNDLE_GEMFILE`.
 
   The result is the v0.3.0 templates on current sources.
-- Text extraction (the same function for both builds): parse `<main>`, drop `<svg>`, `<script>`, `<style>` and any `[data-js-only]` element, join block-level text with single spaces, normalise whitespace and Unicode quotes. Split into sentences on `. `, `? `, `! `, `: ` followed by a capital, and on block boundaries. A sentence passes if it is a substring of the normalised text of the matching new page or pages (page map in design.md, C11).
+- Text extraction (the same function for both builds): Text extraction covers the whole visible and accessible page, not only `<main>`: `<title>`, header, nav, main and footer text (including `.visually-hidden` and `[data-js-only]` text) plus `alt`, `aria-label`, `title` and `placeholder` values. It drops only `svg`, `script`, `style`, `template` and `noscript`. (Amended in T-5 review, PR #56.) Join block-level text with single spaces, normalise whitespace and Unicode quotes. Split into sentences on `. `, `? `, `! `, `: ` followed by a capital, and on block boundaries. A sentence passes if it is a substring of the normalised text of the matching new page or pages (page map in design.md, C11).
 - Part (b): the test collects the new build's visible `<main>` text, then removes every baseline sentence, every string in `copy.yml`, every value from the walkthrough data files, and every README, agent or config value the components show. Anything left fails the test with the leftover text.
 
 ## Options considered
