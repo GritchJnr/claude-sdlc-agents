@@ -2,7 +2,7 @@
 
 Date: 2026-12-16 · Status: Proposed · Feature: pages-showcase
 
-Amended by [0009](0009-playwright-library-under-node-test.md) (browser tests on Playwright) and [0011](0011-screenshots-and-before-after.md) (screenshot steps), site-visual-design.
+Amended by [0009](0009-playwright-library-under-node-test.md) (browser tests on Playwright) and [0011](0011-screenshots-and-before-after.md) (screenshot steps), and [0013](0013-run-docs-and-adrs-as-site-pages.md) (LHCI samples doc pages), site-visual-design.
 
 ## Context
 CI must build the site and run checks for AC-10 (400px scroll and 16px text), AC-11 (no duplicated source paragraphs), AC-14 (links, with retries) and AC-15 (Lighthouse mobile, at least 90). It runs on every PR that touches site inputs (AC-13) and deploys with the Actions Pages method on push to `main` (AC-16). The site is served under the base URL `/claude-sdlc-agents`. ADR 0002 already brings in Node and headless Chromium. The checks should have few moving parts.

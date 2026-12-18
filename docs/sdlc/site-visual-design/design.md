@@ -1,6 +1,6 @@
 # Design: Visual redesign of the showcase site
 
-Spec: `spec.md` (G1 approved; 25 ACs, 8 NFRs) · ADRs: [0006](../../adr/0006-design-tokens-and-theme-attribute.md), [0007](../../adr/0007-first-party-js-and-csp-self.md), [0008](../../adr/0008-mermaid-clean-look-and-svg-slimming.md), [0009](../../adr/0009-playwright-library-under-node-test.md), [0010](../../adr/0010-walkthrough-runs-data-directory.md), [0011](../../adr/0011-screenshots-and-before-after.md), [0012](../../adr/0012-copy-file-and-v030-baseline.md) · Epic: #34 · Builds on: [pages-showcase design](../pages-showcase/design.md)
+Spec: `spec.md` (G1 approved; 25 ACs, 8 NFRs; addendum 2026-12-18 adds AC-26 to AC-30) · ADRs: [0006](../../adr/0006-design-tokens-and-theme-attribute.md), [0007](../../adr/0007-first-party-js-and-csp-self.md), [0008](../../adr/0008-mermaid-clean-look-and-svg-slimming.md), [0009](../../adr/0009-playwright-library-under-node-test.md), [0010](../../adr/0010-walkthrough-runs-data-directory.md), [0011](../../adr/0011-screenshots-and-before-after.md), [0012](../../adr/0012-copy-file-and-v030-baseline.md), [0013](../../adr/0013-run-docs-and-adrs-as-site-pages.md) (addendum) · Epic: #34 · Builds on: [pages-showcase design](../pages-showcase/design.md)
 
 ## Overview
 The Jekyll site, its generator and its deploy stay as they are. The redesign is a new token-based stylesheet (dark by default, light by toggle or OS) and four components in layouts and includes, all fed from the data the generator already makes. Three tiny first-party scripts add the theme toggle, a no-flash head script and the pipeline accordion. Every page works with JS off. The Mermaid diagram drops its inlined font and Mermaid's own CSS, so site tokens style it and `/pipeline/` goes from 343 KB to under 100 KB. Browser checks move to the Playwright library on three engines, still under `node:test`. Each CI run uploads screenshots, with the PR base built in the same job for a before/after contact sheet.
@@ -104,6 +104,10 @@ Do not use `--color-accent-strong` (dark: 3.41 with on-accent) for text or text 
 | C18 | `.github/workflows/site.yml` | Changed | Playwright cache and install, `fetch-depth: 0`, screenshot, base-build and contact-sheet steps, artifact upload (see Deployment) |
 | C19 | `site/README.md` | Changed | How to change tokens and copy, run 3E tests locally, open the contact sheet |
 | C20 | `_includes/nav.html` | Unchanged | Six links (pages-showcase AC-3) |
+| C21 | Generator `sdlc_sources.rb`: doc pages and shared link map | Changed (addendum, T-15) | AC-26, AC-27, AC-29 (cue in doc bodies). ADR 0013 |
+| C22 | `_layouts/doc.html` + `_includes/ext.html` | New (addendum) | Doc page chrome and the "↗ GitHub" cue (AC-29) |
+| C23 | `walkthrough-run.html` / `timeline.html`, both walkthrough data files | Changed (addendum) | Site routes for docs, cue on GitHub links (AC-28, AC-29) |
+| C24 | `scripts/lhci.mjs` + the AC-23 count step in `site.yml` | Changed (addendum) | LHCI doc-page sample (AC-23 amended, AC-30 c) |
 
 ### C6 Hero (landing page)
 Markup order in `<main class="wide">`:
@@ -201,7 +205,7 @@ Check: `walkthrough.test` compares it with `git show v0.3.0:site/_data/walkthrou
 - The diagram keeps `figure.diagram[role=img][aria-label]` and its `min-width: 40rem` scroll wrapper (pages-showcase AC-10).
 
 ## Interfaces
-**Routes** (under `/claude-sdlc-agents`; new rows in bold; 22 pages in total, AC-23):
+**Routes** (under `/claude-sdlc-agents`; new rows in bold; 22 pages before T-15, 42 after it, AC-23):
 
 | Route | Source | Title |
 |---|---|---|
@@ -213,6 +217,8 @@ Check: `walkthrough.test` compares it with `git show v0.3.0:site/_data/walkthrou
 | **`/walkthrough/pages-showcase/`** | `walkthrough/pages-showcase.md` | `Building the showcase site` |
 | **`/walkthrough/site-visual-design/`** | `walkthrough/site-visual-design.md` | `Redesigning the showcase site` |
 | `/quick-start/`, `/404.html` | unchanged | unchanged |
+| **`/docs/sdlc/<feature>/<name>/`** ×7 (T-15) | generator (C21) from `docs/sdlc/<feature>/{spec,design,plan,signoff}.md`, for features with a walkthrough data file | the source's `# ` line |
+| **`/docs/adr/<NNNN-slug>/`** ×13 (T-15) | generator (C21) from `docs/adr/NNNN-*.md` | the source's `# ` line |
 
 **Front-matter keys:** `width: wide|prose` (default `prose`), `scripts: [pipeline]` (adds `assets/js/<name>.js` with `defer`), `run: <feature>` (run pages).
 
@@ -247,15 +253,20 @@ Check: `walkthrough.test` compares it with `git show v0.3.0:site/_data/walkthrou
 | AC-20 | C17, ADR 0007 | `scripts.test`: `package.json` has no `dependencies`; no file in `_site` has the same SHA-256 as any file under `node_modules`; `assets/js/*.js` has no `import`/`require`, is unminified (max line length ≤ 120, has comments) |
 | AC-21 | C5, ADR 0012 | `copy.test`: (a) v0.3.0 templates rebuilt on current sources; every baseline sentence appears on its mapped page (below); (b) leftover new text is 0 after removing allowed sources; every `copy.yml` UI label is ≤ 4 words; `built_by` ≤ 50. Manual at G4: review `copy.yml` |
 | AC-22 | All of C15 | Manual at G4: the reviewer diffs `site/test/` against `main`. The PR description names each replaced assertion (only: `content.test` "NFR-4: no <script>", "NFR-4: CSP meta forbids scripts", the `<script` half of "AC-4: /pipeline/ has no script…", and the `walkthrough.test` table selectors) |
-| AC-23 | `scripts/lhci.mjs` unchanged (walks `_site`) | CI log "Lighthouse CI over 22 pages"; a new workflow step compares that count with `find _site -name '*.html' \| wc -l` |
+| AC-23 | `scripts/lhci.mjs` (walks `_site`; from T-15 samples `/docs/`, C24) | CI log "Lighthouse CI over 22 pages" until T-15, then "Lighthouse CI over 27 pages (22 site + 5 of 20 doc pages sampled)"; the count step checks `N = built − T + D` |
 | AC-24 | ADR 0005 commands S1–S4 | Manual at G5: re-run, results in `signoff.md` |
+| AC-26 | C21, C22 | `docs.test`: its own route rule over the repo = doc pages in `_site`; h1/title = source `# ` line; source `##`–`####` headings in order inside `[data-source]`; no `interview.md` page. `sync.test`: probe `docs/adr/9999-probe.md` and probe `signoff.md` (temp copy) get pages. `docs-injection.test` (new, temp copy): `<script>`, `onerror=`, `javascript:`, `{{ site.title }}`, `{: onclick}` all neutralised. Mermaid fence probe → `pre code.language-mermaid`, no `<svg>` in `[data-source]`. `sources-failure.test`: doc without `# `, duplicate title, id clash with `main` each fail the build, naming the file |
+| AC-27 | C21 link map | `docs.test`: design.md's ADR 0006 link = `/claude-sdlc-agents/docs/adr/0006-…/`; site-visual-design spec → `../pages-showcase/spec/` route; a probe link to `interview.md` → GitHub blob. Every `_site` page: 0 hrefs to `blob/main/<rendered doc path>`. Lychee green |
+| AC-28 | C23 data, `test/doc-routes.mjs` | `walkthrough.test`: every artefact whose blob path is a rendered doc has `url` = route and the route exists; others are GitHub URLs; migration check and `copy.test` baseline fill accept `url` changed only by `blobToRoute` |
+| AC-29 | C22 `ext.html`, C21 cue in doc bodies | `walkthrough.test` + `docs.test`: each `a[href^="https://github.com/"]` on run and doc pages has one `.ext` whose text is `↗ GitHub` with `↗` in `[aria-hidden=true]`; no `.ext` on site links; no `target`. Doc pages have the source link and the back link. `a11y.test` contrast both themes |
+| AC-30 | All of the addendum | Every-page tests now list 42 pages; `fonts.test` doc weight ≤ 204,800 B; `copy.test` doc-page rule; `docs.test` axe all rules (Chromium); LHCI sample count; `key-pages.json` unchanged (48 images) |
 | AC-25 | C2, C4 head order | `scripts.test`: placement before the stylesheet `<link>`, no `defer`/`async`/`type`, file ≤ 1024 bytes. `theme.test` 3E: storage seeded (light with OS dark, dark with OS light) via `addInitScript`; a second init script records `dataset.theme` and the computed `body` background at the first `requestAnimationFrame` and at `readystatechange` → `interactive`. Both equal the stored theme on each key page |
 
 | NFR | Satisfied by | Measure / test |
 |---|---|---|
 | NFR-1 | C1 contrast, C3/C8 buttons, icons `aria-hidden` | LHCI a11y ≥ 0.9; AC-2, AC-5, AC-10 tests; `content.test` svg-label rule (icons pass through `aria-hidden`) |
 | NFR-2 | ADR 0007 budgets | `scripts.test`: per page, the sum of referenced JS ≤ 10,240 B raw and ≤ 4,096 B gzip (`zlib.gzipSync`); `theme.js` ≤ 1,024 B |
-| NFR-3 | C1, ADR 0008 | `fonts.test`/`weight.test`: total CSS ≤ 30 KB; each page's HTML + linked CSS + JS + images ≤ 102,400 B; 0 `@font-face`; LHCI Performance ≥ 0.9 |
+| NFR-3 | C1, ADR 0008, ADR 0013 | `fonts.test`/`weight.test`: total CSS ≤ 30 KB; each page's HTML + linked CSS + JS + images ≤ 102,400 B (doc pages: ≤ 204,800 B); 0 `@font-face`; LHCI Performance ≥ 0.9 |
 | NFR-4 | ADR 0007 | `theme.test`: after the toggle, `localStorage` keys = `["claude-sdlc-agents:theme"]`; `mobile.test` cookies = 0; `network.test` third-party = 0 |
 | NFR-5 | Baseline-only CSS/JS, ADR 0009 | 3E tests in CI. Features used: custom properties, grid, `clamp()`, `:focus-visible`, `:not()` with attribute selectors, `matchMedia` change events, `translate` property. No `:has()`, `light-dark()`, container queries or nesting |
 | NFR-6 | C18 base build under `$RUNNER_TEMP`, worktree removed | Existing guard step stays last before Pages |
@@ -310,6 +321,53 @@ Check: `walkthrough.test` compares it with `git show v0.3.0:site/_data/walkthrou
 
 New test files: `tokens`, `scripts`, `fonts` (with weight), `network`, `a11y`, `theme`, `motion`, `hero`, `pipeline`, `cards`, `nojs`, `copy`. Changed: `mobile` (Playwright, both themes), `walkthrough` (per run, new selectors), `content` (named replacements only, AC-22), `sync` (card check). Unchanged: `smoke`, `duplicates`, `agents-injection`, `phases-injection`, `pipeline-failure`, `sources-failure`. Test data stays the real repo sources, and probes live only in temp copies. No test hard-codes a README value; each reads it with its own parser (`sources.mjs`).
 
+## Addendum 2026-12-18: run documents and ADRs on the site (T-15, ADR 0013)
+Owner-approved scope addendum (spec AC-26 to AC-30, AC-23 and NFR-3 amended). It comes after T-14 and needs T-9's `timeline.html`.
+
+**Which docs** (ADR 0013, 1):
+
+| Source | Route | Rendered? |
+|---|---|---|
+| `docs/sdlc/<feature>/{spec,design,plan,signoff}.md`, for each `site/_data/walkthrough/<feature>.yml` | `/docs/sdlc/<feature>/<name>/` | yes, if the file exists |
+| `docs/adr/NNNN-<slug>.md` | `/docs/adr/NNNN-<slug>/` | yes |
+| `interview.md`, `release-notes.md`, `scrub-report.md`, anything else | none (GitHub blob link, with cue) | no |
+
+The routes mirror the repo path (`docs/X.md` → `/docs/X/`), so the generator, the tests and the data file all use one pure mapping. Nothing lives under `/docs/` today, and the generator fails if a route is already taken.
+
+**C21 generator changes** (`sdlc_sources.rb`):
+1. `doc_index(site, root)` runs first in `generate`. It returns `{ "docs/adr/0006-….md" => {route, kind, feature, title, source_url} }`. Kind is `spec|design|plan|signoff|adr`.
+2. `rewrite_links(html, base_dir, repo_url, doc_map, baseurl)`: if a resolved relative path is in `doc_map`, the link points at `baseurl + route` (`#frag` kept). Otherwise it points at the GitHub blob URL, as today. Phase and agent pages get the same map.
+3. `render_markdown(md, base_dir, repo_url, header_offset:, mark_external:)` keeps today's defaults (`1`, `false`) for phase and agent pages. Doc pages use `0`, with the first `# ` line removed and used as the title (plain text: tags stripped from its kramdown render). With `mark_external: true`, every `<a href="https://github.com/…">` gets the cue span (below) inserted before `</a>`. The label is read from `site.data.copy.external.github`. Other absolute hosts get no cue (none exist in the docs today).
+4. `generate_doc_pages`: a `PageWithoutAFile` at `<route>index.html` with `layout: doc`, `render_with_liquid: false`, `title`, `width: wide` for run docs and `prose` for ADRs, and `doc: {kind, feature, path, source_url}`. It fails on: no `# ` line, duplicate title, a heading id equal to `main`, or a route already in `site.pages`.
+5. Fenced `mermaid` blocks stay kramdown code blocks (`language-mermaid`), escaped. No `render_mermaid` call.
+
+**C22 layout `doc.html`** (inside `default`):
+```
+<p class="doc-meta"><a href="{{ back_href }}">{{ back_label }}</a> · <a href="{{ page.doc.source_url }}"><code>{{ page.doc.path }}</code>{% include ext.html %}</a></p>
+<h1>{{ page.title }}</h1>
+<div class="doc-body" data-source="{{ page.doc.path }}">{{ content }}</div>
+```
+For run docs, the back link goes to `/walkthrough/<feature>/` and its label is `copy.runs[feature].title`. For ADRs, it goes to `/walkthrough/` and its label is the index's existing h1 text, "Example run walkthrough". So the only new copy key is `external.github: "GitHub"`. There is no second `<nav>` (content.test AC-3 reads every `<nav>`).
+
+**Cue `_includes/ext.html`:** `<span class="ext"><span aria-hidden="true">↗</span> {{ site.data.copy.external.github }}</span>`. CSS: `display: inline-block` (so the link underline stays on the label), `margin-inline-start: var(--space-1)`, `font: var(--step--1) var(--font-mono)`, `color: inherit`, `white-space: nowrap`. Contrast is inherited from the link colour (accent ≥ 6.19:1). `walkthrough-run.html` / `timeline.html`: `{% if a.url contains "://" %}<a href="{{ a.url }}">{{ a.label }}{% include ext.html %}</a>{% else %}<a href="{{ a.url | relative_url }}">{{ a.label }}</a>{% endif %}`. The epic link gets the cue too.
+
+**C23 data:** in both files, artefact `url` values for rendered docs change from `https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/<p>.md` to `/docs/<p>/`. That is 9 in `pages-showcase.yml` (the scrub report stays on GitHub) and 10 in `site-visual-design.yml`. T-15 also appends, under `gate: "G4"`, "ADR 0013: Run docs and ADRs on the site" (site route) and the addendum docs PR (GitHub URL). `site/test/doc-routes.mjs` exports `blobToRoute(url)` (returns the route, or `null` when the path is not a rendered doc by the ADR 0013 rule). It is used by `walkthrough.test` (the migration check: a `url` may differ from v0.3.0 only when `new === blobToRoute(old)`, and the line diff allows that `url:` line) and by `copy.test`'s `fillBaselineData` (the same allowance for `artefacts.url`).
+
+**Guard coverage (AC-30):**
+
+| Guard | Doc pages |
+|---|---|
+| `content`, `smoke`, `scripts`, `nojs` 3E, `network`, `motion` 3E, `mobile` 3E × themes, `a11y` contrast × themes, `fonts` (0 `@font-face`, 0 font requests), lychee | included automatically (they walk `_site`); route list in `content.test` becomes 42 |
+| Weight (NFR-3) | ≤ 204,800 B per doc page (this run's design.md body, measured with `render_markdown`: 72.7 KB before the addendum and 86.7 KB with it; + chrome, CSS and JS ≈ 115 KB, so it is over 100 KB and under 200 KB); other pages keep 102,400 B |
+| Copy (AC-21) | (a) n/a (new routes). (b) On `/claude-sdlc-agents/docs/` routes, text inside `[data-source]` plus the `<h1>`/`<title>` doc title are source text; the meta line's labels must be `copy.yml` or baseline strings; the file path in `<code>` is repo data (allowed like walkthrough data, on `/docs/` only). `docs.test` proves `[data-source]` is the generator's output (source headings in order, first and last block match) |
+| Lighthouse (AC-23) | Sample: largest page of each kind (5). `docs.test`: axe-core all rules on every doc page (Chromium, dark), 0 violations |
+| Screenshots (AC-16) | none join `key-pages.json`; 48 images. T-15's visual check uses a temporary review commit (plan T-15) |
+| Mermaid (ADR 0008) | not used; a fence renders as code (probe test) |
+
+**CI time (NFR-8, ADR 0013):** the T-9 PR run took 6m59s (`npm test` 127 s, LHCI 165 s for 22 pages ≈ 7.5 s a page). With LHCI on all 42 pages the projection is ≈ 12m20s, which is over the 11m11s working budget (the job time the epic has recorded against since T-1). That is stricter than NFR-8's own wording, which counts only the Playwright steps. With the sample (27 pages, +38 s), per-page tests on 20 more pages (≈ +90 s), the axe runs (≈ +25 s) and lychee (≈ +10 s), plus ≈ 60 s for T-10 to T-14, the projection is ≈ 10m40s. T-15 measures it on its PR and updates the T-14 timing table in `site/README.md`. If the job is over 11m11s, the plan's NFR-8 rule applies: the PR doesn't merge, and the owner decides. The pre-costed fallback is to sample doc pages in the 3E every-page tests as well, which needs a spec change.
+
+**Live-site impact:** 20 new URLs under `/docs/`. The walkthrough doc links move on site. Rollback = revert the T-15 PR (the data files go back to blob URLs).
+
 ## Decisions
 New ADRs:
 
@@ -322,6 +380,7 @@ New ADRs:
 | [0010](../../adr/0010-walkthrough-runs-data-directory.md) | One data file per run in `_data/walkthrough/`, an index at `/walkthrough/`, stub run pages, and artefacts tagged with a `gate` for the timeline |
 | [0011](../../adr/0011-screenshots-and-before-after.md) | Screenshots via Playwright; PR base built in the same job from a worktree in `$RUNNER_TEMP`; pixel diff in a headless canvas; static contact sheet |
 | [0012](../../adr/0012-copy-file-and-v030-baseline.md) | All new copy in `_data/copy.yml`; AC-21 baseline = v0.3.0 templates rebuilt on current sources at test time |
+| [0013](../../adr/0013-run-docs-and-adrs-as-site-pages.md) | (Addendum 2026-12-18) Run docs and ADRs become generator pages under `/docs/`; one link map keeps doc-to-doc links on site; "↗ GitHub" text cue; LHCI samples the largest doc page per kind; doc pages ≤ 200 KB |
 
 Existing ADRs (none is superseded, because no decision fully reverses):
 
@@ -333,7 +392,7 @@ Existing ADRs (none is superseded, because no decision fully reverses):
 | 0004 Walkthrough from a data file | Hand-edited data, pending items render without links, updated by PRs, G5 date by follow-up PR | File layout (one per run), `feature`/`epic`/`gate` keys, index plus run pages (0010) |
 | 0005 Scrub as documented commands | All of it (AC-24 re-runs S1–S4) | None |
 
-ADRs 0002, 0003 and 0004 each have an added "Amended by" line under their status, made with this design.
+ADRs 0002, 0003 and 0004 each have an added "Amended by" line under their status, made with this design. The addendum adds "Amended by 0013" lines to 0001 (doc pages, link map), 0003 (LHCI sample) and 0010 (site-route `url`).
 
 Design-level choices with no ADR: accordion (not tabs) for the pipeline, so plain Tab reaches every step as AC-10 asks; cards only on `/agents/` (the landing list keeps its v0.3.0 markup); pipeline not shown on the landing page (spec assumption: optional); no sticky header (keeps the AC-8 boxes simple); hand-drawn icons via a Liquid `case`.
 
