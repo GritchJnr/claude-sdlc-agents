@@ -178,11 +178,12 @@ th, td { border: 1px solid var(--color-border); padding: var(--space-2) var(--sp
 
 .site-header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: var(--space-4);
 }
+.site-header nav { flex: 1 1 0; min-width: 0; }
+.site-header .theme-toggle { flex: none; }
 
 :root:not(.js) [data-js-only] { display: none; }
 

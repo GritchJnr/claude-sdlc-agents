@@ -37,4 +37,42 @@ forEachEngine("mobile", (t) => {
       await context.close();
     }
   });
+  t.test("header: the theme toggle sits beside the first nav line at 390x844, never below the nav", async () => {
+    const { context, page } = await openPage(t.browser, { theme: "light", viewport: { width: 390, height: 844 } });
+    try {
+      for (const route of ["/claude-sdlc-agents/", "/claude-sdlc-agents/pipeline/", "/claude-sdlc-agents/agents/"]) {
+        await goto(page, origin + route);
+        const r = await page.evaluate(() => {
+          const box = (el) => el.getBoundingClientRect();
+          const header = document.querySelector(".site-header");
+          const nav = header.querySelector("nav");
+          const toggle = header.querySelector(".theme-toggle");
+          const cs = getComputedStyle(header);
+          return {
+            toggle: box(toggle), firstLink: box(nav.querySelector("a")), nav: box(nav), header: box(header),
+            pad: parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth),
+          };
+        });
+        assert.ok(r.toggle.top < r.firstLink.bottom, `${route}: toggle top ${r.toggle.top} not within first nav line (bottom ${r.firstLink.bottom})`);
+        assert.ok(r.toggle.width >= 44 && r.toggle.height >= 44, `${route}: tap target ${r.toggle.width}x${r.toggle.height}`);
+        assert.ok(r.toggle.right <= 390, `${route}: toggle overflows`);
+        assert.ok(r.header.height <= Math.max(r.nav.height, r.toggle.height) + r.pad + 1,
+          `${route}: header ${r.header.height} > nav ${r.nav.height} + padding ${r.pad}`);
+      }
+    } finally { await context.close(); }
+  });
+
+  t.test("header: with JS off the nav uses the full width and no toggle is laid out", async () => {
+    const { context, page } = await openPage(t.browser, { theme: "light", js: false, viewport: { width: 390, height: 844 } });
+    try {
+      await goto(page, origin + "/claude-sdlc-agents/");
+      const r = await page.evaluate(() => {
+        const h = document.querySelector(".site-header"), n = h.querySelector("nav"), c = getComputedStyle(h);
+        return { nav: n.getBoundingClientRect().width, inner: h.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight),
+          toggle: getComputedStyle(h.querySelector(".theme-toggle")).display };
+      });
+      assert.equal(r.toggle, "none");
+      assert.ok(Math.abs(r.nav - r.inner) <= 1, `nav ${r.nav} vs ${r.inner}`);
+    } finally { await context.close(); }
+  });
 });
