@@ -110,6 +110,7 @@ main, .site-header, .site-footer {
 main.wide { max-width: var(--container); }
 
 a { color: var(--color-accent); }
+a:hover { color: var(--color-accent-hover); }
 a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 .skip-link {
