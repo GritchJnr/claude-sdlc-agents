@@ -235,7 +235,19 @@ export function validateTracks(tracks, opts = {}) {
 // ---------------------------------------------------------------------------
 const escapeRe = (c) => c.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
 
+// ReDoS guard (design override rule 3): k `*` in one segment backtrack in O(n^k), so cap the runs.
+export const MAX_STARS_PER_SEGMENT = 3;
+export const MAX_PATH_LENGTH = 4096;
+function checkStars(glob) {
+  for (const seg of glob.split("/")) {
+    if (seg === "**") continue;
+    const runs = (seg.replace(/\\./g, "").match(/\*+/g) ?? []).length;
+    if (runs > MAX_STARS_PER_SEGMENT) throw new Error(`"${glob}": more than ${MAX_STARS_PER_SEGMENT} "*" in one segment`);
+  }
+}
+
 export function compileGlob(glob) {
+  checkStars(glob);
   let i = 0;
   const parse = (inBrace) => {
     let out = "";
@@ -303,6 +315,7 @@ export function validateConfig(config, opts = {}) {
     const sec = config.specialists[SECURITY_AGENT];
     if (!sec) bad(`specialists.${SECURITY_AGENT}`, "is required");
     else {
+      if (sec.paths.length === 0) bad(`specialists.${SECURITY_AGENT}.paths`, "must not be empty");
       for (const key of ["types", "mandatoryFor"]) {
         for (const id of SECURITY_MANDATORY) {
           if (!sec[key].includes(id)) bad(`specialists.${SECURITY_AGENT}.${key}`, `must include "${id}"`);
@@ -397,7 +410,7 @@ function mergeById(base, over) {
 
 // Gate steps (G0 to G5) of the plugin's track must survive any override: same id and gate, same
 // agents, skill, kind and phase, same relative order among gated steps, and not made planned or conditional. Returns error strings.
-function gateErrors(was, now, file) {
+export function gateErrors(was, now, file) {
   const flat = (t) => [...(t.before ?? []), ...(t.after ?? [])];
   const after = flat(now);
   const errors = [];
@@ -409,9 +422,15 @@ function gateErrors(was, now, file) {
     if (changed) errors.push(`${file}: tracks.${was.id}: step "${s.id}" carries gate ${s.gate} and cannot be removed or changed by a repo`);
     else {
       last = i;
-      for (const f of ["agents", "skill", "kind", "phase"]) {
+      for (const f of ["agents", "skill", "kind", "phase", "template"]) {
         if (!same(n[f], s[f])) errors.push(`${file}: tracks.${was.id}: step "${s.id}" carries gate ${s.gate} and its ${f} cannot be changed by a repo`);
       }
+    }
+  }
+  // The track's resolved templates must still hold every template a gated step names.
+  for (const s of flat(now).filter((x) => x.gate && x.template)) {
+    if (!(now.templates ?? []).includes(s.template)) {
+      errors.push(`${file}: tracks.${was.id}.templates: must include "${s.template}" (used by gated step "${s.id}")`);
     }
   }
   return errors;
@@ -544,6 +563,15 @@ export function resolve(pluginRoot, repoRoot) {
   return { config, tracks, templates, repoInstructions, warnings, errors };
 }
 
+// Paths longer than MAX_PATH_LENGTH are refused before matching (ReDoS guard). Also used for triage estimatedPaths.
+export function longPathErrors(file, key, list) {
+  const out = [];
+  list.forEach((p, i) => {
+    if (p.length > MAX_PATH_LENGTH) out.push(`${file}: ${key}[${i}]: path longer than ${MAX_PATH_LENGTH} characters`);
+  });
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Specialist resolution (AC-28). set = (types containing the run's type) union (paths matching a
 // changed file) union run.add, minus run.remove, minus prRemove. A specialist whose mandatoryFor
@@ -659,6 +687,7 @@ export function runCli(argv) {
       else {
         if (typeof input.type !== "string") errors.push(`${file}: type: must be a string`);
         if (!strings(input.changedFiles)) errors.push(`${file}: changedFiles: must be an array of strings`);
+        else errors.push(...longPathErrors(file, "changedFiles", input.changedFiles));
         for (const [k, v] of [["run.add", input.run?.add], ["run.remove", input.run?.remove], ["prRemove", input.prRemove]]) {
           if (v !== undefined && !strings(v)) errors.push(`${file}: ${k}: must be an array of strings`);
         }

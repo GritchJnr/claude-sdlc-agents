@@ -76,15 +76,50 @@ test("AC-27: default globs match the paths each specialist is for", () => {
   const table = [
     ["src/auth/x.js", [SEC]], ["lib/session.ts", [SEC]], [".github/workflows/ci.yml", [SEC]], ["services/api/Dockerfile", [SEC]],
     ["package.json", [SEC]], ["web/package-lock.json", [SEC]], ["go.sum", [SEC]],
+    ["src/session/a.js", [SEC]], ["src/user_session.js", [SEC]], ["lib/crypto/x.js", [SEC]], ["src/oauth/x.js", [SEC]],
     ["a.css", [A11Y]], ["src/App.tsx", [A11Y]], ["site/_layouts/base.html", [A11Y]],
     ["db/migrations/1.sql", [PERF, DATA]], ["src/user_queries.js", [PERF]], ["vite.config.ts", [PERF]],
+    ["src/cache/store.js", [PERF]], ["src/queries/x.js", [PERF]],
     ["app/models/user.rb", [DATA]], ["prisma/schema.prisma", [DATA]], ["spec/fixtures/a.json", [DATA]],
-    ["README.md", []], ["src/util.js", []],
+    ["docs/schema/a.md", [DATA]], ["db/migrate/001.rb", [DATA]],
+    ["src/identity.js", []], ["README.md", []], ["src/util.js", []],
   ];
   for (const [file, want] of table) {
     const got = Object.keys(config.specialists).filter((a) => matches(a, file));
     assert.deepEqual(got.sort(), [...want].sort(), file);
   }
+});
+
+test("AC-27: the C2 default path lists are exactly the design's", () => {
+  const P = (a) => config.specialists[a].paths;
+  assert.deepEqual(P(SEC), ["**/*auth*", "**/*auth*/**", "**/*session*", "**/*session*/**", "**/*crypto*", "**/*crypto*/**",
+    "**/*secret*", "**/*secret*/**", "**/.env*", ".github/workflows/**", "**/Dockerfile*",
+    "**/package.json", "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/Gemfile", "**/Gemfile.lock", "**/requirements*.txt", "**/poetry.lock",
+    "**/go.mod", "**/go.sum", "**/Cargo.toml", "**/Cargo.lock", "**/pom.xml", "**/*.csproj"]);
+  assert.deepEqual(P(PERF), ["**/*.sql", "**/*cache*", "**/*cache*/**", "**/*quer{y,ies}*", "**/*quer{y,ies}*/**",
+    "**/webpack.config.*", "**/vite.config.*", "**/rollup.config.*", "**/esbuild.*", "**/next.config.*"]);
+  assert.deepEqual(P(A11Y), ["**/*.{html,css,scss,jsx,tsx,vue,svelte}", "**/_layouts/**", "**/_includes/**", "**/templates/**/*.html"]);
+  assert.deepEqual(P(DATA), ["**/*migrat*", "**/*migrat*/**", "**/*schema*", "**/*schema*/**", "**/*.sql", "**/*model*",
+    "**/*model*/**", "**/*.prisma", "**/*.entity.*", "**/entities/**", "**/*fixture*", "**/*fixture*/**", "**/*seed*", "**/*seed*/**"]);
+});
+
+test("AC-27: a glob with more than 3 * in one segment is rejected; ** whole segments and a**b do not over-count", () => {
+  assert.throws(() => compileGlob("*a*a*a*a*a*a*a*a*b"), /more than 3 "\*" in one segment/);
+  assert.throws(() => compileGlob("*a*b*c*d"), /more than 3 "\*" in one segment/);
+  assert.ok(compileGlob("*a*b*c") instanceof RegExp);
+  assert.ok(compileGlob("**/*a*b*c/**") instanceof RegExp);
+  assert.ok(compileGlob("a**b*c*d") instanceof RegExp, "a**b counts as one");
+  assert.ok(compileGlob("*/*/*/*/*") instanceof RegExp, "the limit is per segment");
+  const bad = applyOps(config, [{ op: "set", path: ["specialists", PERF, "paths"], value: ["**/*.sql", "*a*a*a*a*a*a*a*a*b"] }]);
+  const t0 = Date.now();
+  const r = validateConfig(bad, { file: "c.json" });
+  assert.ok(Date.now() - t0 < 500, "rejected without running the glob");
+  assert.deepEqual(r.errors, [`c.json: specialists.${PERF}.paths[1]: "*a*a*a*a*a*a*a*a*b": more than 3 "*" in one segment`]);
+});
+
+test("AC-27: a security override with empty paths is an error", () => {
+  const bad = applyOps(config, [{ op: "set", path: ["specialists", SEC, "paths"], value: [] }]);
+  assert.deepEqual(validateConfig(bad, { file: "c.json" }).errors, [`c.json: specialists.${SEC}.paths: must not be empty`]);
 });
 
 test("AC-27: the glob compiler handles **, *, ?, {a,b}, anchoring and escapes", () => {

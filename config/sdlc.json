@@ -17,11 +17,14 @@
         "hotfix"
       ],
       "paths": [
-        "**/auth/**",
         "**/*auth*",
+        "**/*auth*/**",
         "**/*session*",
+        "**/*session*/**",
         "**/*crypto*",
+        "**/*crypto*/**",
         "**/*secret*",
+        "**/*secret*/**",
         "**/.env*",
         ".github/workflows/**",
         "**/Dockerfile*",
@@ -50,8 +53,9 @@
       "paths": [
         "**/*.sql",
         "**/*cache*",
-        "**/*query*",
-        "**/*queries*",
+        "**/*cache*/**",
+        "**/*quer{y,ies}*",
+        "**/*quer{y,ies}*/**",
         "**/webpack.config.*",
         "**/vite.config.*",
         "**/rollup.config.*",
@@ -73,15 +77,20 @@
     "sdlc-data-reviewer": {
       "types": [],
       "paths": [
-        "**/migrations/**",
-        "**/migrate/**",
+        "**/*migrat*",
+        "**/*migrat*/**",
         "**/*schema*",
+        "**/*schema*/**",
         "**/*.sql",
-        "**/models/**",
+        "**/*model*",
+        "**/*model*/**",
         "**/*.prisma",
+        "**/*.entity.*",
         "**/entities/**",
-        "**/fixtures/**",
-        "**/seeds/**"
+        "**/*fixture*",
+        "**/*fixture*/**",
+        "**/*seed*",
+        "**/*seed*/**"
       ],
       "mandatoryFor": []
     }

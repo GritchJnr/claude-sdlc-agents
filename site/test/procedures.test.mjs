@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { repoRoot } from "./sources.mjs";
-import { deepMerge, resolve, resolveSpecialists } from "../../scripts/sdlc.mjs";
+import { deepMerge, resolve, resolveSpecialists, gateErrors } from "../../scripts/sdlc.mjs";
 
 const script = join(repoRoot, "scripts", "sdlc.mjs");
 const cli = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
@@ -403,7 +403,7 @@ test("AC-28: a path match adds the specialist with the file as the reason", () =
   const r = run({ type: "feature", changedFiles: ["db/migrations/1.sql", "README.md"] });
   assert.deepEqual(names(r), [PERF, DATA]);
   assert.deepEqual(r.set[0].reasons, ["path db/migrations/1.sql matches **/*.sql"]);
-  assert.ok(r.set[1].reasons.includes("path db/migrations/1.sql matches **/migrations/**"));
+  assert.ok(r.set[1].reasons.includes("path db/migrations/1.sql matches **/*migrat*/**"));
   assert.ok(r.set[1].reasons.every((x) => x.startsWith("path db/migrations/1.sql matches ")));
 });
 
@@ -485,4 +485,54 @@ test("AC-28: the specialists command uses the repo layer and fails on a bad over
   assert.match(r2.stderr, /in\.json: type: /);
   assert.equal(cli("specialists", "--plugin", repoRoot).status, 2);
   assert.equal(cli("specialists", "--plugin", repoRoot, "--input", join(dir, "nope.json")).status, 2);
+});
+
+// --- AC-17: gated step template pinning; AC-27: security paths and path length -------------
+const templateError = (r, track, step, gate) =>
+  r.errors.some((e) => e === `.sdlc/tracks.json: tracks.${track}: step "${step}" carries gate ${gate} and its template cannot be changed by a repo`);
+
+test("AC-17: adding a template to a gated step where the plugin has none is an error", () => {
+  const uc2 = trackById("UC2");
+  const r = resolveTwice(override("UC2", edit(uc2.before, "design", { template: "spec" }), uc2.after));
+  assert.ok(templateError(r, "UC2", "design", "G2"), r.errors.join("\n"));
+  const c = cli("resolve", "--plugin", repoRoot, "--repo", repoWith(override("UC2", edit(uc2.before, "design", { template: "spec" }), uc2.after)));
+  assert.equal(c.status, 1);
+});
+
+test("AC-17: changing or dropping a gated step's template, and a missing track template, name the path", () => {
+  const step = (over) => ({ id: "design", gate: "G2", agents: ["a"], ...over });
+  const was = { id: "UCX", before: [step({ template: "design" })], after: [], templates: ["design"] };
+  const err = (now) => gateErrors(was, now, "f.json");
+  assert.deepEqual(err(was), []);
+  assert.deepEqual(err({ ...was, before: [step({ template: "spec" })], templates: ["design", "spec"] }),
+    ['f.json: tracks.UCX: step "design" carries gate G2 and its template cannot be changed by a repo']);
+  assert.deepEqual(err({ ...was, before: [step({})] }),
+    ['f.json: tracks.UCX: step "design" carries gate G2 and its template cannot be changed by a repo']);
+  assert.deepEqual(err({ ...was, templates: ["spec"] }),
+    ['f.json: tracks.UCX.templates: must include "design" (used by gated step "design")']);
+});
+
+test("AC-27: a repo replacing security paths with [] stops resolve naming the path", () => {
+  const files = { "config.json": { specialists: { [SEC]: { paths: [] } } } };
+  const r = resolveTwice(files);
+  assert.deepEqual(r.errors, [`.sdlc/config.json: specialists.${SEC}.paths: must not be empty`]);
+  const c = cli("resolve", "--plugin", repoRoot, "--repo", repoWith(files));
+  assert.equal(c.status, 1);
+  assert.match(c.stderr, /specialists\.sdlc-security-reviewer\.paths: must not be empty/);
+});
+
+test("AC-27: a repo glob with 4 * in one segment stops resolve", () => {
+  const r = resolveTwice({ "config.json": { specialists: { [PERF]: { paths: ["*a*a*a*a"] } } } });
+  assert.deepEqual(r.errors, [`.sdlc/config.json: specialists.${PERF}.paths[0]: "*a*a*a*a": more than 3 "*" in one segment`]);
+});
+
+test("AC-27: a changedFiles path longer than 4096 characters is rejected with exit 1", () => {
+  const dir = repoWith({});
+  const input = join(dir, "in.json");
+  writeFileSync(input, JSON.stringify({ type: "feature", changedFiles: ["ok.js", `${"a".repeat(4097)}`] }));
+  const c = cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input);
+  assert.equal(c.status, 1);
+  assert.equal(c.stderr, `${input}: changedFiles[1]: path longer than 4096 characters\n`);
+  writeFileSync(input, JSON.stringify({ type: "feature", changedFiles: ["a".repeat(4096)] }));
+  assert.equal(cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input).status, 0);
 });
