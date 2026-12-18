@@ -96,7 +96,7 @@ test("injection: build succeeds with hostile SKILL.md and README cell", () => {
 
 test("injection: no live script, img or <b> element from sources; no event handlers", () => {
   assert.ok(page.length > 0, "phase page not found");
-  assert.doesNotMatch(page, /<script/i);
+  assert.doesNotMatch(page, /<script(?![^>]*\ssrc="\/claude-sdlc-agents\/assets\/js\/[a-z.]+")/i);
   assert.doesNotMatch(page, /<img/i);
   assert.doesNotMatch(page, /<b>/i);
   assert.doesNotMatch(page, /href="javascript:/i);
@@ -155,6 +155,6 @@ test("injection: code spans and fenced blocks keep attribute-list text verbatim"
 
 test("injection: entity-encoded scheme, reference definition and nomarkdown are neutralised", () => {
   assert.doesNotMatch(body, /href="javascript:/i);
-  assert.doesNotMatch(body, /<script/i);
+  assert.doesNotMatch(body, /<script(?![^>]*\ssrc="\/claude-sdlc-agents\/assets\/js\/[a-z.]+")/i);
   assert.doesNotMatch(body, /nm\(\)<\/script>/i);
 });

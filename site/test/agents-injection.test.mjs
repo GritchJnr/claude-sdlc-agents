@@ -73,7 +73,7 @@ test("AC-12: model falls back to front matter when sdlc.json lacks the agent", (
 
 test("injection: no live script, img or <b>; no handlers; no javascript: links", () => {
   for (const html of [page, inj.out("agents/index.html"), inj.out("index.html")]) {
-    assert.doesNotMatch(html, /<script/i);
+    assert.doesNotMatch(html, /<script(?![^>]*\ssrc="\/claude-sdlc-agents\/assets\/js\/[a-z.]+")/i);
     assert.doesNotMatch(html, /<img/i);
     assert.doesNotMatch(html, /<b>/i);
     assert.doesNotMatch(html, /<(example|commentary)[\s>]/i);

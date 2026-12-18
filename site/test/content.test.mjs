@@ -42,20 +42,6 @@ test("AC-3: titles are non-empty, end with the site suffix and are unique", () =
   }
 });
 
-test("NFR-4: no <script> elements on any page", () => {
-  for (const { file, route } of pages) {
-    assert.doesNotMatch(read(file), /<script[\s>]/i, `${route}: contains <script>`);
-  }
-});
-
-test("NFR-4: CSP meta forbids scripts", () => {
-  for (const { file, route } of pages) {
-    const m = read(file).match(/<meta[^>]+http-equiv="Content-Security-Policy"[^>]*>/i);
-    assert.ok(m, `${route}: no CSP meta`);
-    assert.match(m[0], /script-src 'none'/, `${route}: CSP lacks script-src 'none'`);
-  }
-});
-
 test("NFR-1: skip link and main landmark on every page", () => {
   for (const { file, route } of pages) {
     const html = read(file);
@@ -321,8 +307,8 @@ test("AC-4: gates table equals the README Gates table cell for cell", () => {
   assert.deepEqual(found, expected);
 });
 
-test("AC-4: /pipeline/ has no script or inline event handlers", () => {
-  assert.doesNotMatch(pipelineHtml, /<script[\s>]/i);
+// The <script> half moved to scripts.test (AC-4, D-2): site.js is on every page from T-4.
+test("AC-4: /pipeline/ has no inline event handlers", () => {
   assert.doesNotMatch(pipelineHtml, /\son[a-z]+\s*=/i);
 });
 
