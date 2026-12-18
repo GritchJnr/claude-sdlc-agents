@@ -27,7 +27,9 @@ const assertApplied = async (page, theme, where) => {
 };
 
 // The hero entrance (T-10) fades in over 400 ms; axe must see the settled colours, as a reader does.
-const settled = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+// Only finite animations are awaited: an infinite one never finishes and would hang the wait (T-10 review).
+const settled = (page) => page.evaluate(() => Promise.all(
+  document.getAnimations().filter((a) => Number.isFinite(a.effect.getComputedTiming().endTime)).map((a) => a.finished)));
 
 const pages = listPages();
 let server, origin;
@@ -82,6 +84,34 @@ forEachEngine("a11y", (t) => {
           const cs = getComputedStyle(document.querySelector(".theme-toggle"));
           return { outline: cs.outlineColor, width: parseFloat(cs.outlineWidth), style: cs.outlineStyle, border: cs.borderTopColor, bg: getComputedStyle(document.body).backgroundColor };
         });
+        assert.notEqual(r.style, "none");
+        assert.ok(r.width >= 2);
+        assert.ok(contrastRatio(r.outline, r.bg) >= 3, `outline ${r.outline} on ${r.bg}`);
+        assert.ok(contrastRatio(r.border, r.bg) >= 3, `border ${r.border} on ${r.bg}`);
+      } finally { await context.close(); }
+    });
+  }
+});
+
+// AC-2 (T-11): pipeline step border, and the focused step button's outline, against the page background.
+forEachEngine("a11y pipeline", (t) => {
+  if (t.engine !== "chromium") return;
+  for (const theme of ["dark", "light"]) {
+    t.test(`AC-2: .pipeline__step border and focused step button outline are >= 3:1 (${theme})`, async () => {
+      const { context, page } = await openPage(t.browser, { theme });
+      try {
+        await goto(page, origin + "/claude-sdlc-agents/pipeline/");
+        await settled(page);
+        await page.locator("[data-pipeline] .pipeline__title button").nth(1).focus();
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Tab");
+        const r = await page.evaluate(() => {
+          const cs = getComputedStyle(document.activeElement);
+          const step = getComputedStyle(document.querySelector(".pipeline__step:not([data-open])"));
+          return { tag: document.activeElement.tagName, outline: cs.outlineColor, style: cs.outlineStyle, width: parseFloat(cs.outlineWidth),
+            border: step.borderTopColor, bg: getComputedStyle(document.body).backgroundColor };
+        });
+        assert.equal(r.tag, "BUTTON");
         assert.notEqual(r.style, "none");
         assert.ok(r.width >= 2);
         assert.ok(contrastRatio(r.outline, r.bg) >= 3, `outline ${r.outline} on ${r.bg}`);

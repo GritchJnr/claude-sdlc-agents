@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, sta
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
+import { phaseRows } from "./sources.mjs";
 import { listPages, read, repoRoot, siteDir, outDir, pageSegments, pageText, missingSentences, leftoverText, sentencesOf, normaliseQuotes, assertBaseline, baselineProblems, fillBaselineData } from "./helpers.mjs";
 import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX, BASELINE_HEAD_FILE, BASELINE_ADDED_KEYS } from "./copy-page-map.mjs";
 
@@ -167,7 +168,13 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
   for (const [route, segs] of head) {
     // Walkthrough pages share the v0.3.0 walkthrough page's chrome, headings and table labels.
     const base = [...mappedBaseline(route), ...(isWalkthrough(route) ? [[WT_ROUTE, baseline.get(WT_ROUTE)]] : [])];
+    // T-11: the pipeline component shows README phase rows (data, not new copy) and reuses the phase page's labels.
+    const pipelineData = route === "/claude-sdlc-agents/pipeline/"
+      ? [...phaseRows.flatMap((p) => [`${p.number} ${p.name}`, p.skill, p.agents, p.gate]),
+        ...[...baseline].filter(([r]) => r.startsWith("/claude-sdlc-agents/phases/")).flatMap(([, b]) => b)]
+      : [];
     const allowed = [
+      ...pipelineData,
       ...copyLeaves.map((l) => l.value),
       builtByText(copyLeaves),
       ...(isWalkthrough(route) ? [...dataValues, ...composedWalkthroughText(copyLeaves, parsed)] : []),

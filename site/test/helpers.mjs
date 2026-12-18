@@ -92,6 +92,7 @@ export const longUnits = (text, min = 80) => [...new Set([...longParagraphs(text
 export const ALLOWED_SCRIPT_TAGS = [
   `<script src="${baseUrl}/assets/js/theme.js"></script>`,
   `<script src="${baseUrl}/assets/js/site.js" defer></script>`,
+  `<script src="${baseUrl}/assets/js/pipeline.js" defer></script>`,
 ];
 
 // Remove exactly the allowed tags; anything still containing "<script" is a live script.
