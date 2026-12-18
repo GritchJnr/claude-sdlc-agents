@@ -23,6 +23,7 @@ concurrency:
 
 jobs:
   build:
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -66,6 +67,7 @@ jobs:
           npx puppeteer browsers install chrome
           npx puppeteer browsers install chrome-headless-shell
       - name: Install Playwright Chromium, WebKit and Firefox with system deps (3E tests)
+        timeout-minutes: 5
         run: npx playwright install --with-deps chromium webkit firefox
       - run: npm run build
       - run: npm test
