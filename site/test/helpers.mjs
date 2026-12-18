@@ -100,9 +100,11 @@ export function stripAllowedScripts(html) {
 }
 
 // ---- Visible-text extraction for the copy checks (AC-21, ADR 0012) ----------
-// One function for both the v0.3.0 baseline build and the new build. Parses <main>,
-// drops svg, script, style and [data-js-only] elements, and returns block-level text
-// segments with whitespace and Unicode quotes normalised.
+// One function for both the v0.3.0 baseline build and the new build. Covers the whole
+// visible and accessible page: <title>, the body (skip link, header, nav, main, footer,
+// including .visually-hidden and [data-js-only] text) and the values of alt, aria-label,
+// title and placeholder attributes. Drops only svg, script, style, template and noscript
+// content. Returns block-level text segments, whitespace and Unicode quotes normalised.
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 const INLINE = new Set(["a", "abbr", "b", "bdi", "cite", "code", "data", "dfn", "em", "i", "kbd", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var"]);
 const DROP = new Set(["svg", "script", "style", "template", "noscript"]);
@@ -111,10 +113,26 @@ export const normaliseQuotes = (s) => s
   .replace(/[\u2018\u2019\u201B]/g, "'").replace(/[\u201C\u201D\u201F]/g, '"')
   .replace(/[\u00A0\u2009\u200A\u202F]/g, " ").replace(/\s+/g, " ").trim();
 
-export function mainSegments(html) {
-  const m = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
-  if (!m) return [];
-  const src = m[1].replace(/<!--[\s\S]*?-->/g, "");
+const ATTR_TEXT = /(?<![\w-])(alt|aria-label|title|placeholder)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+
+export function pageSegments(html) {
+  const segs = [];
+  const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  if (title) { const t = normaliseQuotes(decode(title[1])); if (t) segs.push(t); }
+  const body = html.match(/<body\b[^>]*>([\s\S]*)<\/body>/i);
+  const src = (body ? body[1] : html).replace(/<!--[\s\S]*?-->/g, "");
+  segs.push(...blockSegments(src));
+  const noRaw = src.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "");
+  for (const tagM of noRaw.matchAll(/<[a-zA-Z][^>"']*(?:"[^"]*"|'[^']*'|[^>"'])*>/g)) {
+    for (const a of tagM[0].matchAll(ATTR_TEXT)) {
+      const v = normaliseQuotes(decode(a[2] ?? a[3] ?? ""));
+      if (v) segs.push(v);
+    }
+  }
+  return segs;
+}
+
+function blockSegments(src) {
   const tag = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
   const segs = [];
   let cur = "";
@@ -139,7 +157,7 @@ export function mainSegments(html) {
     } else {
       const selfClosed = /\/\s*$/.test(attrs);
       if (selfClosed) continue;
-      const drop = DROP.has(name) || /(?:^|\s)data-js-only(?=[\s=]|$)/.test(attrs);
+      const drop = DROP.has(name);
       if (!dropDepth && !INLINE.has(name)) flush();
       stack.push({ name, drop });
       if (drop) dropDepth += 1;
@@ -166,11 +184,54 @@ export const pageText = (segs) => segs.join(" ");
 export const missingSentences = (baselineSegs, newText) =>
   [...new Set(sentencesOf(baselineSegs))].filter((s) => !newText.includes(s));
 
-// AC-21(b): text left in a new page after removing every allowed string. Only
-// alphanumeric leftovers count; stray punctuation between removed strings does not.
+// AC-21(b): text left in a page after allowing only whole units. A segment passes if
+// the whole segment, or every one of its sentences, is exactly an allowed string (so a
+// short data value such as "plan" cannot hide words inside other prose). Segments with no
+// letters or digits are ignored. Returns the offending sentences.
 export function leftoverText(newSegs, allowed) {
-  const strings = [...new Set(allowed.map(normaliseQuotes).filter(Boolean))].sort((a, b) => b.length - a.length);
-  let text = ` ${pageText(newSegs)} `;
-  for (const s of strings) text = text.split(s).join(" | ");
-  return text.split("|").map((p) => p.trim()).filter((p) => /[a-z0-9]/i.test(p));
+  const ok = new Set(allowed.map(normaliseQuotes).filter(Boolean));
+  const out = [];
+  for (const seg of newSegs) {
+    if (!/[a-z0-9]/i.test(seg) || ok.has(seg)) continue;
+    for (const s of sentencesOf([seg])) if (/[a-z0-9]/i.test(s) && !ok.has(s)) out.push(s);
+  }
+  return out;
+}
+
+// Baseline sanity (AC-21 must never pass vacuously). `pages` is Map route -> segments.
+// `zeroOk` lists routes allowed to have no text.
+export function baselineProblems(pages, { required = [], zeroOk = [] } = {}) {
+  const problems = [];
+  if (!pages || pages.size === 0) return ["baseline has 0 pages"];
+  if (![...pages.values()].some((s) => s.length > 0)) problems.push("baseline pages hold no text");
+  for (const r of required) if (!pages.has(r)) problems.push(`baseline is missing ${r}`);
+  for (const [r, s] of pages) if (s.length === 0 && !zeroOk.includes(r)) problems.push(`${r}: baseline page has 0 text segments (allow-list it in copy-page-map.mjs if intended)`);
+  return problems;
+}
+export const assertBaseline = (pages, opts) => {
+  const p = baselineProblems(pages, opts);
+  if (p.length) throw new Error(`baseline check failed:\n${p.join("\n")}`);
+};
+
+// Fill-in of the v0.3.0 data file from head (ADR 0012). `rules` maps a top-level list name
+// to the fields that may be filled where v0.3.0 had "". Lists match by position. Every
+// other leaf must be identical between base and head. Returns { merged, problems }.
+export function fillBaselineData(base, head, rules) {
+  const flat = (node, path = []) => node == null ? [[path.join("."), ""]] :
+    typeof node === "object" ? Object.entries(node).flatMap(([k, v]) => flat(v, [...path, k])) : [[path.join("."), String(node)]];
+  const merged = JSON.parse(JSON.stringify(base));
+  for (const [list, fields] of Object.entries(rules)) {
+    (merged[list] ?? []).forEach((item, i) => {
+      for (const f of fields) {
+        const h = head[list]?.[i]?.[f];
+        if (item[f] === "" && h != null && h !== "") item[f] = h;
+      }
+    });
+  }
+  const m = new Map(flat(merged)), h = new Map(flat(head));
+  const problems = [];
+  for (const k of new Set([...m.keys(), ...h.keys()])) {
+    if (m.get(k) !== h.get(k)) problems.push(`${k}: v0.3.0 has ${JSON.stringify(m.get(k))}, head has ${JSON.stringify(h.get(k))}`);
+  }
+  return { merged, problems };
 }

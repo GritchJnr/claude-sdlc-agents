@@ -4,8 +4,8 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, sta
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
-import { listPages, read, repoRoot, siteDir, outDir, mainSegments, pageText, missingSentences, leftoverText, normaliseQuotes } from "./helpers.mjs";
-import { PAGE_MAP, BASELINE_DATA_OVERLAY } from "./copy-page-map.mjs";
+import { listPages, read, repoRoot, siteDir, outDir, pageSegments, pageText, missingSentences, leftoverText, sentencesOf, normaliseQuotes, assertBaseline, baselineProblems, fillBaselineData } from "./helpers.mjs";
+import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX } from "./copy-page-map.mjs";
 
 // AC-21 / NFR-7 (ADR 0012). Baseline = the v0.3.0 templates rebuilt on current sources,
 // in a temp dir at test time. No snapshot of v0.3.0 text is committed.
@@ -55,8 +55,13 @@ function buildBaseline() {
   symlinkSync(join(siteDir, "node_modules"), join(site, "node_modules"));
   const cache = join(siteDir, ".jekyll-cache", "sdlc-mermaid");
   if (existsSync(cache)) cpSync(cache, join(site, ".jekyll-cache", "sdlc-mermaid"), { recursive: true });
-  for (const f of BASELINE_DATA_OVERLAY) {
-    if (existsSync(join(siteDir, f))) cpSync(join(siteDir, f), join(site, f));
+  for (const [f, rules] of Object.entries(BASELINE_FILL)) {
+    const headFile = join(siteDir, f), baseFile = join(site, f);
+    if (!existsSync(headFile) || !existsSync(baseFile)) continue;
+    const both = yamlLeaves([headFile, baseFile]);
+    const { merged, problems } = fillBaselineData(both[baseFile], both[headFile], rules);
+    assert.deepEqual(problems, [], `${f}: head differs from ${TAG} outside the allow-listed fill-in fields (BASELINE_FILL):\n${problems.join("\n")}`);
+    writeFileSync(baseFile, JSON.stringify(merged)); // JSON is valid YAML
   }
   writeFileSync(join(site, "_baseline.yml"), `sdlc_sources:\n  root: ${JSON.stringify(repoRoot)}\n`);
   const r = spawnSync("bundle", ["exec", "jekyll", "build", "--config", "_config.yml,_baseline.yml", "--destination", "_site/claude-sdlc-agents"],
@@ -70,22 +75,17 @@ function buildBaseline() {
     if (statSync(p).isDirectory()) return walk(p);
     if (!n.endsWith(".html")) return;
     const route = ("/" + relative(root, p).split(sep).join("/")).replace(/index\.html$/, "");
-    pages.set(route, mainSegments(readFileSync(p, "utf8")));
+    pages.set(route, pageSegments(readFileSync(p, "utf8")));
   });
   walk(root);
-  assert.ok(pages.size > 0, `${TAG} baseline build produced 0 pages`);
-  for (const must of ["/claude-sdlc-agents/", "/claude-sdlc-agents/walkthrough/"]) {
-    assert.ok(pages.has(must), `${TAG} baseline is missing ${must}; the build is not what the check expects`);
-  }
-  const textual = [...pages.values()].filter((s) => s.length > 0).length;
-  assert.ok(textual > 0, `${TAG} baseline pages hold no <main> text`);
+  assertBaseline(pages, { required: ["/claude-sdlc-agents/", "/claude-sdlc-agents/walkthrough/"], zeroOk: BASELINE_ZERO_TEXT_PAGES });
   return pages;
 }
 
 before(() => { baseline = buildBaseline(); });
 after(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
 
-const newPages = () => new Map(listPages().map((p) => [p.route, mainSegments(read(p.file))]));
+const newPages = () => new Map(listPages().map((p) => [p.route, pageSegments(read(p.file))]));
 const targetsOf = (route, head) => {
   const mapped = PAGE_MAP[route] ?? [route];
   const found = mapped.filter((r) => head.has(r));
@@ -116,6 +116,7 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
   const copyFile = join(siteDir, "_data", "copy.yml");
   const copyLeaves = leaves(parsed[copyFile]);
   const dataValues = dataFiles.filter((f) => f !== copyFile).flatMap((f) => leaves(parsed[f]).map((l) => l.value));
+  const isWalkthrough = (route) => route.startsWith(WALKTHROUGH_ROUTE_PREFIX);
   assert.ok(copyLeaves.length > 0, "copy.yml has no strings");
 
   // Length rules for the strings that live in copy.yml.
@@ -128,8 +129,8 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
   for (const [route, segs] of head) {
     const allowed = [
       ...copyLeaves.map((l) => l.value),
-      ...dataValues,
-      ...mappedBaseline(route).flatMap(([, b]) => b.flatMap((s) => s.split(/(?<=[.?!:])\s+(?=[A-Z])/))),
+      ...(isWalkthrough(route) ? dataValues : []),
+      ...mappedBaseline(route).flatMap(([, b]) => sentencesOf(b)),
       ...mappedBaseline(route).flatMap(([, b]) => b),
     ];
     for (const left of leftoverText(segs, allowed)) problems.push(`${route}: unlisted text: ${left}`);
@@ -139,26 +140,104 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
 
 // Negative cases: prove the checks fail and cannot pass vacuously.
 test("copy check: a removed sentence and an unlisted new sentence are both caught", () => {
-  const base = mainSegments("<html><main><h1>Title</h1><p>Keep this sentence. And this one too.</p></main></html>");
+  const base = pageSegments("<html><body><main><h1>Title</h1><p>Keep this sentence. And this one too.</p></main></body></html>");
   assert.deepEqual(base, ["Title", "Keep this sentence. And this one too."]);
   const same = pageText(base);
   assert.deepEqual(missingSentences(base, same), []);
-  const removed = pageText(mainSegments("<main><h1>Title</h1><p>Keep this sentence.</p></main>"));
+  const removed = pageText(pageSegments("<main><h1>Title</h1><p>Keep this sentence.</p></main>"));
   assert.deepEqual(missingSentences(base, removed), ["And this one too."]);
-  const spaced = pageText(mainSegments("<main><h1>Title</h1><p>Keep   this\n sentence. And\u00a0this one too.</p></main>"));
+  const spaced = pageText(pageSegments("<main><h1>Title</h1><p>Keep   this\n sentence. And\u00a0this one too.</p></main>"));
   assert.deepEqual(missingSentences(base, spaced), [], "whitespace differences are allowed");
 
-  const added = mainSegments("<main><h1>Title</h1><p>Keep this sentence. And this one too.</p><p>Brand new words here.</p></main>");
+  const added = pageSegments("<main><h1>Title</h1><p>Keep this sentence. And this one too.</p><p>Brand new words here.</p></main>");
   assert.deepEqual(leftoverText(added, ["Title", "Keep this sentence.", "And this one too."]), ["Brand new words here."]);
   assert.deepEqual(leftoverText(added, ["Title", "Keep this sentence. And this one too.", "Brand new words here."]), []);
 });
 
-test("copy check: extraction drops svg, script, style and [data-js-only] but keeps the rest", () => {
-  const segs = mainSegments(`<main><p>Shown <code>code</code> text.</p>
-    <svg><text>Hidden svg</text></svg><script>var a = "hidden script";</script><style>.x{}</style>
-    <button data-js-only><svg><path/></svg><span>Hidden toggle</span></button><ul><li>One</li><li>Two</li></ul></main>`);
-  assert.deepEqual(segs, ["Shown code text.", "One", "Two"]);
-  assert.deepEqual(mainSegments("<p>no main element</p>"), []);
+test("copy check: extraction keeps title, chrome, hidden-text and attribute values; drops only svg, script, style", () => {
+  const segs = pageSegments(`<html><head><title>My title</title><script>var h = "head script";</script></head><body>
+    <a class="skip-link" href="#m">Skip</a>
+    <header><nav aria-label="Main"><a href="/">Home</a></nav>
+    <button data-js-only aria-pressed="false"><svg aria-hidden="true"><text>Hidden svg</text></svg><span class="visually-hidden">Light theme</span></button></header>
+    <main><p>Shown <code>code</code> text.</p><img src="a.png" alt="An alt"><input placeholder='Type here' data-title="skip me">
+    <script>var a = "hidden script";</script><style>.x{}</style><ul><li>One</li><li title="Tip">Two</li></ul></main>
+    <footer><p>Footer words</p></footer></body></html>`);
+  assert.deepEqual(segs, ["My title", "Skip", "Home", "Light theme", "Shown code text.", "One", "Two", "Footer words",
+    "Main", "An alt", "Type here", "Tip"]);
+  assert.deepEqual(pageSegments("<p>no body</p>"), ["no body"]);
+});
+
+// Runs the two AC-21 checks on one fixture pair (same page, base vs head).
+const page = (title, header, main, footer = "<p>Footer words</p>") =>
+  `<html><head><title>${title}</title></head><body><header>${header}</header><main>${main}</main><footer>${footer}</footer></body></html>`;
+const check = (baseHtml, headHtml, allowed = []) => {
+  const b = pageSegments(baseHtml), h = pageSegments(headHtml);
+  return { missing: missingSentences(b, pageText(h)), extra: leftoverText(h, [...allowed, ...b, ...sentencesOf(b)]) };
+};
+const BASE_PAGE = page("Home · sdlc", "<nav><a href='/'>Home</a><a href='/p/'>Pipeline</a></nav>", "<h1>Welcome</h1><p>Original prose here.</p>");
+
+test("copy check (finding 2): header and title probes fail, unchanged page and listed copy pass", () => {
+  assert.deepEqual(check(BASE_PAGE, BASE_PAGE), { missing: [], extra: [] });
+  const span = check(BASE_PAGE, BASE_PAGE.replace("</header>", "<span>Brand new header words</span></header>"));
+  assert.deepEqual(span.extra, ["Brand new header words"]);
+  const prefixed = check(BASE_PAGE, BASE_PAGE.replace("<title>", "<title>Brand new "));
+  assert.deepEqual(prefixed.extra, ["Brand new Home · sdlc"]);
+  const footer = check(BASE_PAGE, BASE_PAGE.replace("Footer words", "Footer words and more"));
+  assert.ok(footer.extra.length > 0);
+  const attr = check(BASE_PAGE, BASE_PAGE.replace("<nav>", "<nav aria-label='New label'>"));
+  assert.deepEqual(attr.extra, ["New label"]);
+  const alt = check(BASE_PAGE, BASE_PAGE.replace("</main>", "<img src='x.png' alt='New alt words'></main>"));
+  assert.deepEqual(alt.extra, ["New alt words"]);
+  const toggle = BASE_PAGE.replace("</header>", "<button data-js-only><svg aria-hidden='true'><path/></svg><span class='visually-hidden'>Light theme</span></button></header>");
+  assert.deepEqual(check(BASE_PAGE, toggle).extra, ["Light theme"], "toggle label is unlisted unless copy.yml has it");
+  assert.deepEqual(check(BASE_PAGE, toggle, ["Light theme"]).extra, [], "toggle label passes when it is a copy.yml value");
+  const removed = check(BASE_PAGE, BASE_PAGE.replace("<a href='/p/'>Pipeline</a>", ""));
+  assert.ok(removed.missing.length > 0, "removed nav text is caught by (a)");
+});
+
+test("copy check (finding 3): short data values cannot hide injected prose", () => {
+  const data = ["pr", "plan", "spec", "design", "adr", "ticket", "G1"];
+  const injected = BASE_PAGE.replace("</main>", "<p>Plan design spec ticket.</p></main>");
+  assert.deepEqual(check(BASE_PAGE, injected, data).extra, ["Plan design spec ticket."]);
+  const sameAsData = BASE_PAGE.replace("</main>", "<table><tr><td>G1</td><td>plan</td></tr></table></main>");
+  assert.deepEqual(check(BASE_PAGE, sameAsData, data).extra, [], "a whole segment equal to a data value is allowed");
+});
+
+test("copy check (finding 3): walkthrough data is scoped to the walkthrough pages", () => {
+  assert.ok("/claude-sdlc-agents/walkthrough/".startsWith(WALKTHROUGH_ROUTE_PREFIX));
+  assert.ok("/claude-sdlc-agents/walkthrough/pages-showcase/".startsWith(WALKTHROUGH_ROUTE_PREFIX));
+  assert.ok(!"/claude-sdlc-agents/".startsWith(WALKTHROUGH_ROUTE_PREFIX));
+});
+
+const WT_BASE = { run: "r", gates: [{ id: "G1", name: "Spec approved", passed: "2026-12-16" }, { id: "G5", name: "Final sign-off", passed: "" }],
+  artefacts: [{ kind: "spec", label: "Specification", url: "u1" }, { kind: "signoff", label: "Sign-off report", url: "" }] };
+const WT_HEAD = () => { const h = JSON.parse(JSON.stringify(WT_BASE)); h.gates[1].passed = "2026-12-17"; h.artefacts[1].url = "u2"; return h; };
+
+test("copy check (finding 1): only gate passed and artefact url are filled; other drift names the leaf", () => {
+  const ok = fillBaselineData(WT_BASE, WT_HEAD(), BASELINE_FILL["_data/walkthrough.yml"]);
+  assert.deepEqual(ok.problems, []);
+  assert.equal(ok.merged.gates[1].passed, "2026-12-17");
+  assert.equal(ok.merged.artefacts[1].url, "u2");
+  assert.equal(ok.merged.gates[0].name, "Spec approved");
+  const rules = BASELINE_FILL["_data/walkthrough.yml"];
+  const gate = WT_HEAD(); gate.gates[0].name = "Spec accepted";
+  assert.deepEqual(fillBaselineData(WT_BASE, gate, rules).problems, ['gates.0.name: v0.3.0 has "Spec approved", head has "Spec accepted"']);
+  const label = WT_HEAD(); label.artefacts[0].label = "Spec";
+  assert.deepEqual(fillBaselineData(WT_BASE, label, rules).problems, ['artefacts.0.label: v0.3.0 has "Specification", head has "Spec"']);
+  const changedUrl = WT_HEAD(); changedUrl.artefacts[0].url = "other";
+  assert.equal(fillBaselineData(WT_BASE, changedUrl, rules).problems.length, 1, "a non-empty v0.3.0 url is not overwritten");
+  const extra = WT_HEAD(); extra.artefacts.push({ kind: "x", label: "New", url: "" });
+  assert.ok(fillBaselineData(WT_BASE, extra, rules).problems.length > 0, "a new artefact fails until T-8 widens the rules");
+});
+
+test("copy check (finding 4): baseline failure paths", () => {
+  const roots = ["/a/"];
+  assert.deepEqual(baselineProblems(new Map()), ["baseline has 0 pages"]);
+  assert.deepEqual(baselineProblems(new Map([["/a/", []]]), { required: roots, zeroOk: ["/a/"] }), ["baseline pages hold no text"]);
+  assert.deepEqual(baselineProblems(new Map([["/b/", ["x"]]]), { required: roots }), ["baseline is missing /a/"]);
+  assert.match(baselineProblems(new Map([["/a/", ["x"]], ["/b/", []]]), { required: roots })[0], /^\/b\/: baseline page has 0 text segments/);
+  assert.deepEqual(baselineProblems(new Map([["/a/", ["x"]], ["/b/", []]]), { required: roots, zeroOk: ["/b/"] }), []);
+  assert.throws(() => assertBaseline(new Map()), /0 pages/);
 });
 
 test("copy check: a mapped page that does not exist in the new build is reported", () => {
