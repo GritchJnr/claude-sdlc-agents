@@ -251,3 +251,29 @@ a, .theme-toggle {
 }
 .run-entry__title { font-weight: 600; font-size: var(--step-1); }
 .run-entry__status { margin-left: auto; color: var(--color-fg-muted); }
+
+/* Walkthrough timeline (T-9, design C10). Status is text (date or "pending") beside the dot. */
+.timeline {
+  list-style: none;
+  margin: var(--space-4) 0;
+  padding: 0 0 0 var(--space-5);
+  border-left: 2px solid var(--color-raised);
+}
+.timeline__gate { position: relative; padding-bottom: var(--space-5); }
+.timeline__gate::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-5) - 7px);
+  top: 0.35em;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-success);
+  border: 2px solid var(--color-bg);
+}
+.timeline__gate[data-passed=""]::before { background: var(--color-pending); }
+.gate__head { margin: 0 0 var(--space-2); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: baseline; }
+.gate__id { font-family: var(--font-mono); font-weight: 700; }
+.gate__date { font-family: var(--font-mono); color: var(--color-fg-muted); }
+.timeline .artefacts { list-style: none; margin: 0; padding: 0; }
+.timeline .artefact { font-family: var(--font-mono); padding: var(--space-1) 0; overflow-wrap: anywhere; }

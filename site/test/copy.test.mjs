@@ -42,12 +42,13 @@ const walkYaml = (dir) => !existsSync(dir) ? [] : readdirSync(dir).flatMap((n) =
 
 const WT_ROUTE = "/claude-sdlc-agents/walkthrough/";
 // Strings the walkthrough layouts build from copy.yml plus run data: "<Epic> #<n>", the
-// "Run <id> · <Epic> #<n>" line and each run page's <title>. Built from the data, never typed here.
+// "Run <id> · <Epic> #<n>" line, each timeline gate heading ("G1 Spec approved 2026-12-16") and each run page's <title>. Built from the data, never typed here.
 function composedWalkthroughText(copyLeaves, parsed) {
   const word = copyLeaves.find((l) => l.path === "walkthrough.epic").value;
   const pending = copyLeaves.find((l) => l.path === "walkthrough.pending").value;
   const titles = Object.fromEntries(copyLeaves.filter((l) => /^runs\.[^.]+\.title$/.test(l.path)).map((l) => [l.path.split(".")[1], l.value]));
   return Object.entries(parsed).filter(([f]) => f.includes(`${sep}walkthrough${sep}`)).flatMap(([, d]) => [
+    ...(d.gates ?? []).map((g) => `${g.id} ${g.name} ${g.passed || pending}`), // timeline gate heading
     ...(d.artefacts ?? []).filter((a) => !a.url).map((a) => `${a.label} (${pending})`),
     `${word} #${d.epic}`, `Run ${d.run} · ${word} #${d.epic}`, `${titles[d.feature]} · sdlc`,
   ]);
@@ -92,7 +93,11 @@ function buildBaseline() {
     if (statSync(p).isDirectory()) return walk(p);
     if (!n.endsWith(".html")) return;
     const route = ("/" + relative(root, p).split(sep).join("/")).replace(/index\.html$/, "");
-    pages.set(route, pageSegments(readFileSync(p, "utf8")));
+    let htmlText = readFileSync(p, "utf8");
+    // AC-21 exclusion (design "AC-21 page map"): AC-7 replaced the v0.3.0 walkthrough table with the
+    // timeline, so its <thead> text (Gate, Name, Passed) is not required. Nothing else is excluded.
+    if (route === WT_ROUTE) htmlText = htmlText.replace(/<thead>[\s\S]*?<\/thead>/g, "");
+    pages.set(route, pageSegments(htmlText));
   });
   walk(root);
   assertBaseline(pages, { required: ["/claude-sdlc-agents/", "/claude-sdlc-agents/walkthrough/"], zeroOk: BASELINE_ZERO_TEXT_PAGES });
@@ -124,6 +129,12 @@ test("AC-21(a): every v0.3.0 sentence is still on its mapped page, word for word
   }
   assert.ok(checked > 0, "no baseline text was checked");
   assert.deepEqual(problems, [], `AC-21(a) failures:\n${problems.join("\n")}`);
+});
+
+test("AC-21: the only baseline exclusion is the walkthrough <thead> text (Gate, Name, Passed)", () => {
+  const segs = baseline.get(WT_ROUTE);
+  for (const w of ["Gate", "Name", "Passed"]) assert.ok(!segs.includes(w), `${w} should be excluded from the baseline`);
+  for (const w of ["Gates", "Artefacts"]) assert.ok(segs.includes(w), `${w} must still be required`);
 });
 
 test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or already in the baseline", () => {
