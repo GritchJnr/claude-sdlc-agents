@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { repoRoot, readme } from "./sources.mjs";
+import { stripAllowedScripts } from "./helpers.mjs";
 
 // Builds a throwaway copy of the repo sources; `mutate` may edit files in `dir`.
 function buildWith(mutate, wanted) {
@@ -73,7 +74,7 @@ test("AC-12: model falls back to front matter when sdlc.json lacks the agent", (
 
 test("injection: no live script, img or <b>; no handlers; no javascript: links", () => {
   for (const html of [page, inj.out("agents/index.html"), inj.out("index.html")]) {
-    assert.doesNotMatch(html, /<script/i);
+    assert.doesNotMatch(stripAllowedScripts(html), /<script/i);
     assert.doesNotMatch(html, /<img/i);
     assert.doesNotMatch(html, /<b>/i);
     assert.doesNotMatch(html, /<(example|commentary)[\s>]/i);

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { repoRoot, readme } from "./sources.mjs";
+import { stripAllowedScripts } from "./helpers.mjs";
 
 // Builds a throwaway copy of the repo sources; `mutate` may edit files in `dir`.
 function buildWith(mutate) {
@@ -96,7 +97,7 @@ test("injection: build succeeds with hostile SKILL.md and README cell", () => {
 
 test("injection: no live script, img or <b> element from sources; no event handlers", () => {
   assert.ok(page.length > 0, "phase page not found");
-  assert.doesNotMatch(page, /<script/i);
+  assert.doesNotMatch(stripAllowedScripts(page), /<script/i);
   assert.doesNotMatch(page, /<img/i);
   assert.doesNotMatch(page, /<b>/i);
   assert.doesNotMatch(page, /href="javascript:/i);
@@ -155,6 +156,6 @@ test("injection: code spans and fenced blocks keep attribute-list text verbatim"
 
 test("injection: entity-encoded scheme, reference definition and nomarkdown are neutralised", () => {
   assert.doesNotMatch(body, /href="javascript:/i);
-  assert.doesNotMatch(body, /<script/i);
+  assert.doesNotMatch(stripAllowedScripts(body), /<script/i);
   assert.doesNotMatch(body, /nm\(\)<\/script>/i);
 });

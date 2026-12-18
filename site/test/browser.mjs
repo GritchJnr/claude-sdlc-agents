@@ -11,6 +11,8 @@ const all = {
   firefox: { type: firefox, context: {} },
 };
 
+export const THEME_KEY = "claude-sdlc-agents:theme";
+
 const REQUIRED = ["chromium", "webkit", "firefox"];
 
 // SITE_ENGINES is a local-only shortcut (e.g. test:fast). In CI the full set is mandatory,
