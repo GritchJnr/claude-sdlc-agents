@@ -218,3 +218,18 @@ th, td { border: 1px solid var(--color-border); padding: var(--space-2) var(--sp
 .theme-toggle[aria-pressed="true"] { background: var(--color-accent-subtle); color: var(--color-accent); }
 .theme-toggle:hover { border-color: var(--color-accent); }
 .theme-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Motion (AC-7): colour-only hover/focus transitions; nothing loops. */
+a, .theme-toggle {
+  transition: border-color 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
