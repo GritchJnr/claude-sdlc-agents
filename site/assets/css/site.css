@@ -155,6 +155,21 @@ pre code { background: none; border: 0; padding: 0; }
 
 .diagram { overflow-x: auto; max-width: 100%; margin: var(--space-4) 0; }
 .diagram svg { min-width: 40rem; max-width: none; }
+/* Mermaid's own <style> and colour attributes are removed at build time (ADR 0008),
+   so these token rules colour the diagram in both themes without !important. */
+.diagram svg text, .diagram svg tspan { fill: var(--color-fg); font: 16px var(--font-sans); }
+.diagram svg text { text-anchor: middle; }
+.diagram svg .cluster text { text-anchor: start; }
+.diagram svg .node rect, .diagram svg .node polygon, .diagram svg .node path, .diagram svg .node circle {
+  fill: var(--color-surface);
+  stroke: var(--color-control);
+}
+.diagram svg .cluster rect { fill: var(--color-raised); stroke: var(--color-border); }
+.diagram svg .flowchart-link { stroke: var(--color-fg-muted); fill: none; }
+.diagram svg .edge-pattern-dotted { stroke-dasharray: 3 3; }
+.diagram svg marker path, .diagram svg .arrowMarkerPath { fill: var(--color-fg-muted); stroke: none; }
+.diagram svg .edgeLabel rect, .diagram svg .labelBkg, .diagram svg .background { fill: var(--color-bg); }
+.diagram svg [id*="-G"] polygon { stroke: var(--color-accent); }
 
 table {
   display: block;

@@ -377,10 +377,39 @@ module SdlcSources
     end
     start = svg.index("<svg")
     fail!("mermaid render (mmdc) produced no <svg> element") if start.nil?
-    svg = svg[start..].strip
+    svg = slim_svg(svg[start..].strip)
     FileUtils.mkdir_p(cache_dir)
     File.write(cached, svg)
     svg
+  end
+
+  SVG_MAX_BYTES = 60 * 1024
+  SVG_DROP_ATTRS = [
+    / font-style="normal"/, / font-weight="normal"/, / style=""/, / style=";"/,
+    / data-(?:points|look|id|edge|et|node)="[^"]*"/, / class="text-inner-tspan"/,
+    / (?:fill|stroke)="(?!none"|transparent"|url\()[^"]*"/
+  ].freeze
+  SVG_ROUND_ATTRS = %w[d points transform x y dy width height x1 y1 x2 y2 cx cy r rx ry].freeze
+
+  # ADR 0008: strip what Mermaid adds that the site CSS replaces (its <style>,
+  # noise and colour attributes), round coordinates, and guard the result.
+  # Marker/element ids are never touched. A missed size guard is fixed by adding
+  # attribute rules here, never by raising SVG_MAX_BYTES.
+  def slim_svg(svg)
+    out = svg.gsub(%r{<style\b[^>]*>.*?</style>}m, "")
+    SVG_DROP_ATTRS.each { |re| out = out.gsub(re, "") }
+    SVG_ROUND_ATTRS.each do |attr|
+      out = out.gsub(/(\s#{attr}=")([^"]*)(")/) do
+        pre, val, post = Regexp.last_match(1), Regexp.last_match(2), Regexp.last_match(3)
+        pre + val.gsub(/-?\d+\.\d+/) { |n| n.to_f.round.to_s } + post
+      end
+    end
+    fail!("mermaid SVG has no <svg element after slimming") unless out.include?("<svg")
+    fail!("mermaid SVG still contains @font-face (the site uses system fonts only)") if out.include?("@font-face")
+    if out.bytesize > SVG_MAX_BYTES
+      fail!("mermaid SVG is #{out.bytesize} bytes, over the #{SVG_MAX_BYTES / 1024} KB limit; add attribute rules to slim_svg")
+    end
+    out
   end
 
   class Generator < Jekyll::Generator
