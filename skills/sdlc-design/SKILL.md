@@ -16,7 +16,7 @@ Precondition: G1 passed (spec approved). If invoked on its own, require an appro
 Brief `sdlc-architect` with:
 - `PHASE: design`, `TASK: Write DOCS/design.md and ADRs for each real decision.`
 - `INPUTS`: `DOCS/spec.md`, existing `docs/adr/`, CI/deploy config, the project files that define the stack
-- `TEMPLATES`: this skill's `references/design-template.md` and `references/adr-template.md`
+- `TEMPLATES`: templates `design` and `adr`
 
 ## 2. Check the result
 

@@ -13,7 +13,7 @@ Goal: the user can say "done" knowing exactly which acceptance criteria are prov
 
 Dispatch `sdlc-verifier` (fresh run, model from config) with:
 - `INPUTS`: `DOCS/spec.md`, `DOCS/plan.md`, the epic's ticket map, the release PR/tag
-- `TEMPLATES`: this skill's `references/signoff-template.md`
+- `TEMPLATES`: template `signoff`
 
 ## 2. Handle gaps
 

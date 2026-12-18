@@ -1,3 +1,4 @@
+<!-- sdlc:requires {"headings":["## Acceptance criteria"],"tables":[["ID","Criterion","Check by"]]} -->
 # Spec: <Feature title>
 
 Status: Draft | Approved (<date>) · Epic: #<n>

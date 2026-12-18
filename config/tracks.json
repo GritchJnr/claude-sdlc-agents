@@ -286,7 +286,16 @@
       ],
       "status": "available",
       "usesLoop": true,
-      "templates": [],
+      "templates": [
+        "spec",
+        "design",
+        "adr",
+        "plan",
+        "release-checklist",
+        "signoff",
+        "review-checklist",
+        "pr-body"
+      ],
       "before": [
         {
           "id": "setup",
@@ -409,7 +418,12 @@
       ],
       "status": "available",
       "usesLoop": true,
-      "templates": [],
+      "templates": [
+        "release-checklist",
+        "signoff",
+        "review-checklist",
+        "pr-body"
+      ],
       "before": [
         {
           "id": "triage",

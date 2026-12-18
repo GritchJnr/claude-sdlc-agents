@@ -132,6 +132,7 @@ Escalation: after 2 failed attempts on a ticket, the same implementer definition
 
 ```
 agents/            five agent definitions
-skills/            orchestrator + 7 phase skills, with templates in references/
+skills/            orchestrator + 7 phase skills
+templates/          the template catalogue, each with a required-heading declaration
 config/sdlc.json   models, escalation, limits
 ```

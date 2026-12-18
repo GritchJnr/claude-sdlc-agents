@@ -1,3 +1,4 @@
+<!-- sdlc:requires {"headings":["## Acceptance criteria"],"tables":[["AC","Status","Evidence"]]} -->
 # Sign-off: <Feature title>
 
 Epic: #<n> · Version: <v> · Verified: <date> on `<default branch>` @ `<commit sha>`

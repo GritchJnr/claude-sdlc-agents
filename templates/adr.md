@@ -1,3 +1,4 @@
+<!-- sdlc:requires {} -->
 # NNNN. <Decision title>
 
 Date: <YYYY-MM-DD> · Status: Proposed | Accepted | Superseded by NNNN · Feature: <feature>

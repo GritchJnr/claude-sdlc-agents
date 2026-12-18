@@ -11,7 +11,7 @@ Goal: no PR reaches the user's merge gate with Critical or Major findings or fai
 
 ## 1. Review
 
-Dispatch `sdlc-reviewer` (a fresh run every time — never the agent that wrote the code) with `PR`, `TICKET`, `ROUND: 1`, and `INPUTS` = spec, design, ADRs. Use the checklist file `references/review-checklist.md` as `TEMPLATES` if the repo has no `CONTRIBUTING.md` or coding standards; otherwise list those standards files in `INPUTS` as well.
+Dispatch `sdlc-reviewer` (a fresh run every time — never the agent that wrote the code) with `PR`, `TICKET`, `ROUND: 1`, and `INPUTS` = spec, design, ADRs. Use template `review-checklist` as `TEMPLATES` if the repo has no `CONTRIBUTING.md` or coding standards; otherwise list those standards files in `INPUTS` as well.
 
 ## 2. Fix loop
 
