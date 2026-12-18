@@ -99,8 +99,16 @@ Escalation: after 2 failed attempts on a ticket, the same implementer definition
 
 ## Skills
 
-- `/sdlc start "idea"`, `/sdlc resume`, `/sdlc status` — the orchestrator
-- `/sdlc-requirements`, `/sdlc-design`, `/sdlc-plan`, `/sdlc-build`, `/sdlc-review`, `/sdlc-release`, `/sdlc-signoff` — each phase, usable on its own too
+| Skill | Used by | Does |
+|---|---|---|
+| `sdlc` | you: `/sdlc start`, `resume`, `status` | the orchestrator, runs every phase and stops at the gates |
+| `sdlc-requirements` | phase 1, or you directly | interviews you and has the architect write the spec |
+| `sdlc-design` | phase 2, or you directly | has the architect write the design and ADRs |
+| `sdlc-plan` | phase 3, or you directly | has the architect draft the ticket plan, then the scribe creates the issues |
+| `sdlc-build` | phase 4, or you directly | has the implementer build one ticket and open its PR |
+| `sdlc-review` | phase 5, or you directly | has the reviewer check one PR and send findings back for fixes |
+| `sdlc-release` | phase 6, or you directly | prepares the version, changelog, release notes and runbook |
+| `sdlc-signoff` | phase 7, or you directly | has the verifier gather AC-by-AC evidence for your sign-off |
 
 ## Changelog
 

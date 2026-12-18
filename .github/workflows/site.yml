@@ -8,6 +8,9 @@ on:
       - "agents/**"
       - "skills/**"
       - "config/**"
+      - "templates/**"
+      - "scripts/**"
+      - "docs/**"
       - ".claude-plugin/**"
       - ".github/workflows/site.yml"
   push:
