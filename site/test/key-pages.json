@@ -5,5 +5,6 @@
   { "slug": "phase-1-requirements", "path": "/claude-sdlc-agents/phases/1-requirements/" },
   { "slug": "agents", "path": "/claude-sdlc-agents/agents/" },
   { "slug": "agent-sdlc-architect", "path": "/claude-sdlc-agents/agents/sdlc-architect/" },
-  { "slug": "walkthrough", "path": "/claude-sdlc-agents/walkthrough/" }
+  { "slug": "walkthrough", "path": "/claude-sdlc-agents/walkthrough/" },
+  { "slug": "walkthrough-site-visual-design", "path": "/claude-sdlc-agents/walkthrough/site-visual-design/" }
 ]

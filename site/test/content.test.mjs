@@ -402,7 +402,8 @@ test("AC-1: every route in the design Interfaces table is built", async () => {
   assert.equal(phaseDirs.length, 8, "expected 8 phase pages");
   const routes = [
     "index.html", "pipeline/index.html", "phases/index.html", "agents/index.html",
-    "walkthrough/index.html", "quick-start/index.html", "404.html",
+    "walkthrough/index.html", "walkthrough/pages-showcase/index.html", "walkthrough/site-visual-design/index.html",
+    "quick-start/index.html", "404.html",
     ...phaseDirs.map((d) => `phases/${d.name}/index.html`),
     ...agentNames.map((n) => `agents/${n}/index.html`),
   ];
@@ -433,11 +434,22 @@ test("AC-17: workflow top-level permissions is exactly contents: read and build 
 
 test("AC-16: every key-pages.json path exists in _site", () => {
   const keys = JSON.parse(readFileSync(join(siteDir, "test", "key-pages.json"), "utf8"));
-  assert.ok(keys.length >= 7);
+  assert.equal(keys.length, 8, "AC-16: 8 key pages (48 images)");
+  assert.ok(keys.some((k) => k.slug === "walkthrough-site-visual-design"));
   assert.equal(new Set(keys.map((k) => k.slug)).size, keys.length);
   for (const { slug, path } of keys) {
     assert.ok(path.startsWith(baseUrl + "/"), `${slug}: ${path}`);
     const file = join(siteDir, "_site", path.endsWith("/") ? path + "index.html" : path);
     assert.ok(exists(file), `${slug}: ${file} not built`);
   }
+});
+
+test("AC-23: the workflow compares the LHCI page count with the built HTML files", () => {
+  const lhci = workflow.match(/- name: Lighthouse CI[\s\S]*?(?=\n      - name:)/)[0];
+  assert.match(lhci, /npm run lhci 2>&1 \| tee/, "LHCI output is kept in a log");
+  const step = workflow.match(/- name: Check Lighthouse CI covered every page[\s\S]*?(?=\n      - name:)/);
+  assert.ok(step, "count-check step exists");
+  assert.match(step[0], /Lighthouse CI over/);
+  assert.match(step[0], /find _site -name '\*\.html' \| wc -l/);
+  assert.ok(workflow.indexOf(step[0]) > workflow.indexOf(lhci), "runs after LHCI");
 });
