@@ -234,3 +234,87 @@ test("CLI: a file that exists but is not JSON is still a validation failure (exi
   const f = join(repoWith({ "x.json": "{nope" }), ".sdlc", "x.json");
   assert.equal(cli("validate", "--plugin", repoRoot, "--tracks", f).status, 1);
 });
+
+// --- NFR-3 / AC-17: gated steps cannot be removed or changed by a repo ---------------
+const trackById = (id) => pluginTracks.tracks.find((t) => t.id === id);
+const gatedOf = (id) => [...trackById(id).before, ...trackById(id).after].filter((s) => s.gate);
+const without = (steps, stepId) => steps.filter((s) => s.id !== stepId);
+const edit = (steps, stepId, patch) => steps.map((s) => (s.id === stepId ? { ...s, ...patch } : s));
+const gateError = (r, track, step, gate) =>
+  r.errors.some((e) => e === `.sdlc/tracks.json: tracks.${track}: step "${step}" carries gate ${gate} and cannot be removed or changed by a repo`);
+const override = (id, before, after) => ({ "tracks.json": { tracks: [{ id, before, after }] } });
+
+for (const [step, gate] of [["requirements", "G1"], ["design", "G2"], ["plan", "G3"], ["signoff", "G5"]]) {
+  test(`NFR-3: removing the ${gate} step "${step}" from UC2 is an error naming file, track, step and gate`, () => {
+    const uc2 = trackById("UC2");
+    const r = resolveTwice(override("UC2", without(uc2.before, step), without(uc2.after, step)));
+    assert.ok(gateError(r, "UC2", step, gate), r.errors.join("\n"));
+  });
+}
+
+test("NFR-3: emptying before and after on UC2 is an error for every gated step", () => {
+  const r = resolveTwice(override("UC2", [], []));
+  for (const s of gatedOf("UC2")) assert.ok(gateError(r, "UC2", s.id, s.gate), `${s.id}: ${r.errors.join("\n")}`);
+  const repo = repoWith(override("UC2", [], []));
+  const c = cli("resolve", "--plugin", repoRoot, "--repo", repo);
+  assert.equal(c.status, 1, c.stderr);
+  assert.ok(c.stderr.includes('step "signoff" carries gate G5'), c.stderr);
+});
+
+test("NFR-3: changing a gated step's gate value is an error", () => {
+  const uc2 = trackById("UC2");
+  const r = resolveTwice(override("UC2", edit(uc2.before, "requirements", { gate: "G2" }), uc2.after));
+  assert.ok(gateError(r, "UC2", "requirements", "G1"), r.errors.join("\n"));
+  const r2 = resolveTwice(override("UC2", uc2.before, edit(uc2.after, "signoff", { gate: undefined })));
+  assert.ok(gateError(r2, "UC2", "signoff", "G5"), r2.errors.join("\n"));
+});
+
+test("NFR-3: making a gated step planned is an error", () => {
+  const uc2 = trackById("UC2");
+  const r = resolveTwice(override("UC2", uc2.before, edit(uc2.after, "signoff", { planned: true })));
+  assert.ok(gateError(r, "UC2", "signoff", "G5"), r.errors.join("\n"));
+});
+
+test("NFR-3: adding a condition to a gated step is an error", () => {
+  const uc2 = trackById("UC2");
+  const r = resolveTwice(override("UC2", edit(uc2.before, "design", { condition: "adr-worthy" }), uc2.after));
+  assert.ok(gateError(r, "UC2", "design", "G2"), r.errors.join("\n"));
+});
+
+test("NFR-3: reordering two gated steps is an error", () => {
+  const uc2 = trackById("UC2");
+  const byId = (id) => uc2.before.find((s) => s.id === id);
+  const swapped = uc2.before.map((s) => (s.id === "requirements" ? byId("design") : s.id === "design" ? byId("requirements") : s));
+  const r = resolveTwice(override("UC2", swapped, uc2.after));
+  assert.ok(r.errors.some((e) => e.startsWith(".sdlc/tracks.json: tracks.UC2: step ") && e.includes("carries gate")), r.errors.join("\n"));
+});
+
+test("NFR-3: relabelling a gated step is allowed", () => {
+  const uc2 = trackById("UC2");
+  const r = resolveTwice(override("UC2", edit(uc2.before, "requirements", { label: "Discovery" }), uc2.after));
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.tracks.tracks.find((t) => t.id === "UC2").before.find((s) => s.id === "requirements").label, "Discovery");
+});
+
+test("NFR-3: removing, reordering and adding steps without a gate is allowed", () => {
+  const uc2 = trackById("UC2");
+  const r = resolveTwice(override("UC2", without(uc2.before, "adr-compliance"), [...without(uc2.after, "retro"), { id: "notify", label: "Notify", kind: "skill", planned: true }]));
+  assert.deepEqual(r.errors, []);
+});
+
+test("NFR-3: UC3's gated steps cannot be removed either", () => {
+  const uc3 = trackById("UC3");
+  const r1 = resolveTwice(override("UC3", uc3.before, without(uc3.after, "light-signoff")));
+  assert.ok(gateError(r1, "UC3", "light-signoff", "G5"), r1.errors.join("\n"));
+  const r2 = resolveTwice(override("UC3", without(uc3.before, "design-check"), uc3.after));
+  assert.ok(gateError(r2, "UC3", "design-check", "G2"), r2.errors.join("\n"));
+  const r3 = resolveTwice(override("UC3", [], []));
+  assert.ok(gateError(r3, "UC3", "triage", "G0"), r3.errors.join("\n"));
+});
+
+test("NFR-3: a gate-preserving override on every track is unchanged by the rule", () => {
+  for (const t of pluginTracks.tracks) {
+    const r = resolveTwice({ "tracks.json": { tracks: [{ id: t.id, before: t.before, after: t.after }] } });
+    assert.deepEqual(r.errors, [], t.id);
+  }
+});

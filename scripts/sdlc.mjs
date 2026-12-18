@@ -306,16 +306,33 @@ export function deepMerge(base, over) {
 }
 
 // Merge arrays of {id} objects: an override entry merges into the entry with the same id
-// (its fields replace, arrays included, unless `deep`), and an unknown id goes to `unknown`.
-function mergeById(base, over, { deep = false } = {}) {
+// (its fields replace, arrays included), and an unknown id goes to `unknown`.
+function mergeById(base, over) {
   const unknown = [];
   const out = base.map((x) => ({ ...x }));
   for (const o of over) {
     const i = out.findIndex((x) => x.id === o.id);
     if (i < 0) unknown.push(o);
-    else out[i] = deep ? deepMerge(out[i], o) : { ...out[i], ...o };
+    else out[i] = { ...out[i], ...o };
   }
   return { out, unknown };
+}
+
+// Gate steps (G0 to G5) of the plugin's track must survive any override: same id and gate, same
+// relative order among gated steps, and not made planned or conditional. Returns error strings.
+function gateErrors(was, now, file) {
+  const flat = (t) => [...(t.before ?? []), ...(t.after ?? [])];
+  const after = flat(now);
+  const errors = [];
+  let last = -1;
+  for (const s of flat(was).filter((x) => x.gate)) {
+    const i = after.findIndex((x) => x.id === s.id);
+    const n = after[i];
+    const changed = !n || n.gate !== s.gate || (n.planned === true && s.planned !== true) || (n.condition !== undefined && s.condition === undefined) || i < last;
+    if (changed) errors.push(`${file}: tracks.${was.id}: step "${s.id}" carries gate ${s.gate} and cannot be removed or changed by a repo`);
+    else last = i;
+  }
+  return errors;
 }
 
 const hasLoopStep = (t) => [...(t.before ?? []), ...(t.after ?? [])].some((s) => s.kind === "loop");
@@ -364,6 +381,7 @@ function mergeTracks(base, over, file) {
       if (now.usesLoop !== was.usesLoop) {
         errors.push(`${file}: tracks[${o.id}].usesLoop: a repo cannot change whether a track uses the loop`);
       }
+      errors.push(...gateErrors(was, now, file));
       const ships = was.types.some((id) => base.types[id]?.shipsCode);
       if (ships && hasLoopStep(was) && !hasLoopStep(now)) {
         errors.push(`${file}: tracks[${o.id}]: the loop step cannot be removed from a track that serves a code-shipping type`);
