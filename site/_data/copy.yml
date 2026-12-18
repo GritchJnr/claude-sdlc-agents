@@ -1,2 +1,12 @@
 theme_toggle:
   label: "Light theme"
+walkthrough:
+  in_progress: "in progress"
+  epic: "Epic"
+  pending: "pending"
+runs:
+  pages-showcase:
+    title: "Building the showcase site"
+  site-visual-design:
+    title: "Redesigning the showcase site"
+    intro: "This run gave the site its dev-tool look, from spec to sign-off."

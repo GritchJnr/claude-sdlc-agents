@@ -1,6 +1,6 @@
 ---
-layout: walkthrough
+layout: walkthrough-index
 title: Example run walkthrough
+width: wide
 permalink: /walkthrough/
 ---
-This page follows one real run of the pipeline: the run that built this site.
