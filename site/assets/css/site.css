@@ -355,3 +355,96 @@ a, .theme-toggle, .btn {
 .tiles li { padding: var(--space-3) var(--space-4); background: var(--color-surface); border: 1px solid var(--color-control); border-radius: var(--radius-2); }
 @media (min-width: 48rem) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 64rem) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Interactive pipeline (T-11, design C8). Without JS every panel shows; the rail and steps are plain boxes. */
+.pipeline {
+  list-style: none;
+  margin: var(--space-5) 0;
+  padding: 0 0 0 var(--space-5);
+  position: relative;
+}
+.pipeline::before {
+  content: "";
+  position: absolute;
+  left: 1.1rem;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--color-border);
+}
+.pipeline__step {
+  position: relative;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-control);
+  border-radius: var(--radius-2);
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+.pipeline__step:hover { border-color: var(--color-accent); }
+.pipeline__step[data-open] { background: var(--color-accent-subtle); border-color: var(--color-accent); }
+.pipeline__title { margin: 0; font-size: var(--step-1); line-height: 1.3; }
+.pipeline__title button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.pipeline__title button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-1); }
+.pipeline__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  font-family: var(--font-mono);
+  font-size: var(--step-0);
+  color: var(--color-fg);
+  background: var(--color-raised);
+  border: 1px solid var(--color-control);
+  border-radius: 50%;
+}
+.pipeline__step[data-open] .pipeline__num { color: var(--color-on-accent); background: var(--color-accent-strong); border-color: var(--color-accent); }
+.pipeline__gate { margin-top: var(--space-2); }
+.pipeline__panel dl { margin: var(--space-3) 0 var(--space-2); display: grid; gap: var(--space-1) var(--space-4); grid-template-columns: max-content minmax(0, 1fr); }
+.pipeline__panel dt { color: var(--color-fg-muted); }
+.pipeline__panel dd { margin: 0; }
+.pipeline__panel p { margin: 0; }
+.pipeline[data-enhanced] .pipeline__panel:not([hidden]) { animation: panel-in 150ms ease-out 1; }
+@keyframes panel-in { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 64rem) {
+  /* Steps on the left, the open panel sticky on the right. The li boxes dissolve, so the title button carries the step look. */
+  .pipeline[data-enhanced] { display: grid; grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); column-gap: var(--space-6); padding-left: 0; align-items: start; }
+  .pipeline[data-enhanced]::before { display: none; }
+  .pipeline[data-enhanced] .pipeline__step { display: contents; }
+  .pipeline[data-enhanced] .pipeline__title { grid-column: 1; margin-top: var(--space-3); }
+  .pipeline[data-enhanced] .pipeline__title button {
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-control);
+    border-radius: var(--radius-2);
+    transition: border-color 150ms ease-out, background-color 150ms ease-out;
+  }
+  .pipeline[data-enhanced] .pipeline__title button:hover { border-color: var(--color-accent); }
+  .pipeline[data-enhanced] .pipeline__title button[aria-expanded="true"] { background: var(--color-accent-subtle); border-color: var(--color-accent); }
+  .pipeline[data-enhanced] .pipeline__gate { display: none; }
+  .pipeline[data-enhanced] .pipeline__panel {
+    grid-column: 2;
+    grid-row: 1 / span 8;
+    position: sticky;
+    top: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    margin-top: var(--space-3);
+    background: var(--color-accent-subtle);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-3);
+  }
+}

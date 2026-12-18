@@ -22,3 +22,8 @@ export const phases = rowsAfter(/\|\s*Phase\s*\|\s*Skill\s*\|/).map(([cell]) => 
   const slug = `${number}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
   return { number: Number(number), name, slug };
 });
+
+// Full phase rows, cell for cell (backticks dropped from the skill cell, as the site shows it as <code>).
+export const phaseRows = rowsAfter(/\|\s*Phase\s*\|\s*Skill\s*\|/).map(([cell, skill, agents, gate], i) => ({
+  ...phases[i], skill: skill.replace(/`/g, ""), agents, gate,
+}));

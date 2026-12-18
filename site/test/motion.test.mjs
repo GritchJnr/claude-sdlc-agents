@@ -84,6 +84,43 @@ forEachEngine("motion", (t) => {
     } finally { await context.close(); }
   });
 
+  // T-11 (carried over from the T-7 review): opening a pipeline panel is a real animation for the guard to check.
+  // Click and list in one page task: a 150 ms animation can be gone before a second round trip (seen on Firefox in CI).
+  const openPanel = (page) => page.evaluate(() => {
+    document.querySelectorAll("[data-pipeline] .pipeline__title button")[1].click();
+    return document.getAnimations().map((a) => {
+      const timing = a.effect.getComputedTiming();
+      const props = new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)));
+      for (const k of ["offset", "easing", "composite", "computedOffset"]) props.delete(k);
+      return { name: a.animationName || "", duration: timing.duration, iterations: timing.iterations, props: [...props] };
+    });
+  });
+  t.test("AC-7: opening a pipeline panel runs an opacity-only 150 ms animation, once", async () => {
+    const { context, page } = await openPage(t.browser, { reducedMotion: "no-preference" });
+    try {
+      await goto(page, origin + "/claude-sdlc-agents/pipeline/");
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+      const list = await openPanel(page);
+      const open = list.find((a) => a.props.includes("opacity"));
+      assert.ok(open, `no opacity animation after opening a panel: ${JSON.stringify(list)}`);
+      assert.deepEqual(open.props, ["opacity"]);
+      assert.equal(open.duration, 150);
+      assert.equal(open.iterations, 1);
+    } finally { await context.close(); }
+  });
+
+  t.test("AC-7: with reduced motion the panel open is <= 1 ms", async () => {
+    const { context, page } = await openPage(t.browser, { reducedMotion: "reduce" });
+    try {
+      await goto(page, origin + "/claude-sdlc-agents/pipeline/");
+      const list = await openPanel(page);
+      // Firefox drops a 0.01 ms animation before it can be listed, so the style is checked as well.
+      for (const a of list) assert.ok(a.duration <= 1, JSON.stringify(a));
+      const d = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".pipeline__panel:not([hidden])")).animationDuration));
+      assert.ok(d <= 0.001, `animation-duration ${d}s`);
+    } finally { await context.close(); }
+  });
+
   t.test("AC-7: hover/focus transitions are 150 ms ease-out on colour properties only", async () => {
     const { context, page } = await openPage(t.browser, { reducedMotion: "no-preference" });
     try {

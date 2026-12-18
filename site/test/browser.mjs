@@ -136,6 +136,17 @@ export const interactions = [
       if ((await link.count()) > 0) await link.focus();
     },
   },
+  {
+    name: "AC-10 pipeline accordion",
+    async run(page) {
+      const buttons = page.locator("[data-pipeline] .pipeline__title button");
+      if ((await buttons.count()) === 0) return; // not the pipeline page, or JS off
+      const n = await buttons.count();
+      await buttons.nth(Math.min(2, n - 1)).click(); // opens a panel: the opacity transition the motion guard checks
+      await buttons.nth(0).focus();
+      await page.keyboard.press("Enter");
+    },
+  },
 ];
 
 export async function runInteractions(page) {
