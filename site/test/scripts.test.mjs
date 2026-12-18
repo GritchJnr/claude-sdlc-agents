@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
-import { listPages, read, siteDir, siteRoot, outDir } from "./helpers.mjs";
+import { listPages, read, siteDir, siteRoot, outDir, assetUrlPattern } from "./helpers.mjs";
 
 // AC-4 (static part), AC-25 (placement, size), NFR-2 (JS budget), NFR-4 (first-party only).
 // These replace the T-1 assertions "NFR-4: no <script> elements" and "NFR-4: CSP meta forbids scripts" (AC-22, D-2).
@@ -13,14 +13,15 @@ const JS = "/claude-sdlc-agents/assets/js/";
 const head = (html) => html.match(/<head[\s>][\s\S]*?<\/head>/i)[0];
 const scripts = (html) => [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .map((m) => ({ attrs: m[1], body: m[2], src: (m[1].match(/\ssrc="([^"]*)"/) || [])[1] }));
-const builtFile = (src) => join(siteRoot, src);
+const builtFile = (src) => join(siteRoot, src.split("?")[0]);
+const bare = (src) => src && src.split("?")[0];
 
 test("AC-25: the only head script is theme.js, before the stylesheet, blocking", () => {
   for (const { file, route } of pages) {
     const h = head(read(file));
     const s = scripts(h);
     assert.equal(s.length, 1, `${route}: head scripts`);
-    assert.equal(s[0].src, JS + "theme.js", route);
+    assert.equal(bare(s[0].src), JS + "theme.js", route);
     assert.doesNotMatch(s[0].attrs, /\b(defer|async|type|module)\b/i, `${route}: theme.js must block`);
     assert.ok(h.indexOf("theme.js") < h.indexOf('rel="stylesheet"'), `${route}: theme.js after stylesheet`);
   }
@@ -34,10 +35,11 @@ test("AC-4: every other script is deferred; every src is first-party and exists"
       assert.ok(s.src, `${route}: script without src (inline)`);
       assert.equal(s.body.trim(), "", `${route}: script has inline body`);
       assert.ok(s.src.startsWith(JS), `${route}: src ${s.src}`);
+      assert.match(s.src, assetUrlPattern(s.src.split("?")[0].slice("/claude-sdlc-agents".length)), `${route}: ${s.src} is not versioned`);
       assert.ok(existsSync(builtFile(s.src)), `${route}: ${s.src} missing from build`);
       if (!h.includes(s.src)) assert.match(s.attrs, /\bdefer\b/, `${route}: ${s.src} needs defer`);
     }
-    assert.ok(scripts(html).some((s) => s.src === JS + "site.js"), `${route}: site.js missing`);
+    assert.ok(scripts(html).some((s) => bare(s.src) === JS + "site.js"), `${route}: site.js missing`);
   }
 });
 
@@ -112,4 +114,29 @@ test("NFR-2 / AC-4: no dependencies and no vendored library in the site", () => 
       else assert.ok(!hashes.has(createHash("sha256").update(readFileSync(p)).digest("hex")), `${p} copies a node_modules file`);
     }
   }
+});
+
+// Added scope (T-13): cache-busting. GitHub Pages serves assets with max-age=600, so each
+// first-party CSS/JS URL carries ?v=<first 10 hex of the file's SHA-256>.
+test("cache-busting: every /assets/ stylesheet and script URL has a strict v= that matches the file hash, the same on every page", () => {
+  const seen = new Map(); // bare path -> versioned url
+  let count = 0;
+  for (const { file, route } of pages) {
+    const html = read(file);
+    const urls = [
+      ...[...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/gi)].map((m) => (m[0].match(/\bhref="([^"]*)"/) || [])[1]),
+      ...scripts(html).map((s) => s.src),
+    ].filter((u) => u && u.includes("/assets/"));
+    assert.ok(urls.length >= 3, `${route}: expected css + theme.js + site.js, got ${urls.length}`);
+    for (const u of urls) {
+      count += 1;
+      const bareUrl = u.split("?")[0];
+      assert.match(u, assetUrlPattern(bareUrl.slice("/claude-sdlc-agents".length)), `${route}: ${u}`);
+      const want = createHash("sha256").update(readFileSync(builtFile(u))).digest("hex").slice(0, 10);
+      assert.equal(u.split("?v=")[1], want, `${route}: ${u} does not match the file hash`);
+      assert.equal(seen.get(bareUrl) ?? u, u, `${route}: ${bareUrl} has two different versions`);
+      seen.set(bareUrl, u);
+    }
+  }
+  assert.ok(count > 0 && seen.has("/claude-sdlc-agents/assets/css/site.css"));
 });

@@ -89,15 +89,27 @@ export const longUnits = (text, min = 80) => [...new Set([...longParagraphs(text
 
 // AC-22 / NFR-4: the only <script> tags the layout may emit, in the exact form it writes them.
 // Add a page script (e.g. pipeline.js in T-11) here, in one place.
+// Cache-busting (T-13): every first-party asset URL carries ?v=<10 hex chars>, the start of
+// the file's SHA-256 (site/_plugins/asset_version.rb). Strict pattern, nothing looser.
+export const VERSION = "[0-9a-f]{10}";
+export const assetUrlPattern = (path) => new RegExp(`^${(baseUrl + path).replace(/[.]/g, "\\.")}\\?v=${VERSION}$`);
+const tagPattern = (path, attrs = "") =>
+  new RegExp(`<script src="${(baseUrl + path).replace(/[.]/g, "\\.")}\\?v=${VERSION}"${attrs}></script>`, "g");
 export const ALLOWED_SCRIPT_TAGS = [
-  `<script src="${baseUrl}/assets/js/theme.js"></script>`,
-  `<script src="${baseUrl}/assets/js/site.js" defer></script>`,
-  `<script src="${baseUrl}/assets/js/pipeline.js" defer></script>`,
+  tagPattern("/assets/js/theme.js"),
+  tagPattern("/assets/js/site.js", " defer"),
+  tagPattern("/assets/js/pipeline.js", " defer"),
+];
+// A concrete example of each allowed tag, for tests that need a literal.
+export const exampleScriptTags = [
+  `<script src="${baseUrl}/assets/js/theme.js?v=0123456789"></script>`,
+  `<script src="${baseUrl}/assets/js/site.js?v=0123456789" defer></script>`,
+  `<script src="${baseUrl}/assets/js/pipeline.js?v=0123456789" defer></script>`,
 ];
 
 // Remove exactly the allowed tags; anything still containing "<script" is a live script.
 export function stripAllowedScripts(html) {
-  return ALLOWED_SCRIPT_TAGS.reduce((h, tag) => h.split(tag).join(""), html);
+  return ALLOWED_SCRIPT_TAGS.reduce((h, re) => h.replace(re, ""), html);
 }
 
 // ---- Visible-text extraction for the copy checks (AC-21, ADR 0012) ----------

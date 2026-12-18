@@ -14,7 +14,7 @@ after(() => { server?.close(); });
 
 const cssFiles = [...new Set(pages.flatMap(({ file }) =>
   [...read(file).matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map((m) => m[1])))];
-const localPath = (href) => join(outDir, href.replace(new RegExp(`^${baseUrl}/?`), ""));
+const localPath = (href) => join(outDir, href.split("?")[0].replace(new RegExp(`^${baseUrl}/?`), ""));
 
 test("AC-3: no @font-face in any built HTML or CSS", () => {
   assert.ok(cssFiles.length > 0);
@@ -57,7 +57,7 @@ test("NFR-3: every page's HTML + CSS + JS + images is <= 102,400 bytes", () => {
   for (const { file, route } of pages) {
     const html = read(file);
     let total = Buffer.byteLength(html);
-    const refs = [...html.matchAll(/(?:href|src)="(\/claude-sdlc-agents\/[^"#?]+\.(?:css|js|png|svg|jpg|gif|webp|ico))"/g)].map((m) => m[1]);
+    const refs = [...html.matchAll(/(?:href|src)="(\/claude-sdlc-agents\/[^"#?]+\.(?:css|js|png|svg|jpg|gif|webp|ico))(?:\?v=[0-9a-f]{10})?"/g)].map((m) => m[1]);
     for (const ref of new Set(refs)) {
       const p = localPath(ref);
       if (existsSync(p)) total += statSync(p).size;
