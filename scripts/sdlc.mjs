@@ -7,6 +7,7 @@
 //        node scripts/sdlc.mjs templates --names a,b [--plugin <root>] [--repo <root>]
 //        node scripts/sdlc.mjs guard --file <f> --as <name> [--plugin <root>]
 //        node scripts/sdlc.mjs resolve [--plugin <root>] [--repo <root>]
+//        node scripts/sdlc.mjs specialists --input <file> [--plugin <root>] [--repo <root>]
 // Exit codes: 0 ok, 1 validation failure, 2 usage error (including a missing or unreadable input file).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve as resolvePath } from "node:path";
@@ -228,11 +229,87 @@ export function validateTracks(tracks, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Globs (design "Globs"): `**`, `*`, `?`, `{a,b}` and backslash escapes, matched on `/` paths,
+// anchored and case-sensitive. `**` becomes `(?:.*/)?` and `*` becomes `[^/]*`, with escaped
+// literals, so no nested quantifiers and no ReDoS.
+// ---------------------------------------------------------------------------
+const escapeRe = (c) => c.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
+
+export function compileGlob(glob) {
+  let i = 0;
+  const parse = (inBrace) => {
+    let out = "";
+    while (i < glob.length) {
+      const c = glob[i];
+      if (inBrace && (c === "," || c === "}")) return out;
+      if (c === "\\") {
+        if (i + 1 >= glob.length) throw new Error(`"${glob}": trailing escape`);
+        out += escapeRe(glob[i + 1]);
+        i += 2;
+      } else if (c === "*") {
+        if (glob[i + 1] === "*") {
+          const atStart = i === 0 || glob[i - 1] === "/";
+          let j = i;
+          while (glob[j] === "*") j += 1;
+          if (atStart && glob[j] === "/") { out += "(?:.*/)?"; i = j + 1; }
+          else if (atStart && j === glob.length) { out += ".*"; i = j; }
+          else { out += "[^/]*"; i = j; }
+        } else {
+          out += "[^/]*";
+          i += 1;
+        }
+      } else if (c === "?") {
+        out += "[^/]";
+        i += 1;
+      } else if (c === "{") {
+        i += 1;
+        const alts = [];
+        for (;;) {
+          alts.push(parse(true));
+          if (i >= glob.length) throw new Error(`"${glob}": unclosed "{"`);
+          if (glob[i++] === "}") break;
+        }
+        out += `(?:${alts.join("|")})`;
+      } else if (c === "}") {
+        throw new Error(`"${glob}": unmatched "}"`);
+      } else {
+        out += escapeRe(c);
+        i += 1;
+      }
+    }
+    return out;
+  };
+  const body = parse(false);
+  return new RegExp(`^${body}$`);
+}
+
+// ---------------------------------------------------------------------------
 // validateConfig: config/sdlc.json against config/sdlc.schema.json.
 // ---------------------------------------------------------------------------
+const SECURITY_AGENT = "sdlc-security-reviewer";
+const SECURITY_MANDATORY = ["hotfix", "security-fix"];
+
 export function validateConfig(config, opts = {}) {
   const file = opts.file ?? "config/sdlc.json";
   const errs = validateSchema(config, schemaFor("sdlc.schema.json", opts));
+  // Semantic checks, only on a config the schema accepts: globs compile, security keeps its mandatory types.
+  if (errs.length === 0) {
+    const bad = (path, message) => errs.push({ path, message });
+    for (const [agent, def] of Object.entries(config.specialists)) {
+      def.paths.forEach((g, i) => {
+        try { compileGlob(g); } catch (e) { bad(`specialists.${agent}.paths[${i}]`, e.message); }
+      });
+    }
+    const sec = config.specialists[SECURITY_AGENT];
+    if (!sec) bad(`specialists.${SECURITY_AGENT}`, "is required");
+    else {
+      for (const key of ["types", "mandatoryFor"]) {
+        for (const id of SECURITY_MANDATORY) {
+          if (!sec[key].includes(id)) bad(`specialists.${SECURITY_AGENT}.${key}`, `must include "${id}"`);
+        }
+      }
+    }
+  }
   return { ok: errs.length === 0, errors: fmt(file, errs) };
 }
 
@@ -468,6 +545,43 @@ export function resolve(pluginRoot, repoRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Specialist resolution (AC-28). set = (types containing the run's type) union (paths matching a
+// changed file) union run.add, minus run.remove, minus prRemove. A specialist whose mandatoryFor
+// contains the type is always in the set; removing it is refused. Output follows config order.
+// ---------------------------------------------------------------------------
+export function resolveSpecialists(resolved, input) {
+  const cfg = resolved.config?.specialists ?? {};
+  const type = input.type;
+  const files = [...new Set((input.changedFiles ?? []).map((f) => f.replace(/^(\.\/)+/, "")))].sort();
+  const add = input.run?.add ?? [];
+  const remove = new Set([...(input.run?.remove ?? []), ...(input.prRemove ?? [])]);
+  const set = [];
+  const refused = [];
+  for (const agent of add) {
+    if (!(agent in cfg)) refused.push({ agent, reason: `"${agent}" has no entry in config specialists, so it cannot be added` });
+  }
+  for (const [agent, def] of Object.entries(cfg)) {
+    const reasons = [];
+    if (def.types.includes(type)) reasons.push(`type ${type}`);
+    const globs = def.paths.map((g) => [g, compileGlob(g)]);
+    for (const f of files) {
+      const hit = globs.find(([, re]) => re.test(f));
+      if (hit) reasons.push(`path ${f} matches ${hit[0]}`);
+    }
+    if (add.includes(agent)) reasons.push("added for this run");
+    const mandatory = def.mandatoryFor.includes(type);
+    if (mandatory) reasons.push(`mandatory for ${type}`);
+    if (!reasons.length) continue;
+    if (remove.has(agent)) {
+      if (mandatory) refused.push({ agent, reason: `"${agent}" is mandatory for ${type} and cannot be removed` });
+      else continue;
+    }
+    set.push({ agent, reasons });
+  }
+  return { set, refused };
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 const FLAGS = {
@@ -475,8 +589,9 @@ const FLAGS = {
   templates: ["--plugin", "--repo", "--names"],
   guard: ["--plugin", "--file", "--as"],
   resolve: ["--plugin", "--repo"],
+  specialists: ["--plugin", "--repo", "--input"],
 };
-const USAGE = "usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] | templates --names a,b [--plugin <root>] [--repo <root>] | guard --file <f> --as <name> [--plugin <root>] | resolve [--plugin <root>] [--repo <root>]";
+const USAGE = "usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] | templates --names a,b [--plugin <root>] [--repo <root>] | guard --file <f> --as <name> [--plugin <root>] | resolve [--plugin <root>] [--repo <root>] | specialists --input <file> [--plugin <root>] [--repo <root>]";
 
 const statSyncSafe = (p) => { try { return statSync(p); } catch { return undefined; } };
 
@@ -530,6 +645,36 @@ export function runCli(argv) {
       stdout: `${JSON.stringify(r, null, 2)}\n`,
       stderr: [...r.errors.map((e) => `${e}\n`), ...r.warnings.map((w) => `warning: ${w}\n`)].join(""),
     };
+  }
+  if (parsed.command === "specialists") {
+    const file = parsed.flags.input;
+    if (!file) return { code: 2, stdout: "", stderr: `${USAGE} (specialists needs --input)` };
+    const errors = [];
+    const usage = [];
+    const input = readOrReport(file, errors, usage);
+    if (usage.length) return { code: 2, stdout: "", stderr: `${usage[0]}\n` };
+    if (input !== undefined) {
+      const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
+      if (!isObject(input)) errors.push(`${file}: $: must be an object`);
+      else {
+        if (typeof input.type !== "string") errors.push(`${file}: type: must be a string`);
+        if (!strings(input.changedFiles)) errors.push(`${file}: changedFiles: must be an array of strings`);
+        for (const [k, v] of [["run.add", input.run?.add], ["run.remove", input.run?.remove], ["prRemove", input.prRemove]]) {
+          if (v !== undefined && !strings(v)) errors.push(`${file}: ${k}: must be an array of strings`);
+        }
+        if (input.run !== undefined && !isObject(input.run)) errors.push(`${file}: run: must be an object`);
+      }
+    }
+    if (errors.length) return { code: 1, stdout: "", stderr: errors.map((e) => `${e}\n`).join("") };
+    let r;
+    try {
+      r = resolve(root, parsed.flags.repo && resolvePath(parsed.flags.repo));
+    } catch (e) {
+      if (UNREADABLE.has(e.code)) return { code: 2, stdout: "", stderr: unreadable(e.path ?? root, e) };
+      return { code: 1, stdout: "", stderr: `${e.message}\n` };
+    }
+    if (r.errors.length) return { code: 1, stdout: "", stderr: r.errors.map((e) => `${e}\n`).join("") };
+    return { code: 0, stdout: `${JSON.stringify(resolveSpecialists(r, input), null, 2)}\n`, stderr: "" };
   }
   if (parsed.command === "templates") {
     if (!parsed.flags.names) return { code: 2, stdout: "", stderr: `${USAGE} (templates needs --names)` };

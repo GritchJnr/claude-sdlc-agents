@@ -2,16 +2,29 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/GritchJnr/claude-sdlc-agents/config/sdlc.schema.json",
   "title": "sdlc configuration",
-  "description": "Structure of config/sdlc.json. The triage and specialists keys are added by later tickets.",
+  "description": "Structure of config/sdlc.json. The triage key is added by a later ticket.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["models", "escalationModel", "escalateAfterFailures", "maxFixRounds", "parallelBuilds"],
+  "required": ["models", "escalationModel", "escalateAfterFailures", "maxFixRounds", "parallelBuilds", "specialists"],
   "properties": {
     "$schema": { "type": "string" },
     "models": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^.+$" } },
     "escalationModel": { "type": "string", "pattern": "^.+$" },
     "escalateAfterFailures": { "type": "integer" },
     "maxFixRounds": { "type": "integer" },
-    "parallelBuilds": { "type": "integer" }
+    "parallelBuilds": { "type": "integer" },
+    "specialists": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["types", "paths", "mandatoryFor"],
+        "properties": {
+          "types": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" } },
+          "paths": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^.+$" } },
+          "mandatoryFor": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" } }
+        }
+      }
+    }
   }
 }

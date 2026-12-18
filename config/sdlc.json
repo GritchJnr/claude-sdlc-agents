@@ -9,5 +9,81 @@
   "escalationModel": "opus",
   "escalateAfterFailures": 2,
   "maxFixRounds": 2,
-  "parallelBuilds": 1
+  "parallelBuilds": 1,
+  "specialists": {
+    "sdlc-security-reviewer": {
+      "types": [
+        "security-fix",
+        "hotfix"
+      ],
+      "paths": [
+        "**/auth/**",
+        "**/*auth*",
+        "**/*session*",
+        "**/*crypto*",
+        "**/*secret*",
+        "**/.env*",
+        ".github/workflows/**",
+        "**/Dockerfile*",
+        "**/package.json",
+        "**/package-lock.json",
+        "**/yarn.lock",
+        "**/pnpm-lock.yaml",
+        "**/Gemfile",
+        "**/Gemfile.lock",
+        "**/requirements*.txt",
+        "**/poetry.lock",
+        "**/go.mod",
+        "**/go.sum",
+        "**/Cargo.toml",
+        "**/Cargo.lock",
+        "**/pom.xml",
+        "**/*.csproj"
+      ],
+      "mandatoryFor": [
+        "security-fix",
+        "hotfix"
+      ]
+    },
+    "sdlc-performance-reviewer": {
+      "types": [],
+      "paths": [
+        "**/*.sql",
+        "**/*cache*",
+        "**/*query*",
+        "**/*queries*",
+        "**/webpack.config.*",
+        "**/vite.config.*",
+        "**/rollup.config.*",
+        "**/esbuild.*",
+        "**/next.config.*"
+      ],
+      "mandatoryFor": []
+    },
+    "sdlc-accessibility-reviewer": {
+      "types": [],
+      "paths": [
+        "**/*.{html,css,scss,jsx,tsx,vue,svelte}",
+        "**/_layouts/**",
+        "**/_includes/**",
+        "**/templates/**/*.html"
+      ],
+      "mandatoryFor": []
+    },
+    "sdlc-data-reviewer": {
+      "types": [],
+      "paths": [
+        "**/migrations/**",
+        "**/migrate/**",
+        "**/*schema*",
+        "**/*.sql",
+        "**/models/**",
+        "**/*.prisma",
+        "**/entities/**",
+        "**/fixtures/**",
+        "**/seeds/**"
+      ],
+      "mandatoryFor": []
+    }
+  }
 }

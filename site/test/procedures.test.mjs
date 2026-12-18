@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { repoRoot } from "./sources.mjs";
-import { deepMerge, resolve } from "../../scripts/sdlc.mjs";
+import { deepMerge, resolve, resolveSpecialists } from "../../scripts/sdlc.mjs";
 
 const script = join(repoRoot, "scripts", "sdlc.mjs");
 const cli = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
@@ -348,4 +348,141 @@ test("NFR-3: a gate-preserving override on every track is unchanged by the rule"
     const r = resolveTwice({ "tracks.json": { tracks: [{ id: t.id, before: t.before, after: t.after }] } });
     assert.deepEqual(r.errors, [], t.id);
   }
+});
+
+// --- AC-16: specialists.<agent>.paths is replaced, not merged ---------------------
+const SEC = "sdlc-security-reviewer";
+const PERF = "sdlc-performance-reviewer";
+const A11Y = "sdlc-accessibility-reviewer";
+const DATA = "sdlc-data-reviewer";
+
+test("AC-16: an override of specialists.<agent>.paths replaces the array and keeps the rest", () => {
+  const r = resolveTwice({ "config.json": { specialists: { [PERF]: { paths: ["perf/**"] } } } });
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.config.specialists[PERF].paths, ["perf/**"]);
+  assert.deepEqual(r.config.specialists[SEC], pluginConfig.specialists[SEC]);
+  assert.deepEqual(r.config.specialists[PERF].types, pluginConfig.specialists[PERF].types);
+});
+
+// --- AC-27: the security rule on override -----------------------------------------
+test("AC-27: an override dropping hotfix from mandatoryFor stops resolve naming the path", () => {
+  const files = { "config.json": { specialists: { [SEC]: { mandatoryFor: ["security-fix"] } } } };
+  const r = resolveTwice(files);
+  assert.deepEqual(r.errors, [`.sdlc/config.json: specialists.${SEC}.mandatoryFor: must include "hotfix"`]);
+  assert.deepEqual(r.config.specialists[SEC], pluginConfig.specialists[SEC]);
+  const c = cli("resolve", "--plugin", repoRoot, "--repo", repoWith(files));
+  assert.equal(c.status, 1);
+  assert.match(c.stderr, /specialists\.sdlc-security-reviewer\.mandatoryFor: must include "hotfix"/);
+});
+
+test("AC-27: an override dropping security-fix from types stops resolve", () => {
+  const r = resolveTwice({ "config.json": { specialists: { [SEC]: { types: ["hotfix"] } } } });
+  assert.deepEqual(r.errors, [`.sdlc/config.json: specialists.${SEC}.types: must include "security-fix"`]);
+});
+
+test("AC-27: an override that keeps both ids and adds paths is accepted", () => {
+  const r = resolveTwice({ "config.json": { specialists: { [SEC]: { paths: ["infra/**"], types: ["security-fix", "hotfix", "chore"] } } } });
+  assert.deepEqual(r.errors, []);
+});
+
+// --- AC-28: resolution ------------------------------------------------------------
+const base = { config: pluginConfig };
+const names = (r) => r.set.map((m) => m.agent);
+const run = (input, resolved = base) => {
+  const a = resolveSpecialists(resolved, input);
+  assert.deepEqual(resolveSpecialists(resolved, structuredClone(input)), a); // NFR-4
+  return a;
+};
+
+test("AC-28: no match gives an empty set", () => {
+  assert.deepEqual(run({ type: "feature", changedFiles: ["README.md", "src/util.js"] }), { set: [], refused: [] });
+  assert.deepEqual(run({ type: "feature", changedFiles: [] }), { set: [], refused: [] });
+});
+
+test("AC-28: a path match adds the specialist with the file as the reason", () => {
+  const r = run({ type: "feature", changedFiles: ["db/migrations/1.sql", "README.md"] });
+  assert.deepEqual(names(r), [PERF, DATA]);
+  assert.deepEqual(r.set[0].reasons, ["path db/migrations/1.sql matches **/*.sql"]);
+  assert.ok(r.set[1].reasons.includes("path db/migrations/1.sql matches **/migrations/**"));
+  assert.ok(r.set[1].reasons.every((x) => x.startsWith("path db/migrations/1.sql matches ")));
+});
+
+test("AC-28: a type match adds security with the type as the reason", () => {
+  const r = run({ type: "hotfix", changedFiles: [] });
+  assert.deepEqual(names(r), [SEC]);
+  assert.ok(r.set[0].reasons.includes("type hotfix"));
+  assert.ok(r.set[0].reasons.includes("mandatory for hotfix"));
+});
+
+test("AC-28: run-level add includes a specialist with nothing else triggering it", () => {
+  const r = run({ type: "feature", changedFiles: [], run: { add: [A11Y], remove: [] } });
+  assert.deepEqual(r.set, [{ agent: A11Y, reasons: ["added for this run"] }]);
+});
+
+test("AC-28: run-level remove drops a path-matched specialist; per-PR removal drops another", () => {
+  const files = ["a.css", "db/migrations/1.sql"];
+  assert.deepEqual(names(run({ type: "feature", changedFiles: files, run: { add: [], remove: [A11Y] } })), [PERF, DATA]);
+  assert.deepEqual(names(run({ type: "feature", changedFiles: files, prRemove: [PERF, DATA] })), [A11Y]);
+});
+
+test("AC-28: removing a mandatory specialist is refused and it stays in the set", () => {
+  for (const input of [{ run: { add: [], remove: [SEC] } }, { prRemove: [SEC] }]) {
+    const r = run({ type: "security-fix", changedFiles: [], ...input });
+    assert.deepEqual(names(r), [SEC]);
+    assert.equal(r.refused.length, 1);
+    assert.equal(r.refused[0].agent, SEC);
+    assert.match(r.refused[0].reason, /mandatory for security-fix/);
+  }
+  // not mandatory for this type, so the removal stands
+  const ok = run({ type: "feature", changedFiles: ["package.json"], prRemove: [SEC] });
+  assert.deepEqual(ok, { set: [], refused: [] });
+});
+
+test("AC-28: add of an agent with no specialists entry is refused; unknown removals are ignored", () => {
+  const r = run({ type: "feature", changedFiles: [], run: { add: ["sdlc-nope"], remove: ["sdlc-nope2"] } });
+  assert.deepEqual(r.set, []);
+  assert.equal(r.refused.length, 1);
+  assert.equal(r.refused[0].agent, "sdlc-nope");
+});
+
+test("AC-28: a repo override of paths changes what matches, and the order is stable", () => {
+  const resolved = resolveTwice({ "config.json": { specialists: { [PERF]: { paths: ["perf/**"] } } } });
+  const r = run({ type: "feature", changedFiles: ["z.css", "perf/a.js", "db/migrations/1.sql"] }, resolved);
+  assert.deepEqual(names(r), [PERF, A11Y, DATA]);
+  assert.deepEqual(r.set[0].reasons, ["path perf/a.js matches perf/**"]);
+});
+
+test("AC-28: ./ prefixes and file order do not change the result", () => {
+  const a = run({ type: "feature", changedFiles: ["./a.css", "src/auth/x.js"] });
+  const b = run({ type: "feature", changedFiles: ["src/auth/x.js", "a.css"] });
+  assert.deepEqual(a, b);
+});
+
+test("AC-28: the specialists command resolves from an input file, twice the same", () => {
+  const dir = repoWith({});
+  const input = join(dir, "in.json");
+  writeFileSync(input, JSON.stringify({ type: "hotfix", changedFiles: ["a.css"], prRemove: [SEC] }));
+  const a = cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input);
+  assert.equal(a.status, 0, a.stderr);
+  assert.deepEqual(cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input).stdout, a.stdout);
+  const out = JSON.parse(a.stdout);
+  assert.deepEqual(out.set.map((m) => m.agent), [SEC, A11Y]);
+  assert.equal(out.refused[0].agent, SEC);
+});
+
+test("AC-28: the specialists command uses the repo layer and fails on a bad override or input", () => {
+  const dir = repoWith({ "config.json": { specialists: { [A11Y]: { paths: ["ui/**"] } } } });
+  const input = join(dir, "in.json");
+  writeFileSync(input, JSON.stringify({ type: "feature", changedFiles: ["ui/a.txt", "a.css"] }));
+  assert.deepEqual(JSON.parse(cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input).stdout).set.map((m) => m.reasons[0]), ["path ui/a.txt matches ui/**"]);
+  const bad = repoWith({ "config.json": { specialists: { [SEC]: { mandatoryFor: [] } } } });
+  const r = cli("specialists", "--plugin", repoRoot, "--repo", bad, "--input", input);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /mandatoryFor: must include "hotfix"/);
+  writeFileSync(input, JSON.stringify({ changedFiles: "x" }));
+  const r2 = cli("specialists", "--plugin", repoRoot, "--input", input);
+  assert.equal(r2.status, 1);
+  assert.match(r2.stderr, /in\.json: type: /);
+  assert.equal(cli("specialists", "--plugin", repoRoot).status, 2);
+  assert.equal(cli("specialists", "--plugin", repoRoot, "--input", join(dir, "nope.json")).status, 2);
 });
