@@ -2,6 +2,8 @@
 
 Date: 2026-12-17 · Status: Proposed · Feature: site-visual-design · Amends: [0004](0004-walkthrough-from-data-file.md) (file layout and schema; the hand-edited data-file decision stands)
 
+Amended by [0013](0013-run-docs-and-adrs-as-site-pages.md) (an artefact `url` may be a site route for a rendered doc; T-15 edits both data files once).
+
 ## Context
 The walkthrough must cover two runs: pages-showcase (#3) and this run (#34). `/walkthrough/` becomes an index, newest first, with one page per run under `/walkthrough/<feature>/` (AC-14, AC-15). Each run page shows its gates and artefacts as a timeline `<ol>`, not a table (AC-13). Today `site/_data/walkthrough.yml` holds one run (5 gates, 35 artefacts). `walkthrough.test.mjs` reads it with a small parser, and the layout hard-codes "Epic #3". Run titles and intro sentences are new copy, and AC-21(b) wants all new copy in one file.
 

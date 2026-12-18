@@ -1,6 +1,6 @@
 # Plan: Visual redesign of the showcase site
 
-Spec: `spec.md` (G1, 25 ACs, 8 NFRs) · Design: `design.md` (G2) · ADRs 0006–0012 (amend 0002, 0003, 0004) · Epic: #34
+Spec: `spec.md` (G1, 25 ACs, 8 NFRs) · Design: `design.md` (G2) · ADRs 0006–0012 (amend 0002, 0003, 0004); addendum 2026-12-18: ADR 0013 (amends 0001, 0003, 0010), T-15 · Epic: #34
 
 ## Decisions recorded at G2
 | # | Decision | Where it lands |
@@ -16,8 +16,18 @@ Spec: `spec.md` (G1, 25 ACs, 8 NFRs) · Design: `design.md` (G2) · ADRs 0006–
 | P-3 | Artefacts that don't exist yet are not listed (design assumption). The one exception is the sign-off report: the release PR lists it with an empty `url` (rendered "(pending)"), and the post-G5 PR fills the URL. | AC-15 requires the sign-off report on the page, and it only exists after release. This matches what pages-showcase did. Confirmed by the owner before the plan PR: the post-G5 PR is two lines (G5 date and sign-off URL). |
 | P-4 | Every test the design names for a later interaction (AC-5, AC-10, AC-13 in `network.test` and `motion.test`; UI contrast pairs in `a11y.test`) is created in T-7 / T-3 with the parts that exist then. The component ticket that adds the UI adds its interaction or pair to the same file. | Guard rails exist before components; each component is held to them in its own PR. |
 
+## Addendum decisions (2026-12-18)
+The owner approved one more ticket, T-15, in scope on 2026-12-18 (spec addendum, AC-26 to AC-30; design "Addendum 2026-12-18"; ADR 0013).
+
+| # | Decision | Why |
+|---|---|---|
+| A-1 | T-15 is built after T-14, as the last ticket before the release phase. | Owner decision. All visual work (T-13) and the README (T-14) exist first, so the doc layout reuses the finished styles. |
+| A-2 | T-15 is the one exception to P-2. It edits both walkthrough data files, but only to change rendered-doc `url`s to site routes and to append ADR 0013 and the addendum docs PR to this run's file. | AC-28. The release PR still appends the ticket PRs, the G4 date and the sign-off report. |
+| A-3 | T-15, not T-14, owns the final NFR-8 measurement. T-14 still records its table, and T-15 re-measures and updates it. | T-15 adds 20 pages to every every-page test and to lychee and LHCI, so it is the last change to the job time. |
+| A-4 | For the AC-18 check, T-15 pushes one review commit that adds `/docs/sdlc/site-visual-design/design/` and `/docs/adr/0013-run-docs-and-adrs-as-site-pages/` to `key-pages.json`. The owner reviews that run's contact sheet, then the commit is reverted before merge, so AC-16 stays at 48. | The same pattern as T-2's AC-17 proof commit. It shows the new doc layout to the owner without changing the permanent key-page set. |
+
 ## Build order
-T-1 → T-2 → T-3 → T-4 → T-5 → T-6 → T-7 → T-8 → T-9 → T-10 → T-11 → T-12 → T-13 → T-14 → release phase → sign-off → G5 → post-G5 PR
+T-1 → T-2 → T-3 → T-4 → T-5 → T-6 → T-7 → T-8 → T-9 → T-10 → T-11 → T-12 → T-13 → T-14 → T-15 → release phase → sign-off → G5 → post-G5 PR
 
 Dependency graph (no cycles; `parallelBuilds` is 1, so tickets run one at a time in the order above):
 - T-1 → T-2 → T-3
@@ -26,6 +36,7 @@ Dependency graph (no cycles; `parallelBuilds` is 1, so tickets run one at a time
 - T-5 + T-7 → T-8 → T-9 and T-10
 - T-6 + T-7 → T-11; T-7 → T-12
 - T-9 + T-10 + T-11 + T-12 → T-13 → T-14
+- T-9 + T-14 → T-15 (addendum: T-9 for `timeline.html`, T-14 for order and the README timing table)
 
 T-6 (Mermaid) comes before T-7 (guard rails) so `motion.test` never meets Mermaid's looping `dash` animation. T-2 (screenshots) comes second so every visual ticket from T-3 on has before/after evidence. T-8 (run pages) comes before T-10 (hero), because the hero's links to both run pages would otherwise fail the link check.
 
@@ -45,11 +56,12 @@ T-6 (Mermaid) comes before T-7 (guard rails) so `motion.test` never meets Mermai
 | T-11 | Interactive pipeline | L | T-6, T-7 | AC-10, AC-11, AC-19, AC-2, NFR-2 | **yes** |
 | T-12 | Agent cards and icons | M | T-7 | AC-12, AC-2, AC-11 old / AC-12 old | **yes** |
 | T-13 | Dev-tool polish on phase, agent and remaining pages | M | T-9, T-10, T-11, T-12 | AC-5 old, AC-6 old, AC-1, AC-2, NFR-3 | **yes** |
-| T-14 | `site/README.md` and the NFR-8 CI time measurement | S | T-13 | NFR-7, NFR-8 (owner) | no |
+| T-14 | `site/README.md` and the NFR-8 CI time measurement | S | T-13 | NFR-7, NFR-8 (checkpoint) | no |
+| T-15 | Run documents and ADRs as site pages, with a "↗ GitHub" cue (addendum 2026-12-18) | L | T-9, T-14 | AC-26 to AC-30, AC-23 (amended), AC-21 (doc pages), NFR-3 (amended), NFR-8 (final) | **yes** |
 
 "old" = a pages-showcase AC that the ticket must keep passing while it changes the markup it checks.
 
-Counts: S = 1 (T-14), M = 10 (T-1, T-3, T-5 to T-10, T-12, T-13), L = 3 (T-2, T-4, T-11). 14 implementer tickets, no orchestrator tickets. Visual check required on 10 tickets (T-3, T-4, T-6 to T-13).
+Counts: S = 1 (T-14), M = 10 (T-1, T-3, T-5 to T-10, T-12, T-13), L = 4 (T-2, T-4, T-11, T-15). 15 implementer tickets, no orchestrator tickets. Visual check required on 11 tickets (T-3, T-4, T-6 to T-13, T-15).
 
 ## AC coverage
 | AC / NFR | Tickets |
@@ -74,19 +86,24 @@ Counts: S = 1 (T-14), M = 10 (T-1, T-3, T-5 to T-10, T-12, T-13), L = 3 (T-2, T-
 | AC-18 | Every ticket marked "yes" above, at G4; the `main` contact sheet at G5 |
 | AC-19 | T-7; T-11 (move-not-copy keeps it); every later page change keeps it |
 | AC-20 | T-4 (`scripts.test`) |
-| AC-21 | T-5; T-9 (`<thead>` exclusion); T-4, T-8, T-10, T-11, T-12 add their keys to `copy.yml` |
+| AC-21 | T-5; T-9 (`<thead>` exclusion); T-4, T-8, T-10, T-11, T-12 add their keys to `copy.yml`; T-15 (doc-page rule, `external.github`) |
 | AC-22 | T-1 (mobile move), T-4 (NFR-4 tests + D-2), T-9 (walkthrough selectors); reviewer diffs `site/test/` on every PR |
-| AC-23 | T-8 (22 pages, count-check step) |
+| AC-23 | T-8 (22 pages, count-check step); T-15 (amended: doc-page sample, 27 of 42) |
 | AC-24 | Sign-off |
 | AC-25 | T-4 |
+| AC-26 | T-15 |
+| AC-27 | T-15 |
+| AC-28 | T-15; release PR and post-G5 PR keep using site routes for docs |
+| AC-29 | T-15 |
+| AC-30 | T-15 |
 | NFR-1 | T-3, T-4, T-11, T-12; LHCI on every PR |
 | NFR-2 | T-4 (budget test); T-11 (adds `pipeline.js`, still in budget) |
-| NFR-3 | T-6 (`fonts.test` weight and CSS checks); every later CSS change stays under 30 KB |
+| NFR-3 | T-6 (`fonts.test` weight and CSS checks); every later CSS change stays under 30 KB; T-15 (doc pages ≤ 204,800 B) |
 | NFR-4 | T-4 (one storage key); T-7 (third-party = 0); `mobile.test` cookies = 0 (T-1) |
 | NFR-5 | T-1 (three engines in CI); Baseline-only features checked in review on every ticket |
 | NFR-6 | T-2 (base worktree removed before the guard); guard stays on every PR |
 | NFR-7 | T-3 (tokens), T-5 (one copy file), T-14 (README) |
-| NFR-8 | T-1 and T-2 (checkpoints), T-14 (owner of the final measurement) |
+| NFR-8 | T-1, T-2 and T-14 (checkpoints), T-15 (owner of the final measurement, A-3) |
 
 ## Visual check at G4 (AC-18)
 Applies to every ticket marked "yes": any PR whose diff touches `site/assets/`, `site/_layouts/` or `site/_includes/` (AC-18, widened at G3).
@@ -106,19 +123,20 @@ Budget: Playwright install + 3E tests + screenshots + base build + contact sheet
 | Baseline | T-1 | Records the `build` job time of the last v0.3.0 PR run (from its job log) in the T-1 PR as the reference. Measures Playwright install + `mobile.test` 3E. |
 | Checkpoint | T-2 | Adds screenshots (after), base build + screenshots (before) and contact sheet. PR states the step timings. |
 | Every later ticket | T-3 to T-13 | PR description gives the job time and the delta against the reference, one line. |
-| **Final, gating** | **T-14** | All 3E tests are in place. T-14 measures the job on its own PR from the job log, per step, and records the table in `site/README.md` and the PR. Release notes copy it. |
+| Checkpoint | T-14 | All 3E tests are in place. T-14 measures the job on its own PR from the job log, per step, and records the table in `site/README.md` and the PR. |
+| **Final, gating** | **T-15** | With 42 pages and the LHCI doc sample, T-15 measures the job on its own PR per step and updates the `site/README.md` table. The whole `build` job must be ≤ 11m11s (the working budget recorded on the epic; projection ≈ 10m40s, ADR 0013). Release notes copy the table. |
 
 If a measurement goes over 8 min, in this order (design "Deployment"): (1) run Firefox only on the 3E list; (2) raise `node --test --test-concurrency` to 4 (the runner's vCPUs). Never drop a 3E check and never cut screenshots. Note the change in the PR. If it is still over after both, the ticket does not merge: the orchestrator brings the numbers to the owner, who decides between a spec change (docs PR) and more optimisation.
 
 ## Walkthrough data file ownership
-- **Pages-showcase (`site/_data/walkthrough/pages-showcase.yml`):** moved by T-8 with `git mv`, plus `feature`, `epic` and per-artefact `gate` keys. No other line changes (migration check in `walkthrough.test`). Not edited again in this run.
+- **Pages-showcase (`site/_data/walkthrough/pages-showcase.yml`):** moved by T-8 with `git mv`, plus `feature`, `epic` and per-artefact `gate` keys. No other line changes (migration check in `walkthrough.test`). Edited again only by T-15, which changes the 9 rendered-doc `url`s to site routes (A-2; the scrub report stays on GitHub).
 - **This run (`site/_data/walkthrough/site-visual-design.yml`, epic #34):** T-8 creates it. It lists everything that exists when T-8 is built:
   - gates: G1 `2026-12-17` (docs PR #35), G2 `2026-12-17` (design PR #36), G3 = the plan PR merge date (from the epic comment); G4 and G5 empty;
   - artefacts: spec (G1), docs PR #35 (G1), design (G2), ADRs 0006–0012 (G2), docs PR #36 (G2), plan (G3), plan PR (G3), every ticket issue T-1 to T-14 (G3, all created at G3), and the PRs of tickets already merged when T-8 is built (T-1 to T-6, G4). Labels follow the pages-showcase form, for example "T-3 issue #NN: Design tokens and both themes" (D-1: data, not copy).
-- **Later ticket PRs don't edit it** (P-2).
+- **Later ticket PRs don't edit it** (P-2), except T-15 (A-2: 10 doc `url`s → site routes; appends ADR 0013 and the addendum docs PR under G4).
 - **The release PR** appends the PR of every ticket not yet listed (T-8 onwards), sets the G4 date (date the last ticket PR merged) and adds the sign-off report with an empty `url` (P-3).
 - **The post-G5 PR** sets the G5 date and fills the sign-off report URL. `/walkthrough/` then shows the G5 date instead of "in progress".
-- Every URL points at `https://github.com/GritchJnr/claude-sdlc-agents/...` and at something that already exists, because lychee checks it (pages-showcase AC-14).
+- Every URL points at `https://github.com/GritchJnr/claude-sdlc-agents/...` or, from T-15, at a site route of a rendered doc (`/docs/...`). It must point at something that already exists, because lychee checks it (pages-showcase AC-14). From T-15 the sign-off report's URL is `/docs/sdlc/site-visual-design/signoff/`. That page exists only once `signoff.md` is on `main`, so the post-G5 PR fills it in after the sign-off report has merged.
 - `walkthrough.test`'s non-vacuous checks are written so they hold for both a finished run (pages-showcase: every gate dated, every artefact linked) and an in-progress one, so the release and post-G5 PRs change data only.
 
 ## Tickets
@@ -263,15 +281,25 @@ If a measurement goes over 8 min, in this order (design "Deployment"): (1) run F
 - **Test approach:** `duplicates.test` green (the README must not quote any README, agent or skill paragraph). Manual: follow `site/README.md` on a clean checkout with tags (`npm ci && bundle install`, Playwright install, `npm run build`, `npm test`), exit 0. NFR-8: per-step timings from this PR's job log against the T-1 reference, total ≤ 8 min; if over, see "NFR-8 CI time budget".
 - **Notes:** `site/README.md` is excluded from the build. The repo-root `README.md` is not touched.
 
+### T-15: Run documents and ADRs as site pages, with a "↗ GitHub" cue (addendum 2026-12-18)
+- **Goal:** each walkthrough run's spec, design, plan and sign-off (where it exists), and every ADR, is a page under `/docs/`. Walkthrough and doc-to-doc links to them stay on the site, and every remaining GitHub link on run and doc pages shows a visible "↗ GitHub" cue.
+- **ACs:** AC-26, AC-27, AC-28, AC-29, AC-30; AC-23 (amended: LHCI doc sample), AC-21 (doc-page rule, new key `external.github`), NFR-3 (amended: doc pages ≤ 204,800 B), NFR-6, NFR-8 (final measurement, A-3); kept: AC-13, AC-14, AC-15, pages-showcase AC-7/AC-8 migration check
+- **Size:** L
+- **Depends on:** T-9 (`timeline.html` renders the artefact links that get the cue), T-14 (owner's order; the README timing table it updates)
+- **Visual check:** **yes** (`site/_layouts/doc.html`, `site/_includes/ext.html`, `site/_includes/timeline.html`, `site/assets/css/site.css`). Use the review commit (A-4): two doc pages are added to `key-pages.json` for one CI run, the owner reviews that contact sheet, and the commit is reverted before merge.
+- **Likely files:** `site/_plugins/sdlc_sources.rb` (`doc_index` first in `generate`; `rewrite_links` with the doc map and baseurl; `render_markdown` keyword args `header_offset:`, `mark_external:`; `generate_doc_pages`; build fails on a missing `# ` line, a duplicate title, an id clash with `main` or a taken route), `site/_layouts/doc.html` (new), `site/_includes/ext.html` (new), `site/_includes/timeline.html` and `site/_layouts/walkthrough-run.html` (absolute `url` → cue; `/…` → `relative_url`; cue on the epic link), `site/_data/copy.yml` (`external.github: "GitHub"`), `site/_data/walkthrough/pages-showcase.yml` (9 `url`s) and `site-visual-design.yml` (10 `url`s, plus ADR 0013 and the addendum docs PR under `G4`), `site/assets/css/site.css` (`.ext`, `.doc-meta`, `.doc-body`), `site/scripts/lhci.mjs` (sample: largest page per kind under `/docs/`; new log line), `.github/workflows/site.yml` (AC-23 count step: `N = built − T + D`, read from the log), `site/test/doc-routes.mjs` (new: the ADR 0013 rule, `blobToRoute`), `site/test/docs.test.mjs` (new), `site/test/docs-injection.test.mjs` (new), `site/test/walkthrough.test.mjs`, `site/test/copy.test.mjs` + `copy-page-map.mjs` (doc-page rule, mapping-aware baseline fill), `site/test/fonts.test.mjs` (doc weight), `site/test/content.test.mjs` (42 routes), `site/test/sync.test.mjs`, `site/test/sources-failure.test.mjs`, `site/README.md` (how docs become pages; NFR-8 table)
+- **Test approach:** `docs.test`: the route set from `doc-routes.mjs` over the repo equals the `_site` doc pages (20); no `interview.md` page; h1 and `<title>` = source `# ` text + ` · sdlc`; source `##`–`####` headings appear in order in `[data-source]`; design.md's ADR links resolve to `/claude-sdlc-agents/docs/adr/…/`; site-visual-design spec → pages-showcase spec route; no `_site` page has an href to `blob/main/<rendered doc path>`; every `a[href^="https://github.com/"]` on run and doc pages has one `.ext` (`↗` in `aria-hidden`, text "GitHub"); site links have no `.ext`; no `target` attribute; source and back links present; axe-core all rules on every doc page (Chromium) = 0 violations. `docs-injection.test` (temp copy): `<script>`, `onerror=`, `javascript:` link, `{{ site.title }}` and `{: onclick="x"}` in a probe ADR all come out inert; a `mermaid` fence → `pre code.language-mermaid`, no `<svg>`. `sync.test`: probe `docs/adr/9999-probe.md` and a probe `signoff.md` get pages with no `site/` edit. `sources-failure.test`: no `# ` line, duplicate title and heading id `main` each fail the build, naming the file. `walkthrough.test`: each artefact whose blob path is a rendered doc has `url` = route, and the route exists; the migration check accepts only `new === blobToRoute(old)` changes. `copy.test`: baseline fill accepts the same mapping; on `/docs/` routes `[data-source]` and the title are source text, and the meta line passes the normal rule. `fonts.test`: doc pages ≤ 204,800 B, others ≤ 102,400 B. `content.test`: 42 routes, titles unique. All every-page tests (mobile, nojs, network, motion, a11y, scripts, smoke) green on 42 pages. CI: lychee green; LHCI "over 27 pages (22 site + 5 of 20 doc pages sampled)", count step green; `key-pages.json` back to 8 entries after the review commit is reverted (48 images).
+- **Notes:** ADR 0013. Exception A-2 to P-2. The PR description names the changed assertions (AC-22): the migration check's `url` equality and the `walkthrough.test` "this-repo URLs" check now accept site routes; `copy.test`'s `fillBaselineData` allowance; the AC-23 count formula. Nothing in `docs/` is edited by the build (NFR-6 guard). `interview.md` stays off the site (spec addendum). PR description: the per-step job time against 11m11s (A-3). If it is over, the PR doesn't merge and the owner decides (see "NFR-8 CI time budget"). The cue is text inside the link, never an icon alone, and never `target="_blank"`.
+
 ## Release phase (not a ticket)
-- The release PR updates `site/_data/walkthrough/site-visual-design.yml`: URLs of every ticket PR not yet listed (T-8 onwards), the G4 date, and the sign-off report with an empty `url` (P-3). It touches `site/`, so the full CI runs, including the link check.
+- The release PR updates `site/_data/walkthrough/site-visual-design.yml`: URLs of every ticket PR not yet listed (T-8 onwards, T-15 included), the G4 date, and the sign-off report with an empty `url` (P-3). It touches `site/`, so the full CI runs, including the link check.
 - Release notes include the NFR-8 timing table from T-14.
 - The scribe's changelog and version bump touch `README.md` / `plugin.json`; that rebuilds the site from source, which is expected.
 
 ## Sign-off (not a ticket)
 - AC-24: the verifier re-runs the pages-showcase AC-18 to AC-20 commands (ADR 0005, S1–S4) over this run's commits, issues and PRs, and records the commands and results in `docs/sdlc/site-visual-design/signoff.md`, 0 matches.
 - AC-18 (G5): the owner answers the 5 questions on the contact sheet of the latest `main` run; the orchestrator records the answers with the artifact link in `signoff.md`.
-- AC-15: count the artefacts on the live `/walkthrough/site-visual-design/` against `gh issue list --milestone` and `gh pr list` for #34. AC-14: index shows both runs, #34 "in progress". Pages-showcase AC-16: workflow green, landing 200, the JS files under `/assets/js/` return 200 on the live site, lychee against the live URL 0 broken. AC-23: LHCI log count = 22.
+- AC-15: count the artefacts on the live `/walkthrough/site-visual-design/` against `gh issue list --milestone` and `gh pr list` for #34. AC-14: index shows both runs, #34 "in progress". Pages-showcase AC-16: workflow green, landing 200, the JS files under `/assets/js/` return 200 on the live site, lychee against the live URL 0 broken. AC-23 (amended): LHCI log count = built pages − doc pages + 5 (27 with 42 built; still 27 once this run's `signoff.md` makes 43). AC-26 to AC-29: the doc pages and the "↗ GitHub" cue on the live run pages.
 
 ## After G5 (not a ticket)
 A small follow-up PR, opened after the user says "sign off", sets the G5 `passed` date in `site/_data/walkthrough/site-visual-design.yml` and fills the sign-off report URL. It runs the normal CI and goes through G4 (user merges); it changes data only, so no visual check. Once merged and deployed, the orchestrator confirms the live run page shows the G5 date and `/walkthrough/` shows it instead of "in progress", then the scribe closes the milestone and epic.

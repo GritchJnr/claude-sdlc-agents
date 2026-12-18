@@ -2,6 +2,8 @@
 
 Date: 2026-12-16 · Status: Proposed · Feature: pages-showcase
 
+Amended by [0013](0013-run-docs-and-adrs-as-site-pages.md) (doc pages; relative links to rendered docs stay on the site), site-visual-design.
+
 ## Context
 AC-11 and AC-12 need site pages built from `README.md`, `agents/*.md`, `skills/*/SKILL.md`, `config/sdlc.json` and `.claude-plugin/plugin.json`, which all sit outside the Jekyll source `site/`. A new `agents/<x>.md` must produce a page with no edit under `site/`. Jekyll's `include_relative` refuses paths that leave the source folder, and collections must be `_name` folders inside it. The GitHub Pages built-in build only allows whitelisted plugins, but that limit doesn't apply when Jekyll runs in GitHub Actions (interview: `site/` + Actions deploy). NFR-6: the build reads plugin files and never writes them.
 
