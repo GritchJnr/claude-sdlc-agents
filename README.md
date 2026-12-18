@@ -119,7 +119,22 @@ Escalation: after 2 failed attempts on a ticket, the same implementer definition
 ## Requirements
 
 - GitHub CLI (`gh`) signed in with repo scope
+- Node.js 18 or later (the plugin's `scripts/sdlc.mjs` runs its deterministic checks; there is no fallback)
 - Online use: the repo attached to the session
+
+## Per-repo overrides
+
+A repo can layer its own settings over the plugin's without forking it. Every file is optional:
+
+```
+.sdlc/
+  config.json                  # merged over config/sdlc.json
+  tracks.json                  # merged by id over config/tracks.json
+  templates/spec.md            # replaces templates/spec.md
+  agents/sdlc-implementer.md   # added to that agent's brief as REPO INSTRUCTIONS
+```
+
+Setup runs `node scripts/sdlc.mjs resolve` and stops on any error. Objects merge key by key, and arrays and scalars replace the default. A tracks override cannot add a type or track id, mark a planned track available, or remove the loop from a track that ships code. A template override must keep the headings and table columns the plugin's template declares on line 1, or setup stops naming the file and the missing heading. Agent files never widen an agent's limits.
 
 ## Install
 
