@@ -1,0 +1,20 @@
+{%- comment -%} Interactive pipeline (design C8): every panel is plain markup, so it all shows with JS off. {%- endcomment -%}
+<ol class="pipeline" data-pipeline>
+{%- for p in site.data.readme.phases %}
+  <li class="pipeline__step" data-gate="{{ p.gate | escape }}">
+    <h2 class="pipeline__title" id="ps-{{ p.slug }}"><span class="pipeline__num">{{ p.number }}</span> {{ p.name | escape }}</h2>
+    <span class="chip pipeline__gate">{{ p.gate | escape }}</span>
+    <div class="pipeline__panel" id="pp-{{ p.slug }}">
+      <dl>
+        <dt>Skill</dt>
+        <dd><code>{{ p.skill | escape }}</code></dd>
+        <dt>Agents, in order</dt>
+        <dd>{{ p.agents | escape }}</dd>
+        <dt>Gate</dt>
+        <dd>{{ p.gate | escape }}</dd>
+      </dl>
+      <p><a href="{{ '/phases/' | append: p.slug | append: '/' | relative_url }}">{{ site.data.copy.pipeline.open_phase }}</a></p>
+    </div>
+  </li>
+{%- endfor %}
+</ol>

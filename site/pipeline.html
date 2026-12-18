@@ -2,10 +2,14 @@
 layout: default
 title: Pipeline
 permalink: /pipeline/
+width: wide
+scripts: [/assets/js/pipeline.js]
 ---
 <h1>Pipeline and gates</h1>
 
 <p>Every phase ends at a gate where you decide. The diagram is the flowchart from the plugin README, drawn at build time.</p>
+
+{% include pipeline.html %}
 
 <figure class="diagram" role="img" aria-label="Flowchart of the SDLC pipeline: you start the orchestrator, which runs eight phases in order. Phases 1 to 5 each end at a human gate. The gates are listed in the table below.">
 {{ site.data.readme.pipeline_svg }}

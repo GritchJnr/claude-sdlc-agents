@@ -21,3 +21,5 @@ built_by:
   between: "and"
   link_b: "Redesigning the showcase site"
   after: "."
+pipeline:
+  open_phase: "Open phase page"
