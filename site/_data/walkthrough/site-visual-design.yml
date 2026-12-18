@@ -26,7 +26,7 @@ artefacts:
     url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/site-visual-design/spec.md"
     gate: "G1"
   - kind: pr
-    label: "Docs PR #35 (spec)"
+    label: "Docs PR #35 (spec, design)"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/35"
     gate: "G1"
   - kind: design

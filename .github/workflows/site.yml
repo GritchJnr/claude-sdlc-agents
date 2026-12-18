@@ -128,7 +128,10 @@ jobs:
         run: |
           export CHROME_PATH="$(find ~/.cache/puppeteer/chrome -type f -name chrome | head -1)"
           echo "Using Chrome at $CHROME_PATH"
-          npm run lhci 2>&1 | tee "$RUNNER_TEMP/lhci.log"
+          rc=0
+          npm run lhci > "$RUNNER_TEMP/lhci.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/lhci.log"
+          exit $rc
 
       - name: Check Lighthouse CI covered every page (AC-23)
         run: |

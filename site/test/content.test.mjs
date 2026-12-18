@@ -432,6 +432,15 @@ test("AC-17: workflow top-level permissions is exactly contents: read and build 
   assert.doesNotMatch(build[1], /^ {4}permissions:/m);
 });
 
+test("AC-15: the LHCI step does not mask its exit status behind a pipe", () => {
+  const step = workflow.match(/- name: Lighthouse CI[^\n]*\n([\s\S]*?)(?=\n      - name:)/);
+  assert.ok(step, "no Lighthouse CI step");
+  const hasPipe = /npm run lhci[^\n|]*(?<!\|)\|(?!\|)/.test(step[1]);
+  const pipefail = /pipefail/.test(step[1]);
+  assert.ok(!hasPipe || pipefail, "LHCI is piped (e.g. to tee) without pipefail, so a score failure would not fail CI");
+  assert.match(step[1], /exit \$rc|pipefail/, "LHCI exit status must be preserved");
+});
+
 test("AC-16: every key-pages.json path exists in _site", () => {
   const keys = JSON.parse(readFileSync(join(siteDir, "test", "key-pages.json"), "utf8"));
   assert.equal(keys.length, 8, "AC-16: 8 key pages (48 images)");
@@ -446,7 +455,7 @@ test("AC-16: every key-pages.json path exists in _site", () => {
 
 test("AC-23: the workflow compares the LHCI page count with the built HTML files", () => {
   const lhci = workflow.match(/- name: Lighthouse CI[\s\S]*?(?=\n      - name:)/)[0];
-  assert.match(lhci, /npm run lhci 2>&1 \| tee/, "LHCI output is kept in a log");
+  assert.match(lhci, /npm run lhci > "\$RUNNER_TEMP\/lhci\.log" 2>&1/, "LHCI output is kept in a log");
   const step = workflow.match(/- name: Check Lighthouse CI covered every page[\s\S]*?(?=\n      - name:)/);
   assert.ok(step, "count-check step exists");
   assert.match(step[0], /Lighthouse CI over/);

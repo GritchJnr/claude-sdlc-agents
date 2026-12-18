@@ -9,4 +9,4 @@ runs:
     title: "Building the showcase site"
   site-visual-design:
     title: "Redesigning the showcase site"
-    intro: "This run gave the site its dev-tool look, from spec to sign-off."
+    intro: "This run is giving the site its dev-tool look, and is still awaiting sign-off."
