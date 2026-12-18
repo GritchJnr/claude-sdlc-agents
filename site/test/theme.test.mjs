@@ -26,6 +26,24 @@ forEachEngine("theme", (t) => {
     }
   });
 
+  // Emulated "no-preference" matches light on all three engines, so AC-5(a) cannot be tested live.
+  // Substitute: stub matchMedia so the light query reports no match (what a no-preference browser reports for dark-default).
+  t.test("AC-5 a (substitute): when the light query does not match, the page is dark", async () => {
+    const { context, page } = await openPage(t.browser, { theme: "light" });
+    try {
+      await context.addInitScript(() => {
+        const real = window.matchMedia.bind(window);
+        window.matchMedia = (q) => (/prefers-color-scheme:\s*light/.test(q)
+          ? { matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }
+          : real(q));
+      });
+      await goto(page, origin + B + "/");
+      assert.equal(await themeOf(page), "dark");
+      const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      assert.equal(bg, "rgb(11, 13, 18)");
+    } finally { await context.close(); }
+  });
+
   t.test("AC-5 c: click and keyboard (Enter, Space) switch the theme and aria-pressed", async () => {
     const { context, page } = await openPage(t.browser, { theme: "dark" });
     try {

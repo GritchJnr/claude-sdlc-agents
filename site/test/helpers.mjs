@@ -86,3 +86,15 @@ export function longLines(text, min = 80) {
 
 // Whole paragraphs plus single lines, de-duplicated.
 export const longUnits = (text, min = 80) => [...new Set([...longParagraphs(text, min), ...longLines(text, min)])];
+
+// AC-22 / NFR-4: the only <script> tags the layout may emit, in the exact form it writes them.
+// Add a page script (e.g. pipeline.js in T-11) here, in one place.
+export const ALLOWED_SCRIPT_TAGS = [
+  `<script src="${baseUrl}/assets/js/theme.js"></script>`,
+  `<script src="${baseUrl}/assets/js/site.js" defer></script>`,
+];
+
+// Remove exactly the allowed tags; anything still containing "<script" is a live script.
+export function stripAllowedScripts(html) {
+  return ALLOWED_SCRIPT_TAGS.reduce((h, tag) => h.split(tag).join(""), html);
+}
