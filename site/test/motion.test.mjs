@@ -49,6 +49,41 @@ forEachEngine("motion", (t) => {
     }
   });
 
+  // T-10 (carried over from the T-7 review): the hero entrance is the first real animation, so the
+  // loops above are no longer empty. Restart it so the check does not depend on load timing.
+  const restartHero = (page) => page.evaluate(() => {
+    const hero = document.querySelector(".hero");
+    hero.style.animation = "none";
+    void hero.offsetWidth;
+    hero.style.animation = "";
+    return document.getAnimations().length;
+  });
+  t.test("AC-7: the landing hero has an entrance animation (opacity + translate, 400 ms, once)", async () => {
+    const { context, page } = await openPage(t.browser, { reducedMotion: "no-preference" });
+    try {
+      await goto(page, origin + "/claude-sdlc-agents/");
+      assert.ok(await restartHero(page) > 0, "document.getAnimations() is empty on the landing page");
+      const list = await animations(page);
+      const hero = list.find((a) => a.props.includes("opacity"));
+      assert.ok(hero, `no opacity animation: ${JSON.stringify(list)}`);
+      assert.deepEqual([...hero.props].sort(), ["opacity", "translate"]);
+      assert.equal(hero.duration, 400);
+      assert.equal(hero.iterations, 1);
+    } finally { await context.close(); }
+  });
+
+  t.test("AC-7: with reduced motion the hero entrance is <= 1 ms", async () => {
+    const { context, page } = await openPage(t.browser, { reducedMotion: "reduce" });
+    try {
+      await goto(page, origin + "/claude-sdlc-agents/");
+      assert.ok(await restartHero(page) > 0, "document.getAnimations() is empty on the landing page");
+      for (const a of await animations(page)) {
+        const opacityOnly = a.props.length > 0 && a.props.every((p) => p === "opacity");
+        assert.ok(opacityOnly || a.duration <= 1, JSON.stringify(a));
+      }
+    } finally { await context.close(); }
+  });
+
   t.test("AC-7: hover/focus transitions are 150 ms ease-out on colour properties only", async () => {
     const { context, page } = await openPage(t.browser, { reducedMotion: "no-preference" });
     try {

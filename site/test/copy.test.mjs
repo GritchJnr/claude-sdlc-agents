@@ -54,6 +54,12 @@ function composedWalkthroughText(copyLeaves, parsed) {
   ]);
 }
 
+// The landing statement is one sentence built from the pieces before / link_a / between / link_b / after.
+function builtByText(copyLeaves) {
+  const v = (k) => copyLeaves.find((l) => l.path === `built_by.${k}`)?.value ?? "";
+  return `${v("before")} ${v("link_a")} ${v("between")} ${v("link_b")}${v("after")}`.replace(/\s+/g, " ").trim();
+}
+
 let baseline; // Map route -> segments
 let tmp;
 
@@ -148,7 +154,11 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
   assert.ok(copyLeaves.length > 0, "copy.yml has no strings");
 
   // Length rules for the strings that live in copy.yml.
-  const tooLong = copyLeaves.filter((l) => words(l.value) > (LONG_KEYS[l.key] ?? LABEL_MAX_WORDS));
+  // built_by.* are the pieces of one statement: the whole is <= 50 words, so the pieces are exempt from the label limit (aria stays a label).
+  const isBuiltByPiece = (l) => l.path.startsWith("built_by.") && l.key !== "aria";
+  const builtByWords = copyLeaves.filter(isBuiltByPiece).reduce((n, l) => n + words(l.value), 0);
+  assert.ok(builtByWords > 0 && builtByWords <= BUILT_BY_MAX_WORDS, `built_by pieces total ${builtByWords} words (max ${BUILT_BY_MAX_WORDS})`);
+  const tooLong = copyLeaves.filter((l) => !isBuiltByPiece(l) && words(l.value) > (LONG_KEYS[l.key] ?? LABEL_MAX_WORDS));
   assert.deepEqual(tooLong.map((l) => `${l.path} (${words(l.value)} words)`), [],
     `copy.yml strings over the word limit (labels <= ${LABEL_MAX_WORDS}, built_by <= ${BUILT_BY_MAX_WORDS}, run intro <= ${RUN_INTRO_MAX_WORDS})`);
 
@@ -159,6 +169,7 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
     const base = [...mappedBaseline(route), ...(isWalkthrough(route) ? [[WT_ROUTE, baseline.get(WT_ROUTE)]] : [])];
     const allowed = [
       ...copyLeaves.map((l) => l.value),
+      builtByText(copyLeaves),
       ...(isWalkthrough(route) ? [...dataValues, ...composedWalkthroughText(copyLeaves, parsed)] : []),
       ...base.flatMap(([, b]) => sentencesOf(b)),
       ...base.flatMap(([, b]) => b),

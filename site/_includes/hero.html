@@ -1,0 +1,13 @@
+<section class="hero" aria-labelledby="hero-title">
+<div class="hero__body">
+<p class="eyebrow"><span>{{ site.data.copy.hero.eyebrow | escape }}</span></p>
+<h1 id="hero-title">Claude SDLC Agents</h1>
+<p class="hero__lede">{{ site.data.plugin.description | escape }}</p>
+<p class="hero__meta"><span class="chip">Plugin: <code>{{ site.data.plugin.name | escape }}</code></span> <span class="sep">·</span> <span class="chip chip--version">Version: {{ site.data.plugin.version | escape }}</span> <span class="sep">·</span> <span class="chip"><a href="{{ site.repo_url }}">Source on GitHub</a></span></p>
+<div class="hero__ctas"><div><a class="btn btn--primary" href="{{ '/quick-start/' | relative_url }}">{{ site.data.copy.hero.cta_quick_start | escape }}</a></div><div><a class="btn btn--ghost" href="{{ '/walkthrough/site-visual-design/' | relative_url }}">{{ site.data.copy.hero.cta_run | escape }}</a></div></div>
+<aside class="built-by" aria-label="{{ site.data.copy.built_by.aria | escape }}">
+<p>{{ site.data.copy.built_by.before | escape }} <a href="{{ '/walkthrough/pages-showcase/' | relative_url }}">{{ site.data.copy.built_by.link_a | escape }}</a> {{ site.data.copy.built_by.between | escape }} <a href="{{ '/walkthrough/site-visual-design/' | relative_url }}">{{ site.data.copy.built_by.link_b | escape }}</a>{{ site.data.copy.built_by.after | escape }}</p>
+</aside>
+</div>
+{% include pipeline-glyph.svg %}
+</section>
