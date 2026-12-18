@@ -83,20 +83,23 @@ These keys are added to today's file. Existing keys keep their meaning.
 "triage": { "autoAccept": [] },
 "specialists": {
   "sdlc-security-reviewer": { "types": ["security-fix","hotfix"], "mandatoryFor": ["security-fix","hotfix"],
-    "paths": ["**/auth/**","**/*auth*","**/*session*","**/*crypto*","**/*secret*","**/.env*",
-              ".github/workflows/**","**/Dockerfile*","**/package.json","**/package-lock.json","**/yarn.lock",
-              "**/pnpm-lock.yaml","**/Gemfile","**/Gemfile.lock","**/requirements*.txt","**/poetry.lock",
+    "paths": ["**/*auth*","**/*auth*/**","**/*session*","**/*session*/**","**/*crypto*","**/*crypto*/**",
+              "**/*secret*","**/*secret*/**","**/.env*",".github/workflows/**","**/Dockerfile*",
+              "**/package.json","**/package-lock.json","**/yarn.lock","**/pnpm-lock.yaml","**/Gemfile","**/Gemfile.lock","**/requirements*.txt","**/poetry.lock",
               "**/go.mod","**/go.sum","**/Cargo.toml","**/Cargo.lock","**/pom.xml","**/*.csproj"] },
   "sdlc-performance-reviewer": { "types": [], "mandatoryFor": [],
-    "paths": ["**/*.sql","**/*cache*","**/*query*","**/*queries*","**/webpack.config.*","**/vite.config.*",
-              "**/rollup.config.*","**/esbuild.*","**/next.config.*"] },
+    "paths": ["**/*.sql","**/*cache*","**/*cache*/**","**/*quer{y,ies}*","**/*quer{y,ies}*/**",
+              "**/webpack.config.*","**/vite.config.*","**/rollup.config.*","**/esbuild.*","**/next.config.*"] },
   "sdlc-accessibility-reviewer": { "types": [], "mandatoryFor": [],
     "paths": ["**/*.{html,css,scss,jsx,tsx,vue,svelte}","**/_layouts/**","**/_includes/**","**/templates/**/*.html"] },
   "sdlc-data-reviewer": { "types": [], "mandatoryFor": [],
-    "paths": ["**/migrations/**","**/migrate/**","**/*schema*","**/*.sql","**/models/**","**/*.prisma",
-              "**/entities/**","**/fixtures/**","**/seeds/**"] }
+    "paths": ["**/*migrat*","**/*migrat*/**","**/*schema*","**/*schema*/**","**/*.sql","**/*model*",
+              "**/*model*/**","**/*.prisma","**/*.entity.*","**/entities/**","**/*fixture*","**/*fixture*/**",
+              "**/*seed*","**/*seed*/**"] }
 }
 ```
+**Glob semantics (amended 2026-12-18, PR #90 review).** `*` matches within one path segment and never crosses `/`. `**` as a whole segment crosses segments (`**/` matches zero or more leading folders, a trailing `/**` matches everything below). So `**/*session*` matches a file or folder *named* like `src/user_session.js`, but not `src/session/a.js`. Each concept is therefore listed in both a file form (`**/*<concept>*`) and a directory form (`**/*<concept>*/**`). The one exception is entities: `*entit*` would match `identity`, so data uses `**/*.entity.*` and `**/entities/**`. Accessibility needs no change: its extension glob matches in any folder, and `_layouts/**` and `_includes/**` are already directory forms. The `config.test` match table must include, as positives, `src/session/a.js`, `src/user_session.js`, `lib/crypto/x.js`, `src/oauth/x.js` (security), `src/cache/store.js`, `src/queries/x.js` (performance), `docs/schema/a.md`, `db/migrate/001.rb`, `app/models/user.rb` (data), and as a negative `src/identity.js` (no data match).
+
 The schema (`config/sdlc.schema.json`, draft 2020-12) has `additionalProperties: false` at the top level and under each specialist. `triage.autoAccept` items are `enum: ["chore","enhancement"]` with `uniqueItems`. `models` is a map of string to string. #58 extends this one file if it lands second.
 
 ### Repo layer (`<repo>/.sdlc/`)
@@ -128,13 +131,18 @@ The script needs Node 18 or later and imports only `node:` built-ins. Every comm
 | `specialists --input f` | `resolveSpecialists(resolved, {type, changedFiles, run: {add, remove}, prRemove})` | → `{set: [{agent, reasons[]}], refused: [{agent, reason}]}` | AC-28 |
 | `state --input f` | `normaliseState(block)` | → the block with v0.3.0 defaults filled in | AC-46 |
 
-**Merge rules.** Config: objects merge key by key, and arrays and scalars in the override replace the default. Tracks: `types.<id>` and `triage` merge the same way, `tracks[]` merges by `id` (the override's fields replace the plugin's, arrays included), and `loop` and `conditions` merge by key and step id. After the merge the result must pass the AC-1 schema and the semantic checks. Override rules: no new type id, no new track id (repo-only tracks are deferred to run 3; decided 2026-12-18), no `planned` → `available`, no `usesLoop: false` on a track that serves a `shipsCode` type, and the resolved security `types` and `mandatoryFor` must contain `hotfix` and `security-fix`. Each violation is an error that names the override file and its path.
+**Merge rules.** Config: objects merge key by key, and arrays and scalars in the override replace the default. Tracks: `types.<id>` and `triage` merge the same way, `tracks[]` merges by `id` (the override's fields replace the plugin's, arrays included), and `loop` and `conditions` merge by key and step id. After the merge the result must pass the AC-1 schema and the semantic checks. Override rules: no new type id, no new track id (repo-only tracks are deferred to run 3; decided 2026-12-18), no `planned` → `available`, no `usesLoop: false` on a track that serves a `shipsCode` type, and the resolved security `types` and `mandatoryFor` must contain `hotfix` and `security-fix`. Added 2026-12-18 (PR #90 review, user-approved):
+1. **Gated steps are pinned.** A step that carries a `gate` cannot be removed, reordered, given `planned: true` or a new `condition`, and its `agents`, `skill`, `kind`, `phase` and `template` cannot be changed (setting a `template` where the plugin has none is a change). The track's resolved `templates` list must still contain every template a gated step names. Error: `<file>: tracks.<id>: step "<step>" carries gate <G> and its template cannot be changed by a repo`, or `... tracks.<id>.templates: must include "<name>" (used by gated step "<step>")`.
+2. **Security keeps path triggers.** The resolved `specialists.sdlc-security-reviewer.paths` must not be empty. Error: `<file>: specialists.sdlc-security-reviewer.paths: must not be empty`. A repo may still replace the list with its own non-empty one.
+3. **Glob limits (ReDoS guard).** `compileGlob` rejects a glob with more than 3 `*` runs in one `/`-separated segment (a whole-segment `**` does not count; `a**b` counts as one), so `validateConfig` reports `specialists.<agent>.paths[<i>]: "<glob>": more than 3 "*" in one segment`. Matching rejects a path longer than 4096 characters with exit 1: `<input>: changedFiles[<i>]: path longer than 4096 characters` (same for triage `estimatedPaths[<i>]`). The defaults use at most 2 per segment.
+
+Each violation is an error that names the override file and its path.
 
 **Triage input:** `{request, labels[], author, modelType, facts: {newDependency, dataMigration, authChange, publicInterface}, estimatedSize: S|M|L|XL, estimatedPaths[]}`. `modelType` and `facts` are the orchestrator's reading of the request (the "model" leg). Everything else is a recorded fact. **Output:** `{type, track, trackStatus, plannedRun, confidence: high|low, signal: {source: label|prefix|bot, value, type} | null, model, disqualifiers: [{id, evidence}], decision: ask|auto-accept, fallbackTrack, specialists: [{agent, reasons}]}`.
 
 The rule: collect every signal (a `type:<id>` label, the conventional-commit prefix before `:` or `(scope):` at the start of the request, the bot author). If there is none, or the signals name different types, the signal is `null`. `high` only when the signal is set, `modelType` equals it, and no disqualifier hits. `auto-accept` only when the confidence is `high`, the type is in the resolved `triage.autoAccept`, and its track is `available`. `type` is the signal's type when it agrees with the model, and otherwise `modelType`. The user decides at G0. A planned track gives `fallbackTrack: "UC2"`. Proposed specialists come from the type, plus the path globs matched against `estimatedPaths`.
 
-**Globs** are compiled by a small converter inside the script: `**`, `*`, `?` and `{a,b}`, matched on `/` paths and case-sensitive. A test compiles every default glob and checks a match table.
+**Globs** are compiled by a small converter inside the script: `**`, `*`, `?` and `{a,b}`, matched on `/` paths and case-sensitive, with the semantics and limits above (`*` stays in one segment, `**` crosses segments, at most 3 `*` per segment, paths up to 4096 characters). A test compiles every default glob and checks a match table.
 
 ### Invocation from the orchestrator (C6)
 ```
@@ -203,7 +211,7 @@ Test files are under `site/test/`. "contracts" means `contracts.test.mjs`, the f
 | AC-14 | C9 spec reviewer, C7 `TYPE` | contracts: `reclassify` in the output contract, `TYPE` in `briefs.md` |
 | AC-15 | C5 `## Reclassify`, C8 | contracts. Dry run |
 | AC-16 | C2, C3 `resolve` | `config.test`: the schema, the models cover every agent, and the 3 merge fixtures |
-| AC-17 | C3 tracks merge and override rules | procedures: 4 override fixtures |
+| AC-17 | C3 tracks merge and override rules (incl. rule 1, gated steps pinned) | procedures: 4 override fixtures, plus gated-step fixtures: `template` changed or added, and a track `templates` list missing a gated step's template, each exit 1 naming the path |
 | AC-18 | C4 | `templates.test`: the 15 names, no `references/*-template.md` or `*-checklist.md`, and skills name templates by catalogue name |
 | AC-19 | C3 `resolveTemplates` | procedures: override present, absent, unknown |
 | AC-20 | C4 declarations, C3 `checkHeadings` | `templates.test`: every plugin template passes. 3 override fixtures fail with the heading named |
@@ -213,7 +221,7 @@ Test files are under `site/test/`. "contracts" means `contracts.test.mjs`, the f
 | AC-24 | C8 fix loop | contracts. Dry run |
 | AC-25 | C8 G4 section | contracts: the stage table fields. `--approve` count = 0 |
 | AC-26 | C10 | contracts. `content.test` agent count: 5 → 10 with the reviewer-split and specialists ticket, 11 with the tech writer |
-| AC-27 | C2 `specialists`, C3 override rule | `config.test`: the schema, every glob compiles, security has both ids. The drop-`hotfix` fixture fails |
+| AC-27 | C2 `specialists`, C3 override rules 2–3 | `config.test`: the schema, every glob compiles, security has both ids, the match table (file and directory forms). Fixtures that fail: drop `hotfix`; security `paths: []`; a glob with 4 `*` in one segment; a 4097-character path |
 | AC-28 | C3 `resolveSpecialists` | procedures: 6 fixtures |
 | AC-29 | C5 G0, C8 G4 | contracts. Dry run |
 | AC-30 | C8 | contracts |
@@ -280,7 +288,7 @@ The checklist lives in the catalogue template the brief names, not in the agent,
 - **Threats:** a repo override weakens the process (drops the AC table, removes the hotfix security review, relaxes agent limits), or auto-accept lets risky work skip G0.
 - **Override mitigations:** the guard checks against the plugin's declarations (AC-20), the override rules are hard errors (AC-17, AC-27), repo instructions are briefed as data under a field the agent's Limits outrank (AC-21), and `mandatoryFor` cannot be removed (AC-28).
 - **Auto-accept mitigations:** auto-accept needs high confidence from rules, never a self-rating. Planned tracks never auto-accept, and every outcome is recorded (AC-9, AC-12).
-- **Script surface:** `scripts/sdlc.mjs` reads files, writes only stdout, spawns nothing and makes no network calls. Inputs are JSON files, not shell strings, so there is no quoting injection. Globs compile to anchored regexes with escaped literals (no ReDoS from nested quantifiers: `**` becomes `(?:.*/)?` and `*` becomes `[^/]*`).
+- **Script surface:** `scripts/sdlc.mjs` reads files, writes only stdout, spawns nothing and makes no network calls. Inputs are JSON files, not shell strings, so there is no quoting injection. Globs compile to anchored regexes with escaped literals (no ReDoS from nested quantifiers: `**` becomes `(?:.*/)?` and `*` becomes `[^/]*`). Because k `*` in one segment backtrack in O(n^k) on a failed match, the compiler caps `*` at 3 per segment and matching caps paths at 4096 characters (override rule 3).
 - **Generator:** the Ruby generator runs the script with `Open3.capture2e("node", script, "validate", "--tracks", path)` as an argv array (no shell). Track labels reach Mermaid only after escaping `"`, `<`, `>`, `&`, `#` and `;`, and through ids of the form `s<index>`. `securityLevel: strict` stays.
 - **AC-47 token grep scope:** `config/tracks*.json`, `config/sdlc.schema.json`, `scripts/sdlc.mjs`, `skills/sdlc-triage/`, `skills/sdlc-docs/`, `templates/`, and the 7 new agents. Tokens: `jira`, `issuetype`, `gh issue`, `gh label`, `milestones`. Existing `gh issue` use in `skills/sdlc/SKILL.md` and the scribe is unchanged and is #58's to abstract.
 - **Branch protection check:** read-only `gh api repos/{owner}/{repo}/branches/{branch}/protection`, a 403 or 404 handled as "could not check", and a CODEOWNERS file test. It never writes.
