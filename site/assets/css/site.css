@@ -223,7 +223,7 @@ th, td { border: 1px solid var(--color-border); padding: var(--space-2) var(--sp
 .theme-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 /* Motion (AC-7): colour-only hover/focus transitions; nothing loops. */
-a, .theme-toggle {
+a, .theme-toggle, .btn {
   transition: border-color 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -277,3 +277,81 @@ a, .theme-toggle {
 .gate__date { font-family: var(--font-mono); color: var(--color-fg-muted); }
 .timeline .artefacts { list-style: none; margin: 0; padding: 0; }
 .timeline .artefact { font-family: var(--font-mono); padding: var(--space-1) 0; overflow-wrap: anywhere; }
+
+/* Landing hero (T-10, design C6/C7). Text sits on the solid surface colour; the glow and grid are decoration only. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+  margin: var(--space-4) 0 var(--space-6);
+  padding: var(--space-5) var(--space-4);
+  background-color: var(--color-surface);
+  background-image:
+    radial-gradient(60% 80% at 85% 0%, var(--color-glow), transparent 70%),
+    linear-gradient(to right, var(--color-raised) 1px, transparent 1px),
+    linear-gradient(var(--color-raised) 1px, transparent 1px);
+  background-size: auto, 24px 24px, 24px 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-3);
+  animation: hero-in 400ms ease-out 1 backwards;
+}
+@keyframes hero-in {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.hero__body > :first-child { margin-top: 0; }
+.hero h1 {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: var(--step-4);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.eyebrow { margin: 0; }
+.eyebrow span {
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: var(--color-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.hero__lede { margin: 0 0 var(--space-4); font-size: var(--step-1); max-width: 40rem; }
+.hero__meta { margin: 0 0 var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--color-fg-muted); }
+.chip {
+  display: inline-block;
+  padding: 0 var(--space-3);
+  font-family: var(--font-mono);
+  background: var(--color-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+}
+.chip code { background: none; padding: 0; }
+.hero__ctas { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--space-5); }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-5);
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-2);
+}
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.btn--primary:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); color: var(--color-on-accent); }
+.btn--ghost { background: transparent; color: var(--color-fg); border-color: var(--color-control); }
+.btn--ghost:hover { border-color: var(--color-accent-hover); color: var(--color-fg); }
+.built-by { padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.built-by p { margin: 0; max-width: 40rem; }
+.pipeline-glyph { display: none; color: var(--color-accent); }
+@media (min-width: 64rem) {
+  .hero { grid-template-columns: minmax(0, 1fr) 10rem; padding: var(--space-6); gap: var(--space-6); }
+  .pipeline-glyph { display: block; width: 100%; max-height: 22rem; }
+}
+
+/* Landing "Explore" list as tiles. */
+.tiles { list-style: none; padding: 0; display: grid; gap: var(--space-3); }
+.tiles li { padding: var(--space-3) var(--space-4); background: var(--color-surface); border: 1px solid var(--color-control); border-radius: var(--radius-2); }
+@media (min-width: 48rem) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 64rem) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

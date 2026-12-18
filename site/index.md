@@ -1,12 +1,9 @@
 ---
 layout: default
 title: Claude SDLC Agents
+width: wide
 ---
-# Claude SDLC Agents
-
-{{ site.data.plugin.description | escape }}
-
-Plugin: <code>{{ site.data.plugin.name | escape }}</code> · Version: {{ site.data.plugin.version | escape }} · [Source on GitHub]({{ site.repo_url }})
+{% include hero.html %}
 
 ## Explore
 
@@ -15,6 +12,7 @@ Plugin: <code>{{ site.data.plugin.name | escape }}</code> · Version: {{ site.da
 - [Agents]({{ '/agents/' | relative_url }}): the five specialists and the model each runs on.
 - [Example run walkthrough]({{ '/walkthrough/' | relative_url }}): the real run that built this site.
 - [Quick start]({{ '/quick-start/' | relative_url }}): install it and run your first command.
+{: .tiles}
 
 ## The phases
 

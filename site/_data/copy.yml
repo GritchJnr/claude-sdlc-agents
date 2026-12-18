@@ -10,3 +10,14 @@ runs:
   site-visual-design:
     title: "Redesigning the showcase site"
     intro: "This run is giving the site its dev-tool look, and is still awaiting sign-off."
+hero:
+  eyebrow: "Claude Code plugin"
+  cta_quick_start: "Quick start"
+  cta_run: "This run's walkthrough"
+built_by:
+  aria: "Built by these agents"
+  before: "This site and its redesign were specified, built, reviewed and released by the agents it describes. Read how:"
+  link_a: "Building the showcase site"
+  between: "and"
+  link_b: "Redesigning the showcase site"
+  after: "."
