@@ -36,8 +36,11 @@ for (const feature of features) {
   const html = read(join(outDir, "walkthrough", feature, "index.html"));
   const gates = section(yml, "gates");
   const artefacts = section(yml, "artefacts");
-  const rows = [...html.matchAll(/<tr class="gate">([\s\S]*?)<\/tr>/g)].map((m) => m[1]);
+  const tl = html.match(/<ol class="timeline" role="list">([\s\S]*?)<\/ol>/)?.[1] ?? "";
+  const rows = tl.split('<li class="timeline__gate gate"').slice(1); // one block per gate, in page order
   const items = [...html.matchAll(/<li class="artefact"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  // Page order: artefacts grouped under their gate (G1..G5), then the ungrouped ones.
+  const ordered = [...gates.flatMap((g) => artefacts.filter((a) => a.gate === g.id)), ...artefacts.filter((a) => !a.gate)];
 
   test(`${feature}: schema (feature equals file name, integer epic, epic_url, gate keys)`, () => {
     assert.equal(scalar(yml, "feature"), feature);
@@ -51,12 +54,49 @@ for (const feature of features) {
   test(`${feature}: AC-7 exactly five gate rows, G1 to G5`, () => {
     assert.equal(rows.length, 5);
     assert.deepEqual(gates.map((g) => g.id), ["G1", "G2", "G3", "G4", "G5"]);
-    gates.forEach((g, i) => assert.match(rows[i], new RegExp(`>${g.id}<`)));
+    gates.forEach((g, i) => {
+      assert.match(rows[i], new RegExp(`data-gate="${g.id}"`));
+      assert.equal(strip(rows[i].match(/<span class="gate__id">([\s\S]*?)<\/span>/)[1]), g.id);
+      assert.equal(strip(rows[i].match(/<span class="gate__name">([\s\S]*?)<\/span>/)[1]), g.name);
+    });
+  });
+
+  test(`${feature}: AC-13 the run page has an ol.timeline and no table`, () => {
+    assert.match(html, /<ol class="timeline" role="list">/);
+    assert.doesNotMatch(html.match(/<main[\s\S]*?<\/main>/)[0], /<table\b/);
+    assert.doesNotMatch(html, /class="gates"|<tr class="gate"/);
+  });
+
+  test(`${feature}: AC-13 lists keep list semantics (role="list") for Safari/VoiceOver`, () => {
+    assert.match(html, /<ol class="timeline" role="list">/);
+    assert.ok([...html.matchAll(/<ul class="artefacts"[^>]*>/g)].every((m) => m[0].includes('role="list"')));
+  });
+
+  test(`${feature}: AC-13 gate dates never go backwards`, () => {
+    const dates = gates.map((g) => g.passed).filter(Boolean);
+    assert.deepEqual(dates, [...dates].sort());
+  });
+
+  test(`${feature}: AC-13 each artefact sits under its own gate; ungrouped ones come after the timeline`, () => {
+    rows.forEach((r, i) => {
+      const inside = [...r.matchAll(/<li class="artefact"[^>]*data-gate="([^"]*)"/g)].map((m) => m[1]);
+      inside.forEach((g) => assert.equal(g, gates[i].id));
+      assert.equal(inside.length, artefacts.filter((a) => a.gate === gates[i].id).length, gates[i].id);
+    });
+    const after = html.split("</ol>").slice(1).join("</ol>");
+    assert.equal([...after.matchAll(/<li class="artefact"/g)].length, artefacts.filter((a) => !a.gate).length);
+  });
+
+  test(`${feature}: status is never colour alone: the date or pending is text beside the dot`, () => {
+    rows.forEach((r, i) => {
+      const head = r.match(/<p class="gate__head">([\s\S]*?)<\/p>/)[1];
+      assert.match(strip(head), new RegExp(gates[i].passed ? esc(gates[i].passed) : "pending"));
+    });
   });
 
   test(`${feature}: AC-7 a gate with a date shows it, one without says pending`, () => {
     gates.forEach((g, i) => {
-      const cell = strip(rows[i].match(/<td>[\s\S]*?<\/td>\s*<td>([\s\S]*?)<\/td>/)[1]);
+      const cell = strip(rows[i].match(/<(?:time|span) class="gate__date[^"]*"[^>]*>([\s\S]*?)<\/(?:time|span)>/)[1]);
       assert.equal(cell, g.passed ? g.passed : "pending", g.id);
     });
     assert.ok(gates.some((g) => g.passed), "non-vacuous: at least one dated gate");
@@ -67,7 +107,7 @@ for (const feature of features) {
 
   test(`${feature}: AC-7 every artefact with a url is a link to it, every one without is plain text`, () => {
     assert.equal(items.length, artefacts.length);
-    artefacts.forEach((a, i) => {
+    ordered.forEach((a, i) => {
       if (a.url) assert.match(items[i], new RegExp(`<a href="${esc(a.url)}">`), a.label);
       else assert.doesNotMatch(items[i], /<a\b/, `${a.label} should be plain text`);
       assert.ok(strip(items[i]).startsWith(a.label), a.label);

@@ -1,0 +1,18 @@
+{%- comment -%} Walkthrough timeline (design C10): gates in order, artefacts grouped under their gate. {%- endcomment -%}
+{%- assign wt = include.wt -%}
+{%- assign pending = site.data.copy.walkthrough.pending -%}
+<ol class="timeline" role="list">
+{%- for g in wt.gates %}
+  <li class="timeline__gate gate" data-gate="{{ g.id }}" data-passed="{{ g.passed }}">
+    <p class="gate__head"><span class="gate__id">{{ g.id }}</span> <span class="gate__name">{{ g.name }}</span> {% if g.passed and g.passed != "" %}<time class="gate__date" datetime="{{ g.passed }}">{{ g.passed }}</time>{% else %}<span class="gate__date gate__date--pending">{{ pending }}</span>{% endif %}</p>
+    {%- assign group = wt.artefacts | where: "gate", g.id %}
+    {%- if group.size > 0 %}
+    <ul class="artefacts" role="list">
+    {%- for a in group %}
+      <li class="artefact" data-kind="{{ a.kind }}" data-gate="{{ a.gate }}">{% if a.url and a.url != "" %}<a href="{{ a.url }}">{{ a.label }}</a>{% else %}{{ a.label }} ({{ pending }}){% endif %}</li>
+    {%- endfor %}
+    </ul>
+    {%- endif %}
+  </li>
+{%- endfor %}
+</ol>
