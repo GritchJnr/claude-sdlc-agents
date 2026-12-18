@@ -26,6 +26,9 @@ const assertApplied = async (page, theme, where) => {
   assert.equal(r.bg, expectedBg[theme], `${where}: body background is not the ${theme} --color-bg`);
 };
 
+// The hero entrance (T-10) fades in over 400 ms; axe must see the settled colours, as a reader does.
+const settled = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+
 const pages = listPages();
 let server, origin;
 before(async () => { ({ server, origin } = await startServer()); });
@@ -41,6 +44,7 @@ forEachEngine("a11y", (t) => {
         for (const { route } of pages) {
           await goto(page, origin + route);
           await assertApplied(page, theme, `${route} (${theme}, ${name})`);
+          await settled(page);
           const v = await axe(page);
           assert.deepEqual(v.map((x) => ({ id: x.id, nodes: x.nodes.map((n) => n.target.join(" ")) })), [], `${route} (${theme})`);
         }
