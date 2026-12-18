@@ -1,0 +1,26 @@
+{
+  "_source": "Names and step labels taken from the use cases table in docs/sdlc/work-types-and-tracks/interview.md and the design's Track content list. Independent of config/tracks.json.",
+  "tracks": [
+    { "id": "UC1", "name": "New solution", "status": "planned", "plannedRun": 2,
+      "before": ["Vision", "Roadmap", "Tech ADRs", "Features in roadmap order"], "after": ["Roadmap updated"] },
+    { "id": "UC2", "name": "Feature", "status": "available",
+      "before": ["Setup", "Triage", "Requirements", "Design", "ADR compliance table (run 2)", "Plan"],
+      "after": ["Docs", "Release", "Operate", "Sign-off", "Retro"] },
+    { "id": "UC3", "name": "Enhancement", "status": "available",
+      "before": ["Triage", "Ticket ACs", "Design check"], "after": ["Docs", "Batched release", "Light sign-off"] },
+    { "id": "UC4", "name": "Bug", "status": "planned", "plannedRun": 3,
+      "before": ["Reproduce", "Failing test", "Root cause"], "after": ["Patch release", "Confirm fix"] },
+    { "id": "UC5", "name": "Hotfix", "status": "planned", "plannedRun": 3,
+      "before": ["Minimal ticket, expedited"], "after": ["Release now", "Operate", "Postmortem", "Follow-ups"] },
+    { "id": "UC6", "name": "Security fix", "status": "planned", "plannedRun": 3,
+      "before": ["Private branch or advisory", "Security reviewer mandatory"], "after": ["Coordinated disclosure"] },
+    { "id": "UC7", "name": "Spike", "status": "planned", "plannedRun": 3,
+      "before": ["Question and time-box", "Throwaway branch"], "after": ["Findings to ADR or tickets"] },
+    { "id": "UC8", "name": "Chore", "status": "planned", "plannedRun": 3,
+      "before": ["Proof of no behaviour change"], "after": ["Batched release"] },
+    { "id": "UC9", "name": "Change request", "status": "planned", "plannedRun": 3,
+      "before": ["Mid-run scope change", "Back to spec, design or plan, with impact"], "after": ["Re-approval"] },
+    { "id": "UC10", "name": "Adopt existing repo", "status": "planned", "plannedRun": 2,
+      "before": ["Map codebase", "Retrospective ADRs", "Principles", "Baseline"], "after": ["Repo ready for other use cases"] }
+  ]
+}

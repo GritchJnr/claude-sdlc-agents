@@ -1,0 +1,2 @@
+{ "description": "a 9th type id", "layer": "schema", "path": "types.epic", "contains": "epic",
+  "ops": [{ "op": "set", "path": ["types", "epic"], "value": { "name": "Epic", "description": "x", "contract": "x", "shipsCode": true, "maxSize": "L" } }] }

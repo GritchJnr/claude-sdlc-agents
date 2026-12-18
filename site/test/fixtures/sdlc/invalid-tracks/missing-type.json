@@ -1,0 +1,2 @@
+{ "description": "types lacks spike", "layer": "schema", "path": "types", "contains": "spike",
+  "ops": [{ "op": "remove", "path": ["types", "spike"] }] }
