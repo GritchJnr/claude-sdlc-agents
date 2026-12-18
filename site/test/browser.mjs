@@ -1,5 +1,6 @@
 // Playwright harness (ADR 0009): three engines under node:test.
 import { describe, test, before, after } from "node:test";
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { chromium, webkit, firefox, devices } from "playwright";
@@ -116,6 +117,23 @@ export const interactions = [
       if ((await toggle.count()) === 0) return;
       await toggle.click();
       await toggle.click();
+    },
+  },
+  {
+    name: "AC-13 walkthrough timeline",
+    async run(page) {
+      const timeline = page.locator("ol.timeline");
+      if ((await timeline.count()) === 0) return; // not a run page
+      await timeline.waitFor({ state: "visible" });
+      const gates = timeline.locator("li.gate");
+      assert.equal(await gates.count(), 5, "timeline has 5 gates");
+      const dates = await gates.locator(".gate__date").allTextContents();
+      assert.equal(dates.length, 5, "every gate has a .gate__date");
+      dates.forEach((d) => assert.ok(d.trim().length > 0, "gate date text is not empty"));
+      await gates.first().scrollIntoViewIfNeeded();
+      await gates.first().hover();
+      const link = timeline.locator(".artefact a").first();
+      if ((await link.count()) > 0) await link.focus();
     },
   },
 ];

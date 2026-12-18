@@ -36,7 +36,7 @@ for (const feature of features) {
   const html = read(join(outDir, "walkthrough", feature, "index.html"));
   const gates = section(yml, "gates");
   const artefacts = section(yml, "artefacts");
-  const tl = html.match(/<ol class="timeline">([\s\S]*?)<\/ol>/)?.[1] ?? "";
+  const tl = html.match(/<ol class="timeline" role="list">([\s\S]*?)<\/ol>/)?.[1] ?? "";
   const rows = tl.split('<li class="timeline__gate gate"').slice(1); // one block per gate, in page order
   const items = [...html.matchAll(/<li class="artefact"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
   // Page order: artefacts grouped under their gate (G1..G5), then the ungrouped ones.
@@ -62,9 +62,14 @@ for (const feature of features) {
   });
 
   test(`${feature}: AC-13 the run page has an ol.timeline and no table`, () => {
-    assert.match(html, /<ol class="timeline">/);
+    assert.match(html, /<ol class="timeline" role="list">/);
     assert.doesNotMatch(html.match(/<main[\s\S]*?<\/main>/)[0], /<table\b/);
     assert.doesNotMatch(html, /class="gates"|<tr class="gate"/);
+  });
+
+  test(`${feature}: AC-13 lists keep list semantics (role="list") for Safari/VoiceOver`, () => {
+    assert.match(html, /<ol class="timeline" role="list">/);
+    assert.ok([...html.matchAll(/<ul class="artefacts"[^>]*>/g)].every((m) => m[0].includes('role="list"')));
   });
 
   test(`${feature}: AC-13 gate dates never go backwards`, () => {

@@ -9,7 +9,7 @@ layout: default
 <h2>Gates</h2>
 {% include timeline.html wt=wt %}
 <h2>Artefacts</h2>
-<ul class="artefacts">
+<ul class="artefacts" role="list">
 {% for a in wt.artefacts %}{% if a.gate == nil or a.gate == "" %}
   <li class="artefact" data-kind="{{ a.kind }}" data-gate="">{% if a.url and a.url != "" %}<a href="{{ a.url }}">{{ a.label }}</a>{% else %}{{ a.label }} ({{ copy.walkthrough.pending }}){% endif %}</li>
 {% endif %}{% endfor %}
