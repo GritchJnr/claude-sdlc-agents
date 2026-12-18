@@ -85,11 +85,16 @@ forEachEngine("motion", (t) => {
   });
 
   // T-11 (carried over from the T-7 review): opening a pipeline panel is a real animation for the guard to check.
-  const openPanel = async (page) => {
-    const b = page.locator("[data-pipeline] .pipeline__title button");
-    await b.nth(1).click();
-    return animations(page);
-  };
+  // Click and list in one page task: a 150 ms animation can be gone before a second round trip (seen on Firefox in CI).
+  const openPanel = (page) => page.evaluate(() => {
+    document.querySelectorAll("[data-pipeline] .pipeline__title button")[1].click();
+    return document.getAnimations().map((a) => {
+      const timing = a.effect.getComputedTiming();
+      const props = new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)));
+      for (const k of ["offset", "easing", "composite", "computedOffset"]) props.delete(k);
+      return { name: a.animationName || "", duration: timing.duration, iterations: timing.iterations, props: [...props] };
+    });
+  });
   t.test("AC-7: opening a pipeline panel runs an opacity-only 150 ms animation, once", async () => {
     const { context, page } = await openPage(t.browser, { reducedMotion: "no-preference" });
     try {
