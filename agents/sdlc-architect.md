@@ -21,7 +21,7 @@ If something the task needs is missing, do not invent it. List it under **Open q
 
 1. Read the repo enough to understand it: README, top-level layout, package/project files, existing `docs/`, `docs/adr/`, CI config. Detect the stack; never assume one.
 2. Read every file named in `INPUTS`.
-3. Produce the documents for your phase using the templates named in the brief (they live in the plugin's skill `references/` folders; the brief gives their paths).
+3. Produce the documents for your phase using the templates named in the brief (the brief gives their resolved paths; they come from the plugin's `templates/` catalogue or a repo override).
    - **requirements** → `DOCS/spec.md`: problem, users, scope / out of scope, user stories, acceptance criteria written as numbered, testable statements (`AC-1`, `AC-2` …, Given/When/Then where it helps), non-functional requirements, risks.
    - **design** → `DOCS/design.md` plus one `docs/adr/NNNN-<slug>.md` per real decision (number after the highest existing ADR). Cover components, data, interfaces, security, hosting/deploy impact, test strategy, and map every AC to the component that satisfies it.
    - **release** → the runbook path given in the brief: health signals, common failures and fixes, rollback — from design.md and the merged code.

@@ -20,12 +20,12 @@ Read how this repo versions and ships: tags (`git tag --sort=-v:refname | head`)
 - Dispatch `sdlc-scribe` with `changelog` (version, merged PR list) and `release-notes` into `DOCS/release-notes.md` (`publish: no`).
 - Bump version fields in project files — the scribe can do this if it's a plain field edit; otherwise the implementer.
 - If design.md called for pipeline, infrastructure or config changes not yet made, dispatch `sdlc-implementer` for them on the same branch with the relevant design section as `INPUTS`, then run `sdlc-review` on that PR.
-- If design.md lists operational needs, dispatch `sdlc-architect` (`PHASE: release`) to write or update `docs/runbooks/<feature>.md` using the runbook outline in `references/release-checklist.md`, then have the scribe commit it to the release branch.
+- If design.md lists operational needs, dispatch `sdlc-architect` (`PHASE: release`) to write or update `docs/runbooks/<feature>.md` using the runbook outline in template `release-checklist`, then have the scribe commit it to the release branch.
 
 Open one PR "Release <version>: <feature title>". It goes through review and the G4 merge gate like any other PR.
 
 ## 3. After merge
 
-Present the release checklist (from `references/release-checklist.md`, filled in). Ask whether to create the tag and GitHub release now (scribe `release-notes` with `publish: yes` and `gh release create`). Deployment stays with the user's pipeline or the user — never trigger a production deploy from here.
+Present the release checklist (from template `release-checklist`, filled in). Ask whether to create the tag and GitHub release now (scribe `release-notes` with `publish: yes` and `gh release create`). Deployment stays with the user's pipeline or the user — never trigger a production deploy from here.
 
 Then move to `sdlc-signoff`.

@@ -1,3 +1,4 @@
+<!-- sdlc:requires {} -->
 # Default review checklist
 
 Used when the repo has no coding standards of its own.

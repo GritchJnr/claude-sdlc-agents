@@ -17,7 +17,7 @@ INPUTS:
 - <path or issue/PR ref> — <why it matters>
 
 TEMPLATES:
-- <PLUGIN_ROOT>/skills/<phase skill>/references/<template>.md
+- <absolute path of each template, resolved by name with `node <PLUGIN_ROOT>/scripts/sdlc.mjs templates --plugin <PLUGIN_ROOT> --repo <REPO> --names a,b` (the repo's `.sdlc/templates/<name>.md` when present, else `<PLUGIN_ROOT>/templates/<name>.md`)>
 
 [TICKET / PR / BRANCH / ROUND / PREVIOUS FINDINGS — when the agent needs them]
 

@@ -28,7 +28,7 @@ Skip anything already answered by the idea or the repo. Record answers verbatim 
 Brief `sdlc-architect` (format: the sdlc skill's `references/briefs.md`) with:
 - `PHASE: requirements`, `TASK: Write DOCS/spec.md from the interview notes.`
 - `INPUTS`: `DOCS/interview.md`, README, any existing docs
-- `TEMPLATES`: this skill's `references/spec-template.md`
+- `TEMPLATES`: template `spec`
 
 ## 3. Check the result before the gate
 

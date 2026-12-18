@@ -1,3 +1,4 @@
+<!-- sdlc:requires {"headings":["## AC → design map"],"tables":[["AC","Satisfied by","How it will be tested"]]} -->
 # Design: <Feature title>
 
 Spec: `spec.md` · ADRs: <links> · Epic: #<n>

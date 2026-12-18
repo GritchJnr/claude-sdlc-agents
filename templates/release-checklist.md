@@ -1,3 +1,4 @@
+<!-- sdlc:requires {} -->
 # Release checklist: <feature> v<version>
 
 | Item | Status | Evidence |

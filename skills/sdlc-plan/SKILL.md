@@ -16,7 +16,7 @@ Precondition: G2 passed (docs PR merged).
 Brief `sdlc-architect` with:
 - `PHASE: plan`, `TASK: Write DOCS/plan.md — vertical-slice tickets covering every AC.`
 - `INPUTS`: `DOCS/spec.md`, `DOCS/design.md`, the ADRs
-- `TEMPLATES`: this skill's `references/plan-template.md`
+- `TEMPLATES`: template `plan`
 
 ## 2. Check the result
 

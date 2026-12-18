@@ -4,8 +4,10 @@
 // stderr, spawns nothing and makes no network calls.
 //
 // Usage: node scripts/sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>]
+//        node scripts/sdlc.mjs templates --names a,b [--plugin <root>] [--repo <root>]
+//        node scripts/sdlc.mjs guard --file <f> --as <name> [--plugin <root>]
 // Exit codes: 0 ok, 1 validation failure, 2 usage error.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -234,9 +236,71 @@ export function validateConfig(config, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Template catalogue (ADR 0016)
+// ---------------------------------------------------------------------------
+const TEMPLATE_NAME = /^[a-z][a-z0-9-]*$/;
+
+function pluginTemplatePath(pluginRoot, name) {
+  const file = TEMPLATE_NAME.test(name) ? join(pluginRoot, "templates", `${name}.md`) : undefined;
+  if (!file || !existsSync(file)) throw new Error(`unknown template "${name}"`);
+  return file;
+}
+
+// The declaration on line 1: <!-- sdlc:requires {json} -->. Returns the object, or undefined.
+export function parseRequires(text) {
+  const m = text.split("\n")[0].match(/^<!-- sdlc:requires (\{.*\}) -->$/);
+  if (!m) return undefined;
+  try { return JSON.parse(m[1]); } catch { return undefined; }
+}
+
+// Checks text against a declaration. Fenced code is ignored. Headings match a trimmed
+// line exactly, table headers match trimmed cells, prefixes match the start of a line.
+export function checkHeadings(text, requires = {}) {
+  const lines = [];
+  let fence = false;
+  for (const line of text.split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue; }
+    if (!fence) lines.push(line);
+  }
+  const missing = [];
+  for (const h of requires.headings ?? []) {
+    if (!lines.some((l) => l.trim() === h)) missing.push(`heading "${h}"`);
+  }
+  for (const cols of requires.tables ?? []) {
+    const found = lines.some((l) => {
+      const t = l.trim();
+      if (!t.startsWith("|")) return false;
+      const cells = t.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      return cells.length === cols.length && cells.every((c, i) => c === cols[i]);
+    });
+    if (!found) missing.push(`table header "${cols.join(" | ")}"`);
+  }
+  for (const p of requires.prefixes ?? []) {
+    if (!lines.some((l) => l.startsWith(p))) missing.push(`line starting "${p}"`);
+  }
+  return { ok: missing.length === 0, missing };
+}
+
+// Name to absolute path: the repo override .sdlc/templates/<name>.md when present, else the plugin file.
+export function resolveTemplates(pluginRoot, repoRoot, names) {
+  const out = {};
+  for (const name of names) {
+    const plugin = pluginTemplatePath(pluginRoot, name);
+    const override = repoRoot ? join(repoRoot, ".sdlc", "templates", `${name}.md`) : undefined;
+    out[name] = override && existsSync(override) ? override : plugin;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
-const FLAGS = { validate: ["--plugin", "--tracks", "--config"] };
+const FLAGS = {
+  validate: ["--plugin", "--tracks", "--config"],
+  templates: ["--plugin", "--repo", "--names"],
+  guard: ["--plugin", "--file", "--as"],
+};
+const USAGE = "usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] | templates --names a,b [--plugin <root>] [--repo <root>] | guard --file <f> --as <name> [--plugin <root>]";
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
@@ -264,9 +328,34 @@ function readOrReport(file, errors) {
 export function runCli(argv) {
   const parsed = parseArgs(argv);
   if (parsed.usage) {
-    return { code: 2, stdout: "", stderr: `usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] (${parsed.usage})` };
+    return { code: 2, stdout: "", stderr: `${USAGE} (${parsed.usage})` };
   }
   const root = resolve(parsed.flags.plugin ?? DEFAULT_PLUGIN_ROOT);
+  if (parsed.command === "templates") {
+    if (!parsed.flags.names) return { code: 2, stdout: "", stderr: `${USAGE} (templates needs --names)` };
+    try {
+      const map = resolveTemplates(root, parsed.flags.repo && resolve(parsed.flags.repo), parsed.flags.names.split(",").filter(Boolean));
+      return { code: 0, stdout: `${JSON.stringify(map, null, 2)}\n`, stderr: "" };
+    } catch (e) {
+      return { code: 1, stdout: "", stderr: `${e.message}\n` };
+    }
+  }
+  if (parsed.command === "guard") {
+    if (!parsed.flags.file || !parsed.flags.as) return { code: 2, stdout: "", stderr: `${USAGE} (guard needs --file and --as)` };
+    let requires;
+    try {
+      requires = parseRequires(readFileSync(pluginTemplatePath(root, parsed.flags.as), "utf8"));
+    } catch (e) {
+      return { code: 1, stdout: "", stderr: `${e.message}\n` };
+    }
+    if (!requires) return { code: 1, stdout: "", stderr: `templates/${parsed.flags.as}.md: line 1: no sdlc:requires declaration\n` };
+    let text;
+    try { text = readFileSync(parsed.flags.file, "utf8"); } catch (e) {
+      return { code: 1, stdout: "", stderr: `${parsed.flags.file}: $: ${e.code === "ENOENT" ? "file not found" : e.message}\n` };
+    }
+    const result = checkHeadings(text, requires);
+    return { code: result.ok ? 0 : 1, stdout: `${JSON.stringify(result, null, 2)}\n`, stderr: result.missing.map((m) => `${parsed.flags.file}: missing ${m} (required by templates/${parsed.flags.as}.md)\n`).join("") };
+  }
   const tracksFile = parsed.flags.tracks ?? join(root, "config", "tracks.json");
   const configFile = parsed.flags.config ?? join(root, "config", "sdlc.json");
   const errors = [];

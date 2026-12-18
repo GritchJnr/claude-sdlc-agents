@@ -40,6 +40,13 @@ function wiringProblems(root) {
   for (const a of agents) if (!usedAgents.has(a)) problems.push(`orphan agent: ${a}`);
   for (const k of skills) if (k !== "sdlc" && !usedSkills.has(k)) problems.push(`orphan skill: ${k}`);
 
+  // NFR-7: every template is used by an available track or a live step.
+  const usedTemplates = new Set([
+    ...steps.map(({ s }) => s.template).filter(Boolean),
+    ...tracks.tracks.filter((t) => t.status === "available").flatMap((t) => t.templates),
+  ]);
+  for (const tpl of templates) if (!usedTemplates.has(tpl)) problems.push(`orphan template: ${tpl}`);
+
   // AC-39: live references resolve.
   for (const { s, where, live } of steps) {
     if (!live) continue;
@@ -87,6 +94,14 @@ test("AC-38: an orphan skill fails, and the message names it", () => {
     mkdirSync(join(dir, "skills", "sdlc-zz-orphan"));
     writeFileSync(join(dir, "skills", "sdlc-zz-orphan", "SKILL.md"), "---\nname: sdlc-zz-orphan\n---\n");
     assert.ok(wiringProblems(dir).includes("orphan skill: sdlc-zz-orphan"));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("NFR-7: an orphan template fails, and the message names it", () => {
+  const dir = copyPlugin();
+  try {
+    writeFileSync(join(dir, "templates", "zz-orphan.md"), "<!-- sdlc:requires {} -->\n");
+    assert.ok(wiringProblems(dir).includes("orphan template: zz-orphan"));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

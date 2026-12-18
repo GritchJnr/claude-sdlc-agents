@@ -1,3 +1,4 @@
+<!-- sdlc:requires {"headings":["## AC coverage"],"tables":[["AC","Tickets"]],"prefixes":["### T-"]} -->
 # Plan: <Feature title>
 
 Spec: `spec.md` · Design: `design.md` · Epic: #<n>
