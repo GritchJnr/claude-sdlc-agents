@@ -1,0 +1,741 @@
+{
+  "$schema": "./tracks.schema.json",
+  "version": 1,
+  "types": {
+    "solution": {
+      "name": "Solution",
+      "description": "Multi-feature build-out with a technology roadmap.",
+      "contract": "Delivers a set of features in roadmap order. Each feature ships through the core loop, and the roadmap is updated as features land.",
+      "shipsCode": true,
+      "maxSize": "L"
+    },
+    "feature": {
+      "name": "Feature",
+      "description": "New user-facing capability.",
+      "contract": "Adds new behaviour that the spec describes. Every acceptance criterion in the spec is met and tested.",
+      "shipsCode": true,
+      "maxSize": "L"
+    },
+    "enhancement": {
+      "name": "Enhancement",
+      "description": "Change to an existing feature.",
+      "contract": "Changes an existing feature's behaviour. Adds no new dependency, service, data store or public interface unless the design step ran.",
+      "shipsCode": true,
+      "maxSize": "M"
+    },
+    "bug": {
+      "name": "Bug",
+      "description": "Wrong behaviour that is not urgent.",
+      "contract": "Restores the documented behaviour, with a failing test that now passes. Adds no unrelated change.",
+      "shipsCode": true,
+      "maxSize": "M"
+    },
+    "hotfix": {
+      "name": "Hotfix",
+      "description": "Production problem that needs fixing now.",
+      "contract": "The smallest change that stops the production problem. Reviewed by the security reviewer, with follow-up work ticketed separately.",
+      "shipsCode": true,
+      "maxSize": "S"
+    },
+    "security-fix": {
+      "name": "Security fix",
+      "description": "Vulnerability or CVE, handled privately.",
+      "contract": "Closes the vulnerability and nothing else. Handled privately until released, and reviewed by the security reviewer.",
+      "shipsCode": true,
+      "maxSize": "M"
+    },
+    "spike": {
+      "name": "Spike",
+      "description": "Time-boxed research. The output is knowledge, not shipped code.",
+      "contract": "Ships no production code. Ends with findings that become an ADR or tickets.",
+      "shipsCode": false,
+      "maxSize": "M"
+    },
+    "chore": {
+      "name": "Chore",
+      "description": "No behaviour change: dependency upgrades, refactors, tech debt and CI.",
+      "contract": "No behaviour change. Existing tests pass unmodified, and the PR shows the proof.",
+      "shipsCode": true,
+      "maxSize": "M"
+    }
+  },
+  "loop": [
+    {
+      "id": "implement",
+      "label": "Implement",
+      "kind": "agent",
+      "phase": 4,
+      "skill": "sdlc-build",
+      "agents": [
+        "sdlc-implementer"
+      ]
+    },
+    {
+      "id": "spec-review",
+      "label": "Spec review",
+      "kind": "agent",
+      "phase": 5,
+      "skill": "sdlc-review",
+      "agents": [
+        "sdlc-reviewer"
+      ]
+    },
+    {
+      "id": "quality-review",
+      "label": "Quality review",
+      "kind": "agent",
+      "phase": 5,
+      "skill": "sdlc-review",
+      "agents": [
+        "sdlc-quality-reviewer"
+      ],
+      "planned": true
+    },
+    {
+      "id": "specialists",
+      "label": "Specialist reviews",
+      "kind": "agent",
+      "phase": 5,
+      "skill": "sdlc-review",
+      "agents": [
+        "sdlc-security-reviewer",
+        "sdlc-performance-reviewer",
+        "sdlc-accessibility-reviewer",
+        "sdlc-data-reviewer"
+      ],
+      "planned": true
+    },
+    {
+      "id": "ci-green",
+      "label": "CI green",
+      "kind": "gate",
+      "phase": 5,
+      "planned": true
+    },
+    {
+      "id": "merge",
+      "label": "G4 PR merge",
+      "kind": "gate",
+      "phase": 5,
+      "gate": "G4"
+    }
+  ],
+  "triage": {
+    "signals": {
+      "labelPrefix": "type:",
+      "prefixes": {
+        "feat": "feature",
+        "fix": "bug",
+        "chore": "chore",
+        "build": "chore",
+        "ci": "chore",
+        "refactor": "chore",
+        "deps": "chore",
+        "docs": "chore",
+        "perf": "enhancement",
+        "security": "security-fix"
+      },
+      "bots": {
+        "dependabot[bot]": "chore",
+        "renovate[bot]": "chore"
+      }
+    },
+    "disqualifiers": [
+      {
+        "id": "urgency-wording",
+        "kind": "words",
+        "words": [
+          "production",
+          "prod",
+          "outage",
+          "down",
+          "urgent",
+          "incident",
+          "hotfix"
+        ]
+      },
+      {
+        "id": "security-wording",
+        "kind": "words",
+        "words": [
+          "security",
+          "CVE",
+          "vulnerability",
+          "exploit"
+        ]
+      },
+      {
+        "id": "new-dependency",
+        "kind": "fact",
+        "fact": "newDependency"
+      },
+      {
+        "id": "data-migration",
+        "kind": "fact",
+        "fact": "dataMigration"
+      },
+      {
+        "id": "auth-change",
+        "kind": "fact",
+        "fact": "authChange"
+      },
+      {
+        "id": "public-interface",
+        "kind": "fact",
+        "fact": "publicInterface"
+      },
+      {
+        "id": "size-over-limit",
+        "kind": "size"
+      },
+      {
+        "id": "specialist-path",
+        "kind": "specialist-paths"
+      }
+    ]
+  },
+  "conditions": {
+    "adr-worthy": {
+      "label": "ADR-worthy change",
+      "questions": [
+        {
+          "id": "new-dependency",
+          "text": "Does the change add a new dependency?"
+        },
+        {
+          "id": "new-service",
+          "text": "Does the change add a new service?"
+        },
+        {
+          "id": "new-data-store",
+          "text": "Does the change add a new data store?"
+        },
+        {
+          "id": "public-interface",
+          "text": "Does the change add or alter a public interface?"
+        }
+      ]
+    }
+  },
+  "tracks": [
+    {
+      "id": "UC1",
+      "name": "New solution",
+      "description": "Build a multi-feature solution from a vision, a roadmap and technology ADRs, one feature at a time.",
+      "types": [
+        "solution"
+      ],
+      "status": "planned",
+      "plannedRun": 2,
+      "usesLoop": true,
+      "templates": [],
+      "before": [
+        {
+          "id": "vision",
+          "label": "Vision",
+          "kind": "agent",
+          "agents": [
+            "sdlc-strategist"
+          ],
+          "planned": true
+        },
+        {
+          "id": "roadmap",
+          "label": "Roadmap",
+          "kind": "agent",
+          "agents": [
+            "sdlc-strategist"
+          ],
+          "planned": true
+        },
+        {
+          "id": "tech-adrs",
+          "label": "Tech ADRs",
+          "kind": "agent",
+          "agents": [
+            "sdlc-strategist",
+            "sdlc-adr-reviewer"
+          ],
+          "planned": true
+        },
+        {
+          "id": "features",
+          "label": "Features in roadmap order",
+          "kind": "phase",
+          "planned": true
+        }
+      ],
+      "after": [
+        {
+          "id": "roadmap-update",
+          "label": "Roadmap updated",
+          "kind": "agent",
+          "agents": [
+            "sdlc-strategist"
+          ],
+          "planned": true
+        }
+      ]
+    },
+    {
+      "id": "UC2",
+      "name": "Feature",
+      "description": "Take a new user-facing capability from spec through design and plan to release and sign-off.",
+      "types": [
+        "feature"
+      ],
+      "status": "available",
+      "usesLoop": true,
+      "templates": [],
+      "before": [
+        {
+          "id": "setup",
+          "label": "Setup",
+          "kind": "phase",
+          "phase": 0,
+          "skill": "sdlc",
+          "agents": [
+            "sdlc-scribe"
+          ]
+        },
+        {
+          "id": "triage",
+          "label": "Triage",
+          "kind": "skill",
+          "phase": 0,
+          "skill": "sdlc-triage",
+          "gate": "G0",
+          "planned": true
+        },
+        {
+          "id": "requirements",
+          "label": "Requirements",
+          "kind": "phase",
+          "phase": 1,
+          "skill": "sdlc-requirements",
+          "agents": [
+            "sdlc-architect",
+            "sdlc-scribe"
+          ],
+          "gate": "G1"
+        },
+        {
+          "id": "design",
+          "label": "Design",
+          "kind": "phase",
+          "phase": 2,
+          "skill": "sdlc-design",
+          "agents": [
+            "sdlc-architect",
+            "sdlc-scribe"
+          ],
+          "gate": "G2"
+        },
+        {
+          "id": "adr-compliance",
+          "label": "ADR compliance table (run 2)",
+          "kind": "skill",
+          "planned": true
+        },
+        {
+          "id": "plan",
+          "label": "Plan",
+          "kind": "phase",
+          "phase": 3,
+          "skill": "sdlc-plan",
+          "agents": [
+            "sdlc-architect",
+            "sdlc-scribe"
+          ],
+          "gate": "G3"
+        }
+      ],
+      "after": [
+        {
+          "id": "docs",
+          "label": "Docs",
+          "kind": "skill",
+          "skill": "sdlc-docs",
+          "agents": [
+            "sdlc-tech-writer"
+          ],
+          "planned": true
+        },
+        {
+          "id": "release",
+          "label": "Release",
+          "kind": "phase",
+          "phase": 6,
+          "skill": "sdlc-release",
+          "agents": [
+            "sdlc-scribe",
+            "sdlc-implementer",
+            "sdlc-architect"
+          ],
+          "gate": "G4"
+        },
+        {
+          "id": "operate",
+          "label": "Operate",
+          "kind": "phase",
+          "planned": true
+        },
+        {
+          "id": "signoff",
+          "label": "Sign-off",
+          "kind": "phase",
+          "phase": 7,
+          "skill": "sdlc-signoff",
+          "agents": [
+            "sdlc-verifier",
+            "sdlc-scribe"
+          ],
+          "gate": "G5"
+        },
+        {
+          "id": "retro",
+          "label": "Retro",
+          "kind": "phase",
+          "planned": true
+        }
+      ]
+    },
+    {
+      "id": "UC3",
+      "name": "Enhancement",
+      "description": "Change an existing feature with acceptance criteria on the ticket, a design step only when ADR-worthy, and a batched release.",
+      "types": [
+        "enhancement"
+      ],
+      "status": "available",
+      "usesLoop": true,
+      "templates": [],
+      "before": [
+        {
+          "id": "triage",
+          "label": "Triage",
+          "kind": "skill",
+          "phase": 0,
+          "skill": "sdlc-triage",
+          "gate": "G0",
+          "planned": true
+        },
+        {
+          "id": "ticket-acs",
+          "label": "Ticket ACs",
+          "kind": "agent",
+          "agents": [
+            "sdlc-architect"
+          ],
+          "template": "ticket-acs",
+          "planned": true
+        },
+        {
+          "id": "design-check",
+          "label": "Design check",
+          "kind": "phase",
+          "skill": "sdlc-design",
+          "condition": "adr-worthy",
+          "gate": "G2",
+          "planned": true
+        }
+      ],
+      "after": [
+        {
+          "id": "docs",
+          "label": "Docs",
+          "kind": "skill",
+          "skill": "sdlc-docs",
+          "agents": [
+            "sdlc-tech-writer"
+          ],
+          "planned": true
+        },
+        {
+          "id": "batched-release",
+          "label": "Batched release",
+          "kind": "phase",
+          "skill": "sdlc-release",
+          "planned": true
+        },
+        {
+          "id": "light-signoff",
+          "label": "Light sign-off",
+          "kind": "phase",
+          "skill": "sdlc-signoff",
+          "gate": "G5",
+          "planned": true
+        }
+      ]
+    },
+    {
+      "id": "UC4",
+      "name": "Bug",
+      "description": "Fix wrong behaviour that is not urgent, starting from a failing test.",
+      "types": [
+        "bug"
+      ],
+      "status": "planned",
+      "plannedRun": 3,
+      "usesLoop": true,
+      "templates": [],
+      "before": [
+        {
+          "id": "reproduce",
+          "label": "Reproduce",
+          "kind": "skill",
+          "planned": true
+        },
+        {
+          "id": "failing-test",
+          "label": "Failing test",
+          "kind": "skill",
+          "planned": true
+        },
+        {
+          "id": "root-cause",
+          "label": "Root cause",
+          "kind": "skill",
+          "planned": true
+        }
+      ],
+      "after": [
+        {
+          "id": "patch-release",
+          "label": "Patch release",
+          "kind": "skill",
+          "planned": true
+        },
+        {
+          "id": "confirm-fix",
+          "label": "Confirm fix",
+          "kind": "skill",
+          "planned": true
+        }
+      ]
+    },
+    {
+      "id": "UC5",
+      "name": "Hotfix",
+      "description": "Fix a production problem now, with an expedited ticket and a postmortem after.",
+      "types": [
+        "hotfix"
+      ],
+      "status": "planned",
+      "plannedRun": 3,
+      "usesLoop": true,
+      "templates": [],
+      "before": [
+        {
+          "id": "minimal-ticket",
+          "label": "Minimal ticket, expedited",
+          "kind": "skill",
+          "planned": true
+        }
+      ],
+      "after": [
+        {
+          "id": "release-now",
+          "label": "Release now",
+          "kind": "skill",
+          "planned": true
+        },
+        {
+          "id": "operate",
+          "label": "Operate",
+          "kind": "skill",
+          "planned": true
+        },
+        {
+          "id": "postmortem",
+          "label": "Postmortem",
+          "kind": "skill",
+          "planned": true
+        },
+        {
+          "id": "follow-ups",
+          "label": "Follow-ups",
+          "kind": "skill",
+          "planned": true
+        }
+      ]
+    },
+    {
+      "id": "UC6",
+      "name": "Security fix",
+      "description": "Fix a vulnerability privately, with the security reviewer mandatory and coordinated disclosure.",
+      "types": [
+        "security-fix"
+      ],
+      "status": "planned",
+      "plannedRun": 3,
+      "usesLoop": true,
+      "templates": [],
+      "before": [
+        {
+          "id": "private-branch",
+          "label": "Private branch or advisory",
+          "kind": "skill",
+          "planned": true
+        },
+        {
+          "id": "security-mandatory",
+          "label": "Security reviewer mandatory",
+          "kind": "skill",
+          "planned": true
+        }
+      ],
+      "after": [
+        {
+          "id": "disclosure",
+          "label": "Coordinated disclosure",
+          "kind": "skill",
+          "planned": true
+        }
+      ]
+    },
+    {
+      "id": "UC7",
+      "name": "Spike",
+      "description": "Answer a time-boxed question on a throwaway branch. The output is knowledge, not shipped code.",
+      "types": [
+        "spike"
+      ],
+      "status": "planned",
+      "plannedRun": 3,
+      "usesLoop": false,
+      "templates": [],
+      "before": [
+        {
+          "id": "question-timebox",
+          "label": "Question and time-box",
+          "kind": "agent",
+          "agents": [
+            "sdlc-investigator"
+          ],
+          "planned": true
+        },
+        {
+          "id": "throwaway-branch",
+          "label": "Throwaway branch",
+          "kind": "skill",
+          "planned": true
+        }
+      ],
+      "after": [
+        {
+          "id": "findings",
+          "label": "Findings to ADR or tickets",
+          "kind": "skill",
+          "planned": true
+        }
+      ]
+    },
+    {
+      "id": "UC8",
+      "name": "Chore",
+      "description": "Change code with no behaviour change, with proof, and release it in a batch.",
+      "types": [
+        "chore"
+      ],
+      "status": "planned",
+      "plannedRun": 3,
+      "usesLoop": true,
+      "templates": [],
+      "before": [
+        {
+          "id": "no-behaviour-change",
+          "label": "Proof of no behaviour change",
+          "kind": "skill",
+          "planned": true
+        }
+      ],
+      "after": [
+        {
+          "id": "batched-release",
+          "label": "Batched release",
+          "kind": "skill",
+          "planned": true
+        }
+      ]
+    },
+    {
+      "id": "UC9",
+      "name": "Change request",
+      "description": "Handle a scope change in the middle of a run by going back to spec, design or plan with the impact.",
+      "types": [],
+      "status": "planned",
+      "plannedRun": 3,
+      "usesLoop": false,
+      "templates": [],
+      "before": [
+        {
+          "id": "scope-change",
+          "label": "Mid-run scope change",
+          "kind": "skill",
+          "planned": true
+        },
+        {
+          "id": "back-to-phase",
+          "label": "Back to spec, design or plan, with impact",
+          "kind": "skill",
+          "planned": true
+        }
+      ],
+      "after": [
+        {
+          "id": "re-approval",
+          "label": "Re-approval",
+          "kind": "skill",
+          "planned": true
+        }
+      ]
+    },
+    {
+      "id": "UC10",
+      "name": "Adopt existing repo",
+      "description": "Onboard an existing codebase: map it, record its decisions, set principles and a baseline.",
+      "types": [],
+      "status": "planned",
+      "plannedRun": 2,
+      "usesLoop": false,
+      "templates": [],
+      "before": [
+        {
+          "id": "map-codebase",
+          "label": "Map codebase",
+          "kind": "skill",
+          "skill": "sdlc-adopt",
+          "planned": true
+        },
+        {
+          "id": "retro-adrs",
+          "label": "Retrospective ADRs",
+          "kind": "skill",
+          "skill": "sdlc-adopt",
+          "planned": true
+        },
+        {
+          "id": "principles",
+          "label": "Principles",
+          "kind": "skill",
+          "planned": true
+        },
+        {
+          "id": "baseline",
+          "label": "Baseline",
+          "kind": "skill",
+          "planned": true
+        }
+      ],
+      "after": [
+        {
+          "id": "repo-ready",
+          "label": "Repo ready for other use cases",
+          "kind": "skill",
+          "planned": true
+        }
+      ]
+    }
+  ]
+}

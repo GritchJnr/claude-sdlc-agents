@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GritchJnr/claude-sdlc-agents/config/tracks.schema.json",
+  "title": "sdlc work types and tracks",
+  "description": "Structure of config/tracks.json. Rules a schema cannot express live in scripts/sdlc.mjs (validateTracks).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "types", "loop", "triage", "conditions", "tracks"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "types": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/type" },
+      "propertyNames": { "enum": ["solution", "feature", "enhancement", "bug", "hotfix", "security-fix", "spike", "chore"] },
+      "required": ["solution", "feature", "enhancement", "bug", "hotfix", "security-fix", "spike", "chore"]
+    },
+    "loop": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+    "triage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["signals", "disqualifiers"],
+      "properties": {
+        "signals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["labelPrefix", "prefixes", "bots"],
+          "properties": {
+            "labelPrefix": { "type": "string", "pattern": "^.+$" },
+            "prefixes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/typeId" } },
+            "bots": { "type": "object", "additionalProperties": { "$ref": "#/$defs/typeId" } }
+          }
+        },
+        "disqualifiers": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/disqualifier" } }
+      }
+    },
+    "conditions": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/condition" },
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" }
+    },
+    "tracks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/track" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "typeId": { "enum": ["solution", "feature", "enhancement", "bug", "hotfix", "security-fix", "spike", "chore"] },
+    "text": { "type": "string", "pattern": "^.+$" },
+    "type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "contract", "shipsCode", "maxSize"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "contract": { "$ref": "#/$defs/text" },
+        "shipsCode": { "type": "boolean" },
+        "maxSize": { "enum": ["S", "M", "L"] }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "$ref": "#/$defs/text" },
+        "kind": { "enum": ["phase", "gate", "agent", "skill", "loop"] },
+        "phase": { "type": "integer" },
+        "skill": { "$ref": "#/$defs/id" },
+        "agents": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "gate": { "enum": ["G0", "G1", "G2", "G3", "G4", "G5"] },
+        "template": { "$ref": "#/$defs/id" },
+        "condition": { "$ref": "#/$defs/id" },
+        "planned": { "type": "boolean" }
+      }
+    },
+    "disqualifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["words", "fact", "size", "specialist-paths"] },
+        "words": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+        "fact": { "$ref": "#/$defs/text" }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "questions"],
+      "properties": {
+        "label": { "$ref": "#/$defs/text" },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "text"],
+            "properties": { "id": { "$ref": "#/$defs/id" }, "text": { "$ref": "#/$defs/text" } }
+          }
+        }
+      }
+    },
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "types", "status", "usesLoop", "templates", "before", "after"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^UC[1-9][0-9]*$" },
+        "name": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "types": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/typeId" } },
+        "status": { "enum": ["available", "planned"] },
+        "plannedRun": { "type": "integer" },
+        "usesLoop": { "type": "boolean" },
+        "templates": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "before": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "after": { "type": "array", "items": { "$ref": "#/$defs/step" } }
+      },
+      "if": { "required": ["status"], "properties": { "status": { "const": "planned" } } },
+      "then": { "required": ["plannedRun"] }
+    }
+  }
+}
