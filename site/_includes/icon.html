@@ -1,0 +1,19 @@
+{%- comment -%} Decorative agent icon (design C9): hand-drawn 24px paths, colour from currentColor, hidden from assistive tech. A name with no drawing gets the default. {%- endcomment -%}
+{%- case include.name -%}
+{%- when "sdlc-architect" -%}{%- assign icon = "architect" -%}
+{%- when "sdlc-implementer" -%}{%- assign icon = "implementer" -%}
+{%- when "sdlc-reviewer" -%}{%- assign icon = "reviewer" -%}
+{%- when "sdlc-verifier" -%}{%- assign icon = "verifier" -%}
+{%- when "sdlc-scribe" -%}{%- assign icon = "scribe" -%}
+{%- else -%}{%- assign icon = "default" -%}
+{%- endcase -%}
+<svg class="card__icon" data-icon="{{ icon }}" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{%- case icon -%}
+{%- when "architect" -%}<path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6"/>
+{%- when "implementer" -%}<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/>
+{%- when "reviewer" -%}<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6M8 10.5l2 2 3-4"/>
+{%- when "verifier" -%}<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>
+{%- when "scribe" -%}<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/><path d="M14 7l3 3M4 20h8"/>
+{%- else -%}<rect x="5" y="5" width="14" height="14" rx="3"/><circle cx="12" cy="12" r="2.5"/>
+{%- endcase -%}
+</svg>

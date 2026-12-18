@@ -120,3 +120,33 @@ forEachEngine("a11y pipeline", (t) => {
     });
   }
 });
+
+// AC-2 (T-12): agent card border, and the focused card link's outline, against the page background.
+forEachEngine("a11y cards", (t) => {
+  if (t.engine !== "chromium") return;
+  for (const theme of ["dark", "light"]) {
+    t.test(`AC-2: .card border and focused card link outline are >= 3:1 (${theme})`, async () => {
+      const { context, page } = await openPage(t.browser, { theme });
+      try {
+        await goto(page, origin + "/claude-sdlc-agents/agents/");
+        await settled(page);
+        await page.locator(".cards .card a").first().focus();
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Tab");
+        const r = await page.evaluate(() => {
+          const a = document.activeElement;
+          const cs = getComputedStyle(a, "::after");
+          const card = getComputedStyle(document.querySelector(".cards .card"));
+          return { tag: a.tagName, inCard: !!a.closest(".card"), outline: cs.outlineColor, style: cs.outlineStyle, width: parseFloat(cs.outlineWidth),
+            border: card.borderTopColor, bg: getComputedStyle(document.body).backgroundColor };
+        });
+        assert.equal(r.tag, "A");
+        assert.ok(r.inCard);
+        assert.notEqual(r.style, "none");
+        assert.ok(r.width >= 2);
+        assert.ok(contrastRatio(r.outline, r.bg) >= 3, `outline ${r.outline} on ${r.bg}`);
+        assert.ok(contrastRatio(r.border, r.bg) >= 3, `border ${r.border} on ${r.bg}`);
+      } finally { await context.close(); }
+    });
+  }
+});

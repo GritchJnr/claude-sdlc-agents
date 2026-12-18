@@ -448,3 +448,28 @@ a, .theme-toggle, .btn {
     border-radius: var(--radius-3);
   }
 }
+
+/* Agent cards (T-12, design C9). One stretched link per card; hover changes colour only. */
+.cards { list-style: none; margin: var(--space-5) 0; padding: 0; display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-control);
+  border-radius: var(--radius-2);
+}
+.card:hover { border-color: var(--color-accent); background: var(--color-accent-subtle); }
+.card p { margin: 0; }
+.card__head { display: flex; align-items: flex-start; gap: var(--space-3); }
+.card__icon { flex: none; color: var(--color-accent); }
+.card__title { font-weight: 600; overflow-wrap: anywhere; }
+.card__title a { color: var(--color-fg); text-decoration: none; }
+.card__title a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-2); }
+.card__title a:focus-visible { outline: none; }
+.card__title a:focus-visible::after { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.card__esc { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--color-fg-muted); margin-top: auto; }
+.badge { display: inline-block; padding: 0 var(--space-2); font-family: var(--font-mono); color: var(--color-fg); background: var(--color-raised); border: 1px solid var(--color-border); border-radius: var(--radius-pill); }
+.badge--esc { color: var(--color-accent); border-color: var(--color-accent); }
