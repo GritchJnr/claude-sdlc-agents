@@ -17,6 +17,8 @@ the tag is missing.
 ```
 npm ci && bundle install
 npx playwright install --with-deps chromium webkit firefox
+npx puppeteer browsers install chrome
+npx puppeteer browsers install chrome-headless-shell
 npm run build
 npm test
 npm run lhci
@@ -27,6 +29,9 @@ lychee --config lychee.toml --root-dir "$PWD/_site" '_site/**/*.html'
   three browsers the tests drive. On Linux, `--with-deps` also installs system
   packages and needs `sudo`. Run it once, and again when the Playwright
   version in `package.json` changes.
+- `npx puppeteer browsers install chrome` and `... chrome-headless-shell` install
+  the browsers that `npm run build` needs to render the pipeline diagram with
+  mmdc. CI runs the same two commands in an explicit step.
 - `npm run build` writes the site to `_site/claude-sdlc-agents/`.
 - `npm test` runs the Node test files in `test/` on all three engines
   (Chromium, WebKit with an iPhone profile, and Firefox). It needs a prior
@@ -147,7 +152,7 @@ Run: [50494123380](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/
 
 | Measure | Value | Limit |
 |---|---|---|
-| Added Playwright steps (install, screenshots, base build, sheet, upload), without `npm test` | 1m03s | 8m00s |
+| Added Playwright steps (cache restore, install, screenshots, base build, sheet, upload), without `npm test` | 1m03s | 8m00s |
 | Same, counting all of `npm test` as added (upper bound) | 3m45s | 8m00s |
 | Whole job against the last v0.3.0 PR run (3m11s) | +4m27s | 8m00s |
 | Whole job against the working budget | 7m38s | 11m11s |
