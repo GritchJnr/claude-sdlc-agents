@@ -1,0 +1,25 @@
+{
+  "name": "same as (a) with autoAccept []: ask",
+  "autoAccept": [],
+  "available": [
+    "chore"
+  ],
+  "input": {
+    "request": "chore: tidy the lint config",
+    "labels": [],
+    "author": "octocat",
+    "modelType": "chore",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "high",
+    "decision": "ask"
+  }
+}

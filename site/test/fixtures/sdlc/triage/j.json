@@ -1,0 +1,27 @@
+{
+  "name": "type:enhancement label, model enhancement, autoAccept [enhancement], shipped status: auto-accept",
+  "autoAccept": [
+    "enhancement"
+  ],
+  "available": [],
+  "input": {
+    "request": "Tighten spacing on the card list",
+    "labels": [
+      "type:enhancement"
+    ],
+    "author": "octocat",
+    "modelType": "enhancement",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "high",
+    "decision": "auto-accept"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "no signal, model chore: low, ask",
+  "autoAccept": [
+    "chore"
+  ],
+  "available": [
+    "chore"
+  ],
+  "input": {
+    "request": "Tidy the lint config",
+    "labels": [],
+    "author": "octocat",
+    "modelType": "chore",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "low",
+    "decision": "ask"
+  }
+}

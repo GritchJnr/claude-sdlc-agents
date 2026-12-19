@@ -1,0 +1,29 @@
+{
+  "name": "type:enhancement label, estimated change touches **/*.css (accessibility trigger): low, ask",
+  "autoAccept": [
+    "enhancement"
+  ],
+  "available": [],
+  "input": {
+    "request": "Tighten spacing on the card list",
+    "labels": [
+      "type:enhancement"
+    ],
+    "author": "octocat",
+    "modelType": "enhancement",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": [
+      "site/assets/main.css"
+    ]
+  },
+  "expect": {
+    "confidence": "low",
+    "decision": "ask"
+  }
+}

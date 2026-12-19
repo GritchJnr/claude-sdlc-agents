@@ -1,0 +1,26 @@
+{
+  "name": "security: prefix: low (security wording), ask",
+  "autoAccept": [
+    "chore",
+    "enhancement"
+  ],
+  "available": [],
+  "input": {
+    "request": "security: rotate the signing keys",
+    "labels": [],
+    "author": "octocat",
+    "modelType": "security-fix",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "low",
+    "decision": "ask"
+  }
+}

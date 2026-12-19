@@ -1,0 +1,29 @@
+{
+  "name": "chore: touching auth/ (security trigger): low, ask",
+  "autoAccept": [
+    "chore"
+  ],
+  "available": [
+    "chore"
+  ],
+  "input": {
+    "request": "chore: rename a login helper",
+    "labels": [],
+    "author": "octocat",
+    "modelType": "chore",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": [
+      "src/auth/login.js"
+    ]
+  },
+  "expect": {
+    "confidence": "low",
+    "decision": "ask"
+  }
+}

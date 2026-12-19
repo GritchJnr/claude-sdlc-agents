@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/GritchJnr/claude-sdlc-agents/config/sdlc.schema.json",
   "title": "sdlc configuration",
-  "description": "Structure of config/sdlc.json. The triage key is added by a later ticket.",
+  "description": "Structure of config/sdlc.json. triage.autoAccept lists the types whose G0 may be skipped.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["models", "escalationModel", "escalateAfterFailures", "maxFixRounds", "parallelBuilds", "specialists"],
+  "required": ["models", "escalationModel", "escalateAfterFailures", "maxFixRounds", "parallelBuilds", "triage", "specialists"],
   "properties": {
     "$schema": { "type": "string" },
     "models": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^.+$" } },
@@ -13,6 +13,14 @@
     "escalateAfterFailures": { "type": "integer" },
     "maxFixRounds": { "type": "integer" },
     "parallelBuilds": { "type": "integer" },
+    "triage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["autoAccept"],
+      "properties": {
+        "autoAccept": { "type": "array", "uniqueItems": true, "items": { "enum": ["chore", "enhancement"] } }
+      }
+    },
     "specialists": {
       "type": "object",
       "additionalProperties": {

@@ -173,3 +173,37 @@ test("AC-27: ajv agrees on the specialists schema", () => {
     assert.equal(validateSchema(d, schema).length === 0, false);
   }
 });
+
+// --- AC-12: triage.autoAccept -----------------------------------------------------
+const withAuto = (value) => applyOps(config, [{ op: "set", path: ["triage"], value: { autoAccept: value } }]);
+
+test("AC-12: the plugin's autoAccept is empty", () => {
+  assert.deepEqual(config.triage, { autoAccept: [] });
+});
+
+test("AC-12: [\"chore\"] and [\"enhancement\"] are valid, as is both", () => {
+  for (const v of [[], ["chore"], ["enhancement"], ["chore", "enhancement"]]) {
+    assert.deepEqual(validateConfig(withAuto(v), { file: "c.json" }).errors, [], JSON.stringify(v));
+  }
+});
+
+test("AC-12: [\"hotfix\"] is invalid and the error names the id and the path", () => {
+  const r = validateConfig(withAuto(["hotfix"]), { file: "c.json" });
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e) => e.startsWith("c.json: triage.autoAccept[0]: ") && e.includes('"hotfix"')), JSON.stringify(r.errors));
+  for (const v of [["feature"], ["chore", "chore"], "chore", [1]]) assert.equal(validateConfig(withAuto(v), { file: "c.json" }).ok, false, JSON.stringify(v));
+});
+
+test("AC-12: triage is required and closed", () => {
+  assert.equal(validateConfig(applyOps(config, [{ op: "remove", path: ["triage"] }])).ok, false);
+  assert.equal(validateConfig(applyOps(config, [{ op: "set", path: ["triage", "extra"], value: 1 }])).ok, false);
+  assert.equal(validateConfig(applyOps(config, [{ op: "remove", path: ["triage", "autoAccept"] }])).ok, false);
+});
+
+test("AC-12: ajv agrees with the hand-written validator on autoAccept", () => {
+  const validate = new Ajv2020({ allErrors: true }).compile(schema);
+  for (const v of [[], ["chore"], ["enhancement"], ["hotfix"], ["chore", "chore"], "chore"]) {
+    const d = withAuto(v);
+    assert.equal(validate(d), validateSchema(d, schema).length === 0, JSON.stringify(v));
+  }
+});
