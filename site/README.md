@@ -163,6 +163,20 @@ two steps apply to every run:
 2. After final sign-off (G5), a separate PR sets the G5 date and adds the
    sign-off report.
 
+## Header navigation
+
+The six main links come from `_data/nav.yml`: `label`, `path` (site-relative, passed through `relative_url`) and an optional `also` list of extra URL prefixes for the same section (Walkthrough lists `/docs/`, so doc pages mark it). `_includes/nav.html` marks the current section in the built HTML, so it works with JS off: `aria-current="page"` when the page is the link's path, `aria-current="true"` on a page below it, nothing on the 404 page. The mark is a 3px accent bar under the link, bold text and the foreground colour (`nav a[aria-current]` in `assets/css/site.css`). `test/header.test.mjs` keeps its own copy of the section map, so a wrong `nav.yml` fails the test.
+
+## Lighthouse baseline (AC-23)
+
+Taken before the site-polish changes, from the `lighthouse-reports` artifact of the `main` run of `dcbd39a` ([50532440232](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/50532440232)). Later pages must score at least this on Accessibility.
+
+| Page | Accessibility | CLS |
+|---|---|---|
+| `/` | 1.00 | 0 |
+| `/pipeline/` | 1.00 | 0 |
+| `/agents/` | 1.00 | 0 |
+
 ## CI time (NFR-8)
 
 NFR-8 limits the added Playwright, screenshot and contact-sheet steps to 8

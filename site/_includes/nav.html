@@ -1,10 +1,19 @@
 <nav aria-label="Main">
   <ul>
-    <li><a href="{{ '/' | relative_url }}">Home</a></li>
-    <li><a href="{{ '/pipeline/' | relative_url }}">Pipeline</a></li>
-    <li><a href="{{ '/phases/' | relative_url }}">Phases</a></li>
-    <li><a href="{{ '/agents/' | relative_url }}">Agents</a></li>
-    <li><a href="{{ '/walkthrough/' | relative_url }}">Walkthrough</a></li>
-    <li><a href="{{ '/quick-start/' | relative_url }}">Quick start</a></li>
+    {%- for link in site.data.nav -%}
+    {%- assign mark = "" -%}
+    {%- assign head = page.url | slice: 0, link.path.size -%}
+    {%- if page.url == link.path -%}
+      {%- assign mark = "page" -%}
+    {%- elsif link.path != "/" and head == link.path -%}
+      {%- assign mark = "true" -%}
+    {%- else -%}
+      {%- for prefix in link.also -%}
+        {%- assign head = page.url | slice: 0, prefix.size -%}
+        {%- if head == prefix -%}{%- assign mark = "true" -%}{%- endif -%}
+      {%- endfor -%}
+    {%- endif %}
+    <li><a href="{{ link.path | relative_url }}"{% if mark != "" %} aria-current="{{ mark }}"{% endif %}>{{ link.label }}</a></li>
+    {%- endfor %}
   </ul>
 </nav>
