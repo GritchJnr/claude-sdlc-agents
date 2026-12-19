@@ -1,10 +1,42 @@
 [
-  { "slug": "home", "path": "/claude-sdlc-agents/" },
-  { "slug": "pipeline", "path": "/claude-sdlc-agents/pipeline/" },
-  { "slug": "phases", "path": "/claude-sdlc-agents/phases/" },
-  { "slug": "phase-1-requirements", "path": "/claude-sdlc-agents/phases/1-requirements/" },
-  { "slug": "agents", "path": "/claude-sdlc-agents/agents/" },
-  { "slug": "agent-sdlc-architect", "path": "/claude-sdlc-agents/agents/sdlc-architect/" },
-  { "slug": "walkthrough", "path": "/claude-sdlc-agents/walkthrough/" },
-  { "slug": "walkthrough-site-visual-design", "path": "/claude-sdlc-agents/walkthrough/site-visual-design/" }
+  {
+    "slug": "home",
+    "path": "/claude-sdlc-agents/"
+  },
+  {
+    "slug": "pipeline",
+    "path": "/claude-sdlc-agents/pipeline/"
+  },
+  {
+    "slug": "phases",
+    "path": "/claude-sdlc-agents/phases/"
+  },
+  {
+    "slug": "phase-1-requirements",
+    "path": "/claude-sdlc-agents/phases/1-requirements/"
+  },
+  {
+    "slug": "agents",
+    "path": "/claude-sdlc-agents/agents/"
+  },
+  {
+    "slug": "agent-sdlc-architect",
+    "path": "/claude-sdlc-agents/agents/sdlc-architect/"
+  },
+  {
+    "slug": "walkthrough",
+    "path": "/claude-sdlc-agents/walkthrough/"
+  },
+  {
+    "slug": "walkthrough-site-visual-design",
+    "path": "/claude-sdlc-agents/walkthrough/site-visual-design/"
+  },
+  {
+    "slug": "doc-site-visual-design-design",
+    "path": "/claude-sdlc-agents/docs/sdlc/site-visual-design/design/"
+  },
+  {
+    "slug": "doc-adr-0013",
+    "path": "/claude-sdlc-agents/docs/adr/0013-run-docs-and-adrs-as-site-pages/"
+  }
 ]
