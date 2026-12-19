@@ -1,0 +1,25 @@
+{
+  "name": "fix: with outage in the text: low, ask",
+  "autoAccept": [
+    "chore"
+  ],
+  "available": [],
+  "input": {
+    "request": "fix: checkout fails during an outage",
+    "labels": [],
+    "author": "octocat",
+    "modelType": "bug",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "low",
+    "decision": "ask"
+  }
+}

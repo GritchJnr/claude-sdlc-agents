@@ -1,0 +1,27 @@
+{
+  "name": "Dependabot author with a new dependency: low, ask",
+  "autoAccept": [
+    "chore"
+  ],
+  "available": [
+    "chore"
+  ],
+  "input": {
+    "request": "Bump lodash from 4.17.20 to 4.17.21",
+    "labels": [],
+    "author": "dependabot[bot]",
+    "modelType": "chore",
+    "facts": {
+      "newDependency": true,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "low",
+    "decision": "ask"
+  }
+}

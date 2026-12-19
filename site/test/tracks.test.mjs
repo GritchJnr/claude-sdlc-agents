@@ -173,3 +173,26 @@ test("validators are pure: the same input gives the same output twice", () => {
     assert.deepEqual(validateTracks(clone(doc)), validateTracks(clone(doc)));
   }
 });
+
+// --- AC-10, AC-11: triage data -----------------------------------------------------
+test("AC-10: triage.signals holds the label prefix, the 10 commit prefixes and the 2 bots", () => {
+  assert.deepEqual(tracks.triage.signals, {
+    labelPrefix: "type:",
+    prefixes: { feat: "feature", fix: "bug", chore: "chore", build: "chore", ci: "chore", refactor: "chore", deps: "chore", docs: "chore", perf: "enhancement", security: "security-fix" },
+    bots: { "dependabot[bot]": "chore", "renovate[bot]": "chore" },
+  });
+});
+
+test("AC-11: triage.disqualifiers has the 8 default ids with their words", () => {
+  const d = tracks.triage.disqualifiers;
+  assert.deepEqual(d.map((x) => x.id), ["urgency-wording", "security-wording", "new-dependency", "data-migration", "auth-change", "public-interface", "size-over-limit", "specialist-path"]);
+  assert.deepEqual(d[0].words, ["production", "prod", "outage", "down", "urgent", "incident", "hotfix"]);
+  assert.deepEqual(d[1].words, ["security", "CVE", "vulnerability", "exploit"]);
+  assert.deepEqual(d.slice(2, 6).map((x) => x.fact), ["newDependency", "dataMigration", "authChange", "publicInterface"]);
+  assert.deepEqual(d.slice(6).map((x) => x.kind), ["size", "specialist-paths"]);
+});
+
+test("AC-10: every signal maps to a defined type", () => {
+  const { prefixes, bots } = tracks.triage.signals;
+  for (const t of [...Object.values(prefixes), ...Object.values(bots)]) assert.ok(t in tracks.types, t);
+});

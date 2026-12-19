@@ -1,12 +1,12 @@
 // AC-16, AC-17, AC-20, AC-21, NFR-4: layered config, tracks, template guard and repo instructions via `resolve`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { repoRoot } from "./sources.mjs";
-import { deepMerge, resolve, resolveSpecialists, gateErrors } from "../../scripts/sdlc.mjs";
+import { deepMerge, resolve, resolveSpecialists, gateErrors, triage, compileGlob } from "../../scripts/sdlc.mjs";
 
 const script = join(repoRoot, "scripts", "sdlc.mjs");
 const cli = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
@@ -535,4 +535,197 @@ test("AC-27: a changedFiles path longer than 4096 characters is rejected with ex
   assert.equal(c.stderr, `${input}: changedFiles[1]: path longer than 4096 characters\n`);
   writeFileSync(input, JSON.stringify({ type: "feature", changedFiles: ["a".repeat(4096)] }));
   assert.equal(cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input).status, 0);
+});
+
+// --- AC-8, AC-10 to AC-13, NFR-4: triage --------------------------------------
+const triageDir = join(import.meta.dirname, "fixtures", "sdlc", "triage");
+const triageFixtures = readdirSync(triageDir).filter((f) => f.endsWith(".json")).sort()
+  .map((f) => ({ id: f.replace(/\.json$/, ""), ...JSON.parse(readFileSync(join(triageDir, f), "utf8")) }));
+
+// The plugin's resolved config and tracks, with the fixture's autoAccept and the listed types' tracks made available.
+function resolvedFor(fx) {
+  const r = structuredClone(resolve(repoRoot, undefined));
+  r.config.triage = { autoAccept: fx.autoAccept };
+  for (const t of r.tracks.tracks) if (t.types.some((id) => fx.available.includes(id))) t.status = "available";
+  return r;
+}
+const triageInput = (over = {}) => ({
+  request: "", labels: [], author: "octocat", modelType: "feature",
+  facts: { newDependency: false, dataMigration: false, authChange: false, publicInterface: false },
+  estimatedSize: "S", estimatedPaths: [], ...over,
+});
+const triageWith = (over, autoAccept = []) => {
+  const r = structuredClone(resolve(repoRoot, undefined));
+  r.config.triage = { autoAccept };
+  return triage(r, triageInput(over));
+};
+
+test("AC-13: there are 14 triage fixtures, (a) to (n)", () => {
+  assert.deepEqual(triageFixtures.map((f) => f.id), "abcdefghijklmn".split(""));
+});
+
+for (const fx of "abcdefghijklmn".split("").map((id) => JSON.parse(readFileSync(join(triageDir, `${id}.json`), "utf8")) && id)) {
+  test(`AC-13: fixture (${fx}) gives the expected confidence and decision, twice the same`, () => {
+    const f = triageFixtures.find((x) => x.id === fx);
+    const a = triage(resolvedFor(f), f.input);
+    assert.deepEqual(triage(resolvedFor(f), f.input), a, "NFR-4: same input, same output");
+    assert.equal(a.confidence, f.expect.confidence, `${f.name}: ${JSON.stringify(a)}`);
+    assert.equal(a.decision, f.expect.decision, `${f.name}: ${JSON.stringify(a)}`);
+  });
+}
+
+test("AC-10: label, prefix (with scope and !) and bot signals map to types from the data", () => {
+  assert.deepEqual(triageWith({ labels: ["bug", "type:enhancement"], modelType: "enhancement" }).signal, { source: "label", value: "type:enhancement", type: "enhancement" });
+  assert.deepEqual(triageWith({ request: "fix(api): off by one", modelType: "bug" }).signal, { source: "prefix", value: "fix", type: "bug" });
+  assert.deepEqual(triageWith({ request: "  Feat!: new thing", modelType: "feature" }).signal, { source: "prefix", value: "feat", type: "feature" });
+  for (const [p, t] of Object.entries(pluginTracks.triage.signals.prefixes)) {
+    assert.equal(triageWith({ request: `${p}: x`, modelType: t }).signal?.type, t, p);
+  }
+  assert.deepEqual(triageWith({ author: "renovate[bot]", modelType: "chore" }).signal, { source: "bot", value: "renovate[bot]", type: "chore" });
+});
+
+test("AC-10: no signal, an unknown prefix or label, or a mid-text prefix gives a null signal", () => {
+  for (const over of [{ request: "Add a thing" }, { request: "wip: add a thing" }, { request: "Please fix: it", modelType: "bug" }, { labels: ["type:nonsense", "type:"] }]) {
+    const r = triageWith(over);
+    assert.equal(r.signal, null, JSON.stringify(over));
+    assert.equal(r.confidence, "low");
+  }
+});
+
+test("AC-11: conflicting signals give a null signal, low confidence and the model's type", () => {
+  const r = triageWith({ request: "chore: x", labels: ["type:enhancement"], author: "dependabot[bot]", modelType: "chore" });
+  assert.equal(r.signal, null);
+  assert.equal(r.confidence, "low");
+  assert.equal(r.type, "chore");
+  const same = triageWith({ request: "chore: x", author: "dependabot[bot]", modelType: "chore" });
+  assert.equal(same.signal.source, "prefix", "agreeing signals keep the first by source order");
+  assert.equal(same.confidence, "high");
+});
+
+test("AC-11: type is the signal's type when the model agrees, else the model's type; model is echoed", () => {
+  const a = triageWith({ request: "chore: x", modelType: "enhancement" });
+  assert.equal(a.type, "enhancement");
+  assert.equal(a.model, "enhancement");
+  assert.equal(a.signal.type, "chore");
+});
+
+test("AC-11: each disqualifier id fires with evidence, and only then", () => {
+  const ids = (over) => triageWith(over).disqualifiers.map((d) => d.id);
+  assert.deepEqual(ids({ request: "Add a thing" }), []);
+  assert.deepEqual(ids({ request: "The PROD server is Down" }), ["urgency-wording"]);
+  assert.deepEqual(triageWith({ request: "The PROD server is Down" }).disqualifiers[0].evidence, 'words: "prod", "down"');
+  assert.deepEqual(ids({ request: "Fix the CVE-2024-1 vulnerability" }), ["security-wording"], "CVE is a whole word before a hyphen");
+  assert.deepEqual(ids({ request: "a producer, a download, an outages page, security-adjacent" }), ["security-wording"], "only whole words: producer, download, outages do not hit; security- does");
+  assert.deepEqual(ids({ facts: { newDependency: true } }), ["new-dependency"]);
+  assert.deepEqual(ids({ facts: { dataMigration: true } }), ["data-migration"]);
+  assert.deepEqual(ids({ facts: { authChange: true } }), ["auth-change"]);
+  assert.deepEqual(ids({ facts: { publicInterface: true } }), ["public-interface"]);
+  assert.deepEqual(ids({ estimatedSize: "XL" }), ["size-over-limit"]);
+  assert.deepEqual(ids({ estimatedSize: "L" }), [], "feature maxSize is L");
+  assert.deepEqual(ids({ modelType: "hotfix", estimatedSize: "M" }), ["size-over-limit"], "hotfix maxSize is S");
+  assert.deepEqual(ids({ estimatedPaths: ["src/auth/x.js"] }), ["specialist-path"]);
+  assert.match(triageWith({ estimatedPaths: ["src/auth/x.js"] }).disqualifiers[0].evidence, /^path src\/auth\/x\.js matches /);
+  assert.deepEqual(ids({ request: "urgent", facts: { newDependency: true }, estimatedPaths: ["a.css"] }), ["urgency-wording", "new-dependency", "specialist-path"], "order follows the data");
+});
+
+test("AC-12: auto-accept needs high confidence, the type in autoAccept and an available track", () => {
+  const over = { request: "perf: memoise", modelType: "enhancement" };
+  assert.equal(triageWith(over, ["enhancement"]).decision, "auto-accept");
+  assert.equal(triageWith(over, []).decision, "ask");
+  assert.equal(triageWith(over, ["chore"]).decision, "ask");
+  assert.equal(triageWith({ ...over, request: "perf: memoise the urgent bit" }, ["enhancement"]).decision, "ask");
+  const chore = triageWith({ request: "chore: x", modelType: "chore" }, ["chore"]);
+  assert.equal(chore.confidence, "high");
+  assert.equal(chore.trackStatus, "planned");
+  assert.equal(chore.decision, "ask", "shipped Chore track is planned");
+});
+
+test("AC-8: a planned track gives its plannedRun and fallbackTrack UC2; an available track gives null", () => {
+  const bug = triageWith({ request: "fix: x", modelType: "bug" });
+  assert.deepEqual([bug.track, bug.trackStatus, bug.plannedRun, bug.fallbackTrack], ["UC4", "planned", 3, "UC2"]);
+  const sol = triageWith({ modelType: "solution" });
+  assert.deepEqual([sol.track, sol.plannedRun, sol.fallbackTrack], ["UC1", 2, "UC2"]);
+  const feat = triageWith({ request: "feat: x", modelType: "feature" });
+  assert.deepEqual([feat.track, feat.trackStatus, feat.plannedRun, feat.fallbackTrack], ["UC2", "available", null, null]);
+  assert.equal(triageWith({ modelType: "enhancement" }).track, "UC3");
+});
+
+test("AC-8: auto-accept never applies to a planned track even when listed", () => {
+  const r = triageWith({ request: "fix: x", modelType: "bug" }, ["chore", "enhancement"]);
+  assert.equal(r.decision, "ask");
+  assert.equal(r.fallbackTrack, "UC2");
+});
+
+test("AC-11: proposed specialists come from the type and the estimated paths", () => {
+  const r = triageWith({ request: "security: x", modelType: "security-fix", estimatedPaths: ["site/a.css"] });
+  assert.deepEqual(r.specialists.map((s) => s.agent), ["sdlc-security-reviewer", "sdlc-accessibility-reviewer"]);
+  assert.ok(r.specialists[0].reasons.includes("type security-fix"));
+  assert.deepEqual(triageWith({ modelType: "feature" }).specialists, []);
+});
+
+test("AC-11: a repo's autoAccept and specialist paths change the outcome through resolve", () => {
+  const repo = repoWith({ "config.json": { triage: { autoAccept: ["enhancement"] }, specialists: { [PERF_AGENT]: { paths: ["ui/**"] } } } });
+  const r = resolve(repoRoot, repo);
+  assert.deepEqual(r.errors, []);
+  const out = triage(r, triageInput({ request: "perf: x", modelType: "enhancement", estimatedPaths: ["ui/a.js"] }));
+  assert.equal(out.decision, "ask", "ui/ is now a specialist path");
+  assert.equal(triage(r, triageInput({ request: "perf: x", modelType: "enhancement" })).decision, "auto-accept");
+});
+const PERF_AGENT = "sdlc-performance-reviewer";
+
+test("AC-13: triage command reads --input, prints the output, and is the same twice", () => {
+  const dir = repoWith({});
+  const input = join(dir, "in.json");
+  writeFileSync(input, JSON.stringify(triageInput({ request: "feat: x", modelType: "feature", estimatedPaths: ["./src/auth/x.js"] })));
+  const a = cli("triage", "--plugin", repoRoot, "--repo", dir, "--input", input);
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(cli("triage", "--plugin", repoRoot, "--repo", dir, "--input", input).stdout, a.stdout);
+  const out = JSON.parse(a.stdout);
+  assert.deepEqual(Object.keys(out), ["type", "track", "trackStatus", "plannedRun", "confidence", "signal", "model", "disqualifiers", "decision", "fallbackTrack", "specialists"]);
+  assert.equal(out.confidence, "low");
+  assert.equal(out.disqualifiers[0].id, "specialist-path");
+});
+
+test("AC-13: triage command fails with exit 2 on a missing input and exit 1 on a bad one, naming the field", () => {
+  const dir = repoWith({});
+  assert.equal(cli("triage", "--plugin", repoRoot).status, 2);
+  const missing = cli("triage", "--plugin", repoRoot, "--input", join(dir, "nope.json"));
+  assert.equal(missing.status, 2);
+  const input = join(dir, "in.json");
+  writeFileSync(input, JSON.stringify({ request: 1, labels: "x", author: 2, modelType: "wizard", facts: { newDependency: "yes" }, estimatedSize: "XXL", estimatedPaths: [3] }));
+  const c = cli("triage", "--plugin", repoRoot, "--input", input);
+  assert.equal(c.status, 1);
+  for (const f of ["request", "labels", "author", "modelType", "facts.newDependency", "estimatedSize", "estimatedPaths"]) {
+    assert.ok(c.stderr.includes(`${input}: ${f}: `), `${f} in ${c.stderr}`);
+  }
+  assert.equal(c.stdout, "");
+  writeFileSync(input, "{ nope");
+  assert.equal(cli("triage", "--plugin", repoRoot, "--input", input).status, 1);
+});
+
+test("AC-11: an estimatedPaths entry longer than 4096 characters is rejected with exit 1", () => {
+  const dir = repoWith({});
+  const input = join(dir, "in.json");
+  writeFileSync(input, JSON.stringify(triageInput({ estimatedPaths: ["ok.js", "a".repeat(4097)] })));
+  const c = cli("triage", "--plugin", repoRoot, "--input", input);
+  assert.equal(c.status, 1);
+  assert.equal(c.stderr, `${input}: estimatedPaths[1]: path longer than 4096 characters\n`);
+  writeFileSync(input, JSON.stringify(triageInput({ estimatedPaths: ["a".repeat(4096)] })));
+  assert.equal(cli("triage", "--plugin", repoRoot, "--input", input).status, 0);
+});
+
+test("AC-27: consecutive whole-segment ** collapse, so matching stays fast and means the same", () => {
+  const long = `${"a/".repeat(60)}c`;
+  let t0 = Date.now();
+  assert.equal(compileGlob(`${"**/".repeat(20)}b`).test(long), false);
+  assert.ok(Date.now() - t0 < 500, `took ${Date.now() - t0}ms`);
+  t0 = Date.now();
+  assert.equal(compileGlob(`${"**/".repeat(13)}b`).test(`${"a/".repeat(26)}c`), false);
+  assert.ok(Date.now() - t0 < 500, `took ${Date.now() - t0}ms`);
+  assert.ok(compileGlob("**/**/**/b").test("b"));
+  assert.ok(compileGlob("**/**/b").test("x/y/b"));
+  assert.ok(compileGlob("a/**/**/b").test("a/b"));
+  assert.ok(compileGlob("a/**/**/b").test("a/x/y/b"));
+  assert.ok(compileGlob("a/**/**").test("a/x/y"));
+  assert.ok(!compileGlob("a/**/**/b").test("x/a/b"));
 });

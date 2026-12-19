@@ -10,6 +10,7 @@
   "escalateAfterFailures": 2,
   "maxFixRounds": 2,
   "parallelBuilds": 1,
+  "triage": { "autoAccept": [] },
   "specialists": {
     "sdlc-security-reviewer": {
       "types": [

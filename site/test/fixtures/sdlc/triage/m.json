@@ -1,0 +1,25 @@
+{
+  "name": "perf: prefix, model enhancement, autoAccept [enhancement], shipped status: auto-accept",
+  "autoAccept": [
+    "enhancement"
+  ],
+  "available": [],
+  "input": {
+    "request": "perf: memoise the card list",
+    "labels": [],
+    "author": "octocat",
+    "modelType": "enhancement",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "high",
+    "decision": "auto-accept"
+  }
+}
