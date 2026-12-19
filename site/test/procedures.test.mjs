@@ -729,3 +729,31 @@ test("AC-27: consecutive whole-segment ** collapse, so matching stays fast and m
   assert.ok(compileGlob("a/**/**").test("a/x/y"));
   assert.ok(!compileGlob("a/**/**/b").test("x/a/b"));
 });
+
+test("AC-27: whole-segment ** is capped per glob, so non-consecutive ** cannot backtrack for minutes", () => {
+  const bad = "**/a/**/a/**/a/**/a/**/a/**/b";
+  assert.throws(() => compileGlob(bad), (e) => e.message.includes(`"${bad}"`) && /more than 3 "\*\*"/.test(e.message));
+  const t0 = Date.now();
+  try { compileGlob(bad).test(`${"a/".repeat(120)}c`); } catch { /* rejected is fine */ }
+  assert.ok(Date.now() - t0 < 500, `took ${Date.now() - t0}ms`);
+  // three non-consecutive ** are allowed and fast on a long real-world path
+  const ok = compileGlob("**/a/**/a/**/b");
+  const t1 = Date.now();
+  assert.equal(ok.test(`${"a/".repeat(200)}c`), false);
+  assert.ok(Date.now() - t1 < 500, `took ${Date.now() - t1}ms`);
+  assert.ok(compileGlob("**/a/**/b/**/c").test("x/a/y/b/z/c"));
+  // consecutive ** still collapse and do not count toward the cap
+  assert.ok(compileGlob("**/**/**/**/a/**/b/**/c").test("a/b/c"));
+});
+
+test("AC-27: a repo config glob with 4 whole-segment ** is rejected by resolve, naming the path", () => {
+  const glob = "**/a/**/a/**/a/**/a/**/b";
+  const r = resolve(repoRoot, repoWith({ "config.json": { specialists: { "sdlc-data-reviewer": { paths: [glob] } } } }));
+  assert.ok(r.errors.some((e) => e.includes("specialists.sdlc-data-reviewer.paths[0]") && e.includes(glob)), r.errors.join("\n"));
+});
+
+test("AC-27: every default specialist glob in config/sdlc.json still compiles", () => {
+  for (const [agent, def] of Object.entries(pluginConfig.specialists)) {
+    for (const g of def.paths) assert.doesNotThrow(() => compileGlob(g), `${agent}: ${g}`);
+  }
+});
