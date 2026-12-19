@@ -130,4 +130,26 @@ against a working budget of 11m11s. The timings below come from the job log
 of the T-14 pull request. The final measurement is taken on the T-15 pull
 request, which adds the doc pages.
 
-TIMING_TABLE
+Run: [50494123380](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/50494123380) (T-14 PR, `site` workflow, `build` job, PR event).
+
+| Step | Time |
+|---|---|
+| Cache Playwright browsers (restore) | 0m08s |
+| Install Playwright Chromium, WebKit and Firefox with system deps | 0m20s |
+| `npm run build` | 0m06s |
+| `npm test` (all tests, three engines) | 2m42s |
+| Screenshots (after) | 0m11s |
+| Build PR base and screenshot (before) | 0m13s |
+| Contact sheet, changed pages and screenshot check | 0m07s |
+| Upload screenshots and contact sheet | 0m04s |
+| Lighthouse CI | 2m45s |
+| Whole `build` job | 7m38s |
+
+| Measure | Value | Limit |
+|---|---|---|
+| Added Playwright steps (install, screenshots, base build, sheet, upload), without `npm test` | 1m03s | 8m00s |
+| Same, counting all of `npm test` as added (upper bound) | 3m45s | 8m00s |
+| Whole job against the last v0.3.0 PR run (3m11s) | +4m27s | 8m00s |
+| Whole job against the working budget | 7m38s | 11m11s |
+
+Reference job times on the epic (PR runs): v0.3.0 3m11s, T-1 3m53s, T-8 6m57s, T-13 7m31s, T-14 7m38s. The T-15 PR re-measures this table.
