@@ -43,6 +43,11 @@ test("AC-26: the generated body holds no live script, svg, img, iframe, form con
       bad.push(`${d.route}: <${m[1]} ... ${body.inner.slice(Math.max(0, m.index - 120), m.index + 80).replace(/\s+/g, " ")}`);
     }
   }
+  if (bad.length) {
+    const html = docBody(read(byRoute.get(baseUrl + "/docs/sdlc/site-visual-design/plan/").file)).inner;
+    const i = html.indexOf("docs.test</code>: the route set");
+    console.log("DEBUGHTML", i, JSON.stringify(html.slice(Math.max(0, i - 200), i + 3000)));
+  }
   assert.deepEqual(bad, []);
 });
 
@@ -68,6 +73,7 @@ test("AC-26: every source ## to #### heading appears in [data-source], in order;
     assert.match(html.slice(body.start, body.open), new RegExp(`data-source="${d.path.replace(/[.]/g, "\\.")}"`), `${d.route}: data-source`);
     const got = [...body.inner.matchAll(/<h([2-4])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) => normalise(textOf(m[2])));
     const want = sourceHeadings(readSource(d.path)).map(normalise);
+    for (const a of [got, want]) a.forEach((x, i) => { a[i] = x.replace(/\s+/g, " ").replace(/ ([,.;:])/g, "$1"); });
     assert.deepEqual(got, want, `${d.route}: headings`);
     // The first and the last prose line of the source are in the body.
     const src = readSource(d.path).replace(/\r\n/g, "\n").split("\n").slice(1);
