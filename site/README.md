@@ -10,21 +10,85 @@ Requirements: Ruby with Bundler, Node 22.13 or later, and the `lychee` binary
 for the link check (install it separately, for example `brew install lychee`;
 it is not an npm package).
 
-Run these from `site/`:
+Run these from `site/`. The checkout needs git tags (`git fetch --tags`),
+because `copy.test` builds the `v0.3.0` templates as a baseline and fails if
+the tag is missing.
 
 ```
 npm ci && bundle install
+npx playwright install --with-deps chromium webkit firefox
 npm run build
 npm test
 npm run lhci
 lychee --config lychee.toml --root-dir "$PWD/_site" '_site/**/*.html'
 ```
 
+- `npx playwright install --with-deps chromium webkit firefox` installs the
+  three browsers the tests drive. On Linux, `--with-deps` also installs system
+  packages and needs `sudo`. Run it once, and again when the Playwright
+  version in `package.json` changes.
 - `npm run build` writes the site to `_site/claude-sdlc-agents/`.
-- `npm test` runs the Node test files in `test/`. It needs a prior build.
+- `npm test` runs the Node test files in `test/` on all three engines
+  (Chromium, WebKit with an iPhone profile, and Firefox). It needs a prior
+  build.
+- `npm run test:fast` runs the same files on Chromium only
+  (`SITE_ENGINES=chromium`). Use it while editing. It is a local shortcut:
+  CI always runs all three engines.
+- `npm run screenshots` takes the key-page screenshots of the existing
+  `_site` build into `.screenshots/after` and writes a contact sheet,
+  `.screenshots/index.html`. Open that file in a browser.
 - `npm run lhci` runs Lighthouse CI over every built page. It needs Chrome;
   set `CHROME_PATH` if it is not found.
 - The `lychee` command needs the lychee binary on your `PATH`.
+
+## Changing colours
+
+All colours live in the three token blocks at the top of
+`assets/css/site.css`: the `:root` block (dark values, the default), the
+`prefers-color-scheme: light` block and the `:root[data-theme="light"]`
+block (light values). Edit colours there and nowhere else. A colour literal
+outside those blocks fails `tokens.test`. The two light blocks must stay
+identical to each other, and a test checks that. See ADR 0006.
+
+## Changing text
+
+New visible text goes in `_data/copy.yml`. Layouts and includes read it as
+`site.data.copy.*`, so do not hard-code new wording in a layout. Text that
+comes from the repo's own README, agents and skills is generated at build
+time and is not edited here. `copy.test` checks every new string against the
+`v0.3.0` baseline. See ADR 0012.
+
+## Adding a run to the walkthrough
+
+A run needs one data file and one stub:
+
+1. `_data/walkthrough/<feature>.yml` with `feature` (equal to the file
+   name), `run`, `epic`, `epic_url`, `gates` and `artefacts`. Each artefact
+   has `kind`, `label`, `url` and `gate` (`G1` to `G5`, or empty for after
+   the gates). Copy an existing file for the shape.
+2. `walkthrough/<feature>.md`, a stub with front matter only:
+   `layout: walkthrough-run`, `run`, `title` and `permalink`.
+
+Add the run's `title` and `intro` under `runs.<feature>` in
+`_data/copy.yml`. The index at `/walkthrough/` sorts runs by `epic`, newest
+first. See ADR 0010.
+
+## Screenshots and the contact sheet
+
+Every CI run uploads a `site-screenshots` artifact: the key pages on Chromium
+at 390 and 1440 px and on WebKit at 390 px, in both themes. On pull requests
+it also holds the same pages built from the PR base, and `index.html` shows
+each pair side by side. The job summary lists the pages with a pixel
+difference. To open it:
+
+```
+gh run download <run-id> -n site-screenshots -D /tmp/site-shots
+open /tmp/site-shots/index.html
+```
+
+Use `xdg-open` on Linux or `start` on Windows in place of `open`. The key
+pages are listed in `test/key-pages.json`. Artifacts expire after 14 days.
+See ADR 0011 for the screenshots and ADR 0009 for the browser harness.
 
 ## What each CI check covers
 
@@ -34,7 +98,8 @@ touch the site or its sources, and on every push to `main`.
 - Build: `npm run build` exits 0.
 - Tests: routes exist (one page per phase and per agent, plus `404.html`),
   nav and titles, the pipeline diagram, quick start, walkthrough structure,
-  no scripts, and a 400px mobile layout.
+  no scripts, and a 400px mobile layout, on three browser engines.
+- Screenshots and contact sheet: the `site-screenshots` artifact above.
 - Duplicate check: no long paragraph or line from the README, agents or
   skills is copied into `site/`.
 - Sync check: a changed agent description, model or new agent file shows up
@@ -48,10 +113,21 @@ On `main`, a passing build deploys to GitHub Pages.
 
 ## Updating the walkthrough
 
-`_data/walkthrough.yml` lists the artefacts of the example run. Only
+Each file in `_data/walkthrough/` lists the artefacts of one run. Only
 GitHub URLs for things that already exist go in `url`; leave it empty for
-anything that does not exist yet, so the link check stays green.
+anything that does not exist yet, so the link check stays green. The same
+two steps apply to every run:
 
 1. The release PR fills in the remaining ticket PR URLs and the G4 date.
 2. After final sign-off (G5), a separate PR sets the G5 date and adds the
    sign-off report.
+
+## CI time (NFR-8)
+
+NFR-8 limits the added Playwright, screenshot and contact-sheet steps to 8
+minutes over the last v0.3.0 `build` job. The epic also tracks the whole job
+against a working budget of 11m11s. The timings below come from the job log
+of the T-14 pull request. The final measurement is taken on the T-15 pull
+request, which adds the doc pages.
+
+TIMING_TABLE
