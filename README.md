@@ -12,7 +12,9 @@ flowchart TD
     O -.->|state, via scribe| E[(GitHub epic issue)]
 
     O --> P0["Setup"] --> S0[scribe: create-epic]
-    S0 --> P1
+    S0 --> T0["Triage · skill: sdlc-triage<br/>classify the work, propose track and specialists"]
+    T0 --> G0{{"G0 Work type confirmed<br/>answer in chat"}}
+    G0 --> P1
 
     subgraph P1["1 Requirements Â· skill: sdlc-requirements"]
         direction LR
@@ -64,7 +66,7 @@ flowchart TD
 
 | Phase | Skill | Agents, in order | Gate |
 |---|---|---|---|
-| 0 Setup | `sdlc` | scribe | none |
+| 0 Setup | `sdlc` | scribe, triage | G0 |
 | 1 Requirements | `sdlc-requirements` | you (interview), architect, scribe | G1 |
 | 2 Design | `sdlc-design` | architect, scribe | G2 |
 | 3 Plan | `sdlc-plan` | architect, scribe (plan PR, then issues) | G3 |
@@ -77,11 +79,14 @@ flowchart TD
 
 | Gate | When | How you approve |
 |---|---|---|
+| G0 Work type confirmed | at setup, before requirements | answer in chat |
 | G1 Spec approved | after requirements | answer in chat |
 | G2 Design approved | after design + ADRs | merge the docs PR |
 | G3 Ticket plan approved | before issues are created | merge the plan PR |
 | G4 PR merge | every ticket PR, after independent review | merge the PR |
 | G5 Final sign-off | after the verifier's evidence report | say "sign off" in chat |
+
+At G0 the `sdlc-triage` skill proposes the work type (feature, enhancement, bug, hotfix and so on), its track, how confident it is and why, and the specialist reviewers for the run. You confirm, change the type, add or remove specialists, or stop. A type whose track is not built yet can run on the Feature track with its own contract still applied. G0 is skipped only for a type listed in `triage.autoAccept` (empty by default) with high confidence on an available track, and the choice is still recorded on the epic.
 
 Agents never merge, approve, close the epic or pass a gate.
 
@@ -102,6 +107,7 @@ Escalation: after 2 failed attempts on a ticket, the same implementer definition
 | Skill | Used by | Does |
 |---|---|---|
 | `sdlc` | you: `/sdlc start`, `resume`, `status` | the orchestrator, runs every phase and stops at the gates |
+| `sdlc-triage` | phase 0 after setup, or you directly ("what type is this?") | classifies the work, proposes track and specialists, and stops at G0 |
 | `sdlc-requirements` | phase 1, or you directly | interviews you and has the architect write the spec |
 | `sdlc-design` | phase 2, or you directly | has the architect write the design and ADRs |
 | `sdlc-plan` | phase 3, or you directly | has the architect draft the ticket plan, then the scribe creates the issues |

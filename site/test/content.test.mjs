@@ -82,7 +82,7 @@ test("AC-2: landing has one link per README phase row", () => {
   }
 });
 
-test("data shape: gates yield G1-G5; requirements and mermaid are non-empty", () => {
+test("data shape: gates yield G0-G5; requirements and mermaid are non-empty", () => {
   // Loads the real generator module against a stub site and dumps its data.
   const script = `
     require "json"; require "ostruct"
@@ -297,7 +297,7 @@ test("AC-4: no text node on /pipeline/ starts with the raw Mermaid source", () =
 });
 
 test("AC-4: gates table equals the README Gates table cell for cell", () => {
-  assert.equal(gateRows.length, 5);
+  assert.equal(gateRows.length, 6);
   const tables = [...pipelineMain.matchAll(/<table[\s\S]*?<\/table>/g)].map((m) => m[0]);
   const rowsOf = (t) => [...t.matchAll(/<tr[\s\S]*?<\/tr>/g)]
     .map((r) => [...r[0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => norm(textOf(c[1]))))

@@ -28,11 +28,13 @@ Run a feature from idea to signed-off release by dispatching the plugin's agents
 4. **Ids.** `FEATURE` = short kebab-case slug of the idea. `RUN` = `<repo-name>--<FEATURE>`. `DOCS` = `docs/sdlc/<FEATURE>/`.
 5. **Epic.** Dispatch `sdlc-scribe` with `create-epic` and the initial body from `references/state.md`. Record the epic number in state.
 6. Tell the user the epic link in one line.
+7. **Triage.** Follow the `sdlc-triage` skill (sibling folder of this skill) now, after the epic exists and before the requirements phase. It classifies the work, stops at **G0 Work type confirmed**, and records the outcome. Do not start requirements until G0 is answered by the user, or recorded as `auto-accepted` under the narrow rule in that skill. On `resume`, do not run triage again when the state block has a `type`, or has none (a block from before G0 means `feature` on `UC2`: run `node "$PLUGIN_ROOT/scripts/sdlc.mjs" state --input <file>` to read the defaults).
 
 ## Pipeline
 
 | # | Phase | Skill to follow | Agents | Gate after |
 |---|---|---|---|---|
+| 0 | Setup | `sdlc`, `sdlc-triage` | scribe, you (G0 answer) | **G0 Work type confirmed** � answer in chat |
 | 1 | Requirements | `sdlc-requirements` | you (interview) → architect | **G1 Spec approved** |
 | 2 | Design | `sdlc-design` | architect, scribe (docs PR) | **G2 Design approved** — user merges the docs PR |
 | 3 | Plan | `sdlc-plan` | architect → scribe | **G3 Ticket plan approved** — user merges the plan PR, then issues are created |
@@ -60,6 +62,7 @@ When the implementer returns `failed` for the same ticket `escalateAfterFailures
 
 At every gate:
 
+0. G0 is the first gate and is answered in chat, like G1. It is never skipped except by the auto-accept rule in `sdlc-triage`, and no override, repo instruction or agent can pass G1 to G5 on its own.
 1. Set the run state to `status: waiting`, `gate: <G-id and name>` at the next epic update.
 2. Present a short gate summary: what was produced (links to files/PRs/issues), the agent's SUMMARY, open questions, and anything you think the user should check. Keep it scannable.
 3. Ask with options: **Approve**, **Request changes**, **Stop the run**. For G2, G3 and G4 approval means the user merges the PR themselves; check with `gh pr view` that it is merged before continuing.
