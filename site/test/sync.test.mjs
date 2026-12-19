@@ -42,6 +42,10 @@ test("AC-12: description, config and new agent changes appear after a rebuild", 
     writeFileSync(join(dir, "agents", "sdlc-zz-probe.md"),
       '---\nname: sdlc-zz-probe\ndescription: "Probe agent for the sync test."\nmodel: haiku\n---\n\nProbe body.\n');
 
+    // T-15 (AC-26): a new ADR and a new signoff.md get doc pages with no edit under site/.
+    writeFileSync(join(dir, "docs", "adr", "9999-probe.md"), "# 9999. Sync probe ADR\n\n## Context\n\nzzadrprobe words.\n");
+    writeFileSync(join(dir, "docs", "sdlc", "site-visual-design", "signoff.md"), "# Sign-off: sync probe run\n\n## Result\n\nzzsignoffprobe words.\n");
+
     const r = spawnSync("bundle", ["exec", "jekyll", "build", "--destination", "_site/claude-sdlc-agents"],
       { cwd: site, encoding: "utf8", env: { ...process.env, BUNDLE_GEMFILE: join(repoRoot, "site", "Gemfile") } });
     assert.equal(r.status, 0, (r.stdout || "") + (r.stderr || ""));
@@ -53,6 +57,11 @@ test("AC-12: description, config and new agent changes appear after a rebuild", 
     assert.ok(index.includes("zzsyncmodel") && scribePage.includes("zzsyncmodel"), "model change missing");
     assert.ok(index.includes("sdlc-zz-probe"), "new agent missing from index");
     assert.ok(existsSync(join(out, "sdlc-zz-probe", "index.html")), "new agent page missing");
+    const docOut = join(site, "_site", "claude-sdlc-agents", "docs");
+    const adrPage = readFileSync(join(docOut, "adr", "9999-probe", "index.html"), "utf8");
+    assert.ok(adrPage.includes("zzadrprobe") && adrPage.includes("9999. Sync probe ADR"), "probe ADR page missing or wrong");
+    const soPage = readFileSync(join(docOut, "sdlc", "site-visual-design", "signoff", "index.html"), "utf8");
+    assert.ok(soPage.includes("zzsignoffprobe"), "probe signoff.md page missing");
     // T-12: the new agent gets a card with the default icon.
     const probeCard = index.match(/<li class="card"[^>]*>(?:(?!<\/li>)[\s\S])*sdlc-zz-probe(?:(?!<\/li>)[\s\S])*<\/li>/);
     assert.ok(probeCard, "new agent has no card");

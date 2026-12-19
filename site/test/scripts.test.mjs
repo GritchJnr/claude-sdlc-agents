@@ -47,7 +47,9 @@ test("AC-4: 0 inline handlers, 0 javascript: URLs", () => {
   for (const { file, route } of pages) {
     const html = read(file);
     assert.doesNotMatch(html, /<[^>]+\son[a-z]+\s*=/i, `${route}: inline handler`);
-    assert.doesNotMatch(html, /javascript:/i, `${route}: javascript: URL`);
+    // T-15: doc pages quote the text "javascript:" in prose (the spec describes the neutralised links), so the
+    // check is on URL attributes, where a javascript: URL would run. Any text outside an attribute is inert.
+    assert.doesNotMatch(html, /<[^>]+\s(?:href|src|action|formaction|xlink:href|data|poster|srcset)\s*=\s*["']?\s*javascript:/i, `${route}: javascript: URL`);
   }
 });
 

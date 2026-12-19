@@ -285,9 +285,11 @@ module SdlcSources
 
   SAFE_HREF = %r{\A(?:https?://|mailto:|#)}i
 
-  # Relative links resolve against the skill's directory and point at the file
-  # on GitHub. Anything with another scheme (javascript:, data:) is neutralised.
-  def rewrite_links(html, base_dir, repo_url)
+  # Relative links resolve against the source file's directory. If the target is
+  # a rendered doc (ADR 0013) the link stays on the site, under the base path,
+  # and keeps its #fragment; otherwise it points at the file on GitHub. Anything
+  # with another scheme (javascript:, data:) is neutralised.
+  def rewrite_links(html, base_dir, repo_url, doc_map = {}, baseurl = "")
     html.gsub(/\b(href|src)="([^"]*)"/) do
       attr = Regexp.last_match(1)
       value = CGI.unescapeHTML(Regexp.last_match(2))
@@ -302,7 +304,7 @@ module SdlcSources
           if resolved.start_with?("..") || resolved.start_with?("/")
             "#"
           else
-            url = "#{repo_url.to_s.chomp('/')}/blob/main/#{resolved}"
+            url = doc_map[resolved] ? "#{baseurl.to_s.chomp('/')}#{doc_map[resolved]}" : "#{repo_url.to_s.chomp('/')}/blob/main/#{resolved}"
             frag ? "#{url}##{frag}" : url
           end
         end
@@ -318,20 +320,100 @@ module SdlcSources
     end
   end
 
-  def render_skill(root, phase, repo_url)
+  def render_skill(root, phase, repo_url, doc_map = {}, baseurl = "")
     rel = skill_path(phase)
-    render_markdown(strip_front_matter(read_file(root, rel)), File.dirname(rel), repo_url)
+    render_markdown(strip_front_matter(read_file(root, rel)), File.dirname(rel), repo_url, doc_map: doc_map, baseurl: baseurl)
   end
 
   # Source Markdown to safe HTML: escaped inline HTML, no attribute lists, no
-  # Liquid, headings pushed down one level, relative links sent to GitHub.
-  def render_markdown(md, base_dir, repo_url)
+  # Liquid, headings pushed down `header_offset` levels, relative links sent to
+  # a rendered doc's site route or to GitHub. With `mark_external` (the cue
+  # label) every link to github.com ends with the "leaves the site" cue (ADR 0013).
+  def render_markdown(md, base_dir, repo_url, header_offset: 1, mark_external: false, doc_map: {}, baseurl: "")
     html = Kramdown::Document.new(
       escape_source_html(md),
       input: "GFM", smart_quotes: %w[apos apos quot quot], typographic_symbols: {}, hard_wrap: false,
-      header_offset: 1
+      header_offset: header_offset
     ).to_html
-    rewrite_links(strip_unsafe_attributes(html), base_dir, repo_url)
+    html = rewrite_links(strip_unsafe_attributes(html), base_dir, repo_url, doc_map, baseurl)
+    mark_external ? mark_external_links(html, mark_external.to_s) : html
+  end
+
+  # "↗ GitHub" inside every link to github.com. The arrow is aria-hidden, the
+  # word is text, so it is part of the link's accessible name. Same markup as
+  # _includes/ext.html.
+  def mark_external_links(html, label)
+    cue = %(<span class="ext"><span aria-hidden="true">↗</span> #{CGI.escapeHTML(label)}</span>)
+    html.gsub(%r{(<a\b[^>]*\shref="https://github\.com/[^"]*"[^>]*>)(.*?)</a>}m) { "#{Regexp.last_match(1)}#{Regexp.last_match(2)}#{cue}</a>" }
+  end
+
+  # Code blocks and tables scroll sideways on narrow screens; a scrollable region
+  # must be reachable by keyboard (axe: scrollable-region-focusable).
+  def focusable_scrollers(html)
+    html.gsub(/<(pre|table)(?=[\s>])/) { "<#{Regexp.last_match(1)} tabindex=\"0\"" }
+  end
+
+  # ---- Doc pages (ADR 0013, design C21) -----------------------------------
+
+  RUN_DOC_NAMES = %w[spec design plan signoff].freeze
+  FEATURE_NAME = /\A[a-z0-9][a-z0-9-]*\z/
+  ADR_DIR = "docs/adr"
+  ADR_FILE = /\A\d{4}-[a-z0-9-]+\.md\z/
+
+  # { "docs/adr/0006-x.md" => { route, kind, feature, path, title, md, source_url } }
+  # for every rendered doc: spec/design/plan/signoff of each run that has a
+  # walkthrough data file, and every ADR. interview.md and everything else is
+  # not rendered. Fails if a title is missing or two docs share a title.
+  def doc_index(site, root)
+    index = {}
+    features = (site.data["walkthrough"] || {}).keys.map(&:to_s).sort
+    features.each do |feature|
+      fail!("walkthrough data file '#{feature}' is not a valid run name (#{FEATURE_NAME.source})") unless feature.match?(FEATURE_NAME)
+      RUN_DOC_NAMES.each do |name|
+        rel = "docs/sdlc/#{feature}/#{name}.md"
+        next unless File.file?(File.join(root, rel))
+        index[rel] = doc_entry(site, root, rel, "/docs/sdlc/#{feature}/#{name}/", name, feature)
+      end
+    end
+    adr_dir = File.join(root, ADR_DIR)
+    if File.directory?(adr_dir)
+      Dir.children(adr_dir).select { |f| f.match?(ADR_FILE) }.sort.each do |f|
+        rel = "#{ADR_DIR}/#{f}"
+        index[rel] = doc_entry(site, root, rel, "/docs/adr/#{f.delete_suffix('.md')}/", "adr", nil)
+      end
+    end
+    titles = {}
+    index.each do |rel, d|
+      fail!("#{rel}: title '#{d['title']}' is also the title of #{titles[d['title']]}") if titles.key?(d["title"])
+      titles[d["title"]] = rel
+    end
+    index
+  end
+
+  def doc_entry(site, root, rel, route, kind, feature)
+    title, body = split_title(read_file(root, rel).gsub("\r\n", "\n"), rel)
+    {
+      "route" => route, "kind" => kind, "feature" => feature, "path" => rel, "title" => title, "md" => body,
+      "source_url" => "#{site.config['repo_url'].to_s.chomp('/')}/blob/main/#{rel}"
+    }
+  end
+
+  # The first "# " line (outside code fences) is the page title; it is removed
+  # from the body. Returns [plain title text, body markdown].
+  def split_title(md, rel)
+    lines = md.lines
+    fenced = fenced_flags(lines)
+    i = lines.each_index.find { |n| !fenced[n] && lines[n].match?(/\A# +\S/) }
+    fail!("#{rel}: no '# ' title line") if i.nil?
+    title_md = lines[i].sub(/\A# +/, "").strip
+    # Rendered as a heading so a title like "0006. Foo" is not read as a list item.
+    html = Kramdown::Document.new(
+      escape_source_html("# #{title_md}\n"),
+      input: "GFM", smart_quotes: %w[apos apos quot quot], typographic_symbols: {}, hard_wrap: false
+    ).to_html
+    title = CGI.unescapeHTML(html.gsub(/<[^>]*>/, "")).gsub(/\s+/, " ").strip
+    fail!("#{rel}: the '# ' title line is empty") if title.empty?
+    [title, (lines[0...i] + lines[(i + 1)..]).join]
   end
 
   # ---- Pipeline diagram (ADR 0002, design C3) -----------------------------
@@ -417,10 +499,42 @@ module SdlcSources
     priority :highest
 
     def generate(site)
+      root = SdlcSources.root_for(site)
+      docs = SdlcSources.doc_index(site, root)
+      doc_map = docs.transform_values { |d| d["route"] }
+      generate_doc_pages(site, docs, doc_map)
       SdlcSources.load(site).each { |key, value| site.data[key] = value }
-      generate_phase_pages(site)
-      generate_agent_pages(site)
+      generate_phase_pages(site, doc_map)
+      generate_agent_pages(site, doc_map)
       generate_pipeline_svg(site)
+    end
+
+    # ADR 0013: one page per rendered doc, route mirroring the repo path.
+    def generate_doc_pages(site, docs, doc_map)
+      return if docs.empty?
+      label = site.data.dig("copy", "external", "github").to_s
+      SdlcSources.fail!("_data/copy.yml external.github is missing") if label.empty?
+      taken = site.pages.map(&:url)
+      docs.each do |rel, d|
+        SdlcSources.fail!("#{rel}: route #{d['route']} is already taken by another page") if taken.include?(d["route"])
+        html = SdlcSources.render_markdown(
+          d["md"], File.dirname(rel), site.config["repo_url"],
+          header_offset: 0, mark_external: label, doc_map: doc_map, baseurl: site.config["baseurl"].to_s
+        )
+        html = SdlcSources.focusable_scrollers(html)
+        SdlcSources.fail!("#{rel}: a heading id clashes with the layout's id \"main\"") if html.match?(/\sid="main"/)
+        page = Jekyll::PageWithoutAFile.new(site, site.source, d["route"].sub(%r{\A/}, "").chomp("/"), "index.html")
+        page.content = html
+        page.data.merge!(
+          "layout" => "doc",
+          "title" => d["title"],
+          "width" => d["kind"] == "adr" ? "prose" : "wide",
+          "doc" => d.reject { |k, _| %w[md title route].include?(k) },
+          "render_with_liquid" => false
+        )
+        site.pages << page
+        taken << d["route"]
+      end
     end
 
     # Only sites that have a pipeline page need the diagram (and mmdc).
@@ -429,9 +543,10 @@ module SdlcSources
       site.data["readme"]["pipeline_svg"] = SdlcSources.render_mermaid(site, site.data["readme"]["mermaid"])
     end
 
-    def generate_agent_pages(site)
+    def generate_agent_pages(site, doc_map = {})
       site.data["agents"].each do |agent|
-        html = SdlcSources.render_markdown(agent["body"], File.dirname(agent["file"]), site.config["repo_url"])
+        html = SdlcSources.render_markdown(agent["body"], File.dirname(agent["file"]), site.config["repo_url"],
+                                           doc_map: doc_map, baseurl: site.config["baseurl"].to_s)
         page = Jekyll::PageWithoutAFile.new(site, site.source, "agents/#{agent['slug']}", "index.html")
         page.content = html
         page.data.merge!(
@@ -444,10 +559,10 @@ module SdlcSources
       end
     end
 
-    def generate_phase_pages(site)
+    def generate_phase_pages(site, doc_map = {})
       root = SdlcSources.root_for(site)
       site.data["readme"]["phases"].each do |phase|
-        html = SdlcSources.render_skill(root, phase, site.config["repo_url"])
+        html = SdlcSources.render_skill(root, phase, site.config["repo_url"], doc_map, site.config["baseurl"].to_s)
         page = Jekyll::PageWithoutAFile.new(site, site.source, "phases/#{phase['slug']}", "index.html")
         page.content = html
         page.data.merge!(

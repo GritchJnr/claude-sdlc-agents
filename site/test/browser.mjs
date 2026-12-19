@@ -84,11 +84,12 @@ export async function openPage(browser, { theme, js = true, viewport, reducedMot
   return { context, page: await context.newPage() };
 }
 
-// axe-core (pinned, ADR 0009) injected into the page; returns the violations for the given rules.
+// axe-core (pinned, ADR 0009) injected into the page; returns the violations for the given rules
+// (`null` runs every rule that is on by default, as docs.test does).
 const axeSource = () => readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 export async function axe(page, rules = ["color-contrast"]) {
   await page.evaluate(axeSource());
-  const result = await page.evaluate((r) => window.axe.run(document, { runOnly: { type: "rule", values: r } }), rules);
+  const result = await page.evaluate((r) => window.axe.run(document, r ? { runOnly: { type: "rule", values: r } } : {}), rules);
   return result.violations;
 }
 

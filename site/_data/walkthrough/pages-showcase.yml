@@ -23,35 +23,35 @@ gates:
 artefacts:
   - kind: spec
     label: "Specification"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/spec.md"
+    url: "/docs/sdlc/pages-showcase/spec/"
     gate: "G1"
   - kind: design
     label: "Design"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/design.md"
+    url: "/docs/sdlc/pages-showcase/design/"
     gate: "G2"
   - kind: adr
     label: "ADR 0001: Jekyll generator reads repo sources"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0001-jekyll-generator-reads-repo-sources.md"
+    url: "/docs/adr/0001-jekyll-generator-reads-repo-sources/"
     gate: "G2"
   - kind: adr
     label: "ADR 0002: Mermaid diagram rendered to SVG at build time"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0002-mermaid-build-time-svg.md"
+    url: "/docs/adr/0002-mermaid-build-time-svg/"
     gate: "G2"
   - kind: adr
     label: "ADR 0003: CI checks and workflow layout"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0003-ci-checks-and-workflow-layout.md"
+    url: "/docs/adr/0003-ci-checks-and-workflow-layout/"
     gate: "G2"
   - kind: adr
     label: "ADR 0004: Walkthrough driven by a data file"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0004-walkthrough-from-data-file.md"
+    url: "/docs/adr/0004-walkthrough-from-data-file/"
     gate: "G2"
   - kind: adr
     label: "ADR 0005: Scrub as documented commands"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0005-scrub-as-documented-commands.md"
+    url: "/docs/adr/0005-scrub-as-documented-commands/"
     gate: "G2"
   - kind: plan
     label: "Ticket plan"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/plan.md"
+    url: "/docs/sdlc/pages-showcase/plan/"
     gate: "G3"
   - kind: plan
     label: "Pre-public scrub report"
@@ -159,5 +159,5 @@ artefacts:
     gate: "G4"
   - kind: signoff
     label: "Sign-off report"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/pages-showcase/signoff.md"
+    url: "/docs/sdlc/pages-showcase/signoff/"
     gate: "G5"

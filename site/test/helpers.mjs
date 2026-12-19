@@ -228,8 +228,10 @@ export const assertBaseline = (pages, opts) => {
 
 // Fill-in of the v0.3.0 data file from head (ADR 0012). `rules` maps a top-level list name
 // to the fields that may be filled where v0.3.0 had "". Lists match by position. Every
-// other leaf must be identical between base and head. Returns { merged, problems }.
-export function fillBaselineData(base, head, rules) {
+// other leaf must be identical between base and head, with one exception (T-15, AC-28): where v0.3.0 had a
+// non-empty `url`, head may hold `mapUrl(old)` instead (the blob -> site route mapping of ADR 0013), and the
+// baseline then takes head's value. Returns { merged, problems }.
+export function fillBaselineData(base, head, rules, { mapUrl } = {}) {
   const flat = (node, path = []) => node == null ? [[path.join("."), ""]] :
     typeof node === "object" ? Object.entries(node).flatMap(([k, v]) => flat(v, [...path, k])) : [[path.join("."), String(node)]];
   const merged = JSON.parse(JSON.stringify(base));
@@ -238,6 +240,7 @@ export function fillBaselineData(base, head, rules) {
       for (const f of fields) {
         const h = head[list]?.[i]?.[f];
         if (item[f] === "" && h != null && h !== "") item[f] = h;
+        else if (f === "url" && mapUrl && item[f] !== "" && h != null && h !== item[f] && mapUrl(item[f]) === h) item[f] = h;
       }
     });
   }
