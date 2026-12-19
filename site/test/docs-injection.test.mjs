@@ -20,6 +20,8 @@ Block paragraph
 
 Pairing: a + \` · lone\`; then \`<script>alert(9)</script>\` and \`<svg onload=alert(10)>\` end.
 
+\` <script>alert(11)</script> \`y\` end
+
 ## Heading {: onclick="alert(5)"}
 
 \`\`\`mermaid
@@ -46,6 +48,9 @@ test("AC-26: hostile doc content comes out inert; a mermaid fence is an escaped 
   // A lone backtick between spaces is plain text to kramdown, so the spans after it pair differently; nothing may go live.
   assert.doesNotMatch(docBody(html).inner, /<svg\b/i);
   assert.match(html, /&lt;script&gt;alert\(9\)&lt;\/script&gt;/);
+  // A lone backtick at the start of a line, followed by a space, is plain text to kramdown, not a code-span opener.
+  assert.match(html, /&lt;script&gt;alert\(11\)&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script>alert\(11\)/);
   assert.match(html, /\{\{ site\.title \}\}/, "Liquid is shown, not run");
   assert.doesNotMatch(html, /<title>[^<]*SDLC[^<]*<\/title>/, "{{ site.title }} in the title was not evaluated");
   assert.match(html, /\{: onclick=(&quot;|")alert\(4\)(&quot;|")\}/, "an attribute list is shown as text");

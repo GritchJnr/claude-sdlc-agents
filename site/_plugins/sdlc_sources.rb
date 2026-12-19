@@ -263,7 +263,7 @@ module SdlcSources
 
   # Splits a line into [prose, code span, prose, code span, ..., prose], pairing
   # backticks the way kramdown does: a closing run is the next backtick run of the
-  # same length, a lone backtick with whitespace on both sides is plain text, and a
+  # same length, a lone backtick with whitespace on both sides (or at the start of a line, with whitespace after) is plain text, and a
   # backslash escapes one backtick. A different pairing would let a "<script>" that
   # kramdown reads as plain text be treated here as code and left unescaped.
   def split_code_spans(line)
@@ -281,7 +281,7 @@ module SdlcSources
         pos = start + 1
         next
       end
-      lone_in_spaces = run.length == 1 && start > 0 && line[start - 1].match?(/\s/) && after < line.length && line[after].match?(/\s/)
+      lone_in_spaces = run.length == 1 && (start.zero? || line[start - 1].match?(/\s/)) && after < line.length && line[after].match?(/\s/)
       close = lone_in_spaces ? nil : line.index(run, after)
       if close.nil?
         buf << line[pos...after]

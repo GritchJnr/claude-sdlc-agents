@@ -112,10 +112,16 @@ test("AC-27: links to rendered docs stay on the site and keep working routes; ot
 test("AC-27: no page links to a GitHub blob URL of a rendered doc (a doc's own source link excepted)", () => {
   const bad = [];
   for (const { file, route } of all) {
-    let html = read(file);
-    // The source link in .doc-meta points at the doc's own file on GitHub, by design (AC-29).
-    html = html.replace(/<p class="doc-meta">[\s\S]*?<\/p>/, "");
-    for (const m of html.matchAll(/href="([^"]*)"/g)) {
+    const html = read(file);
+    // The doc's own source link in .doc-meta points at its file on GitHub, by design (AC-29): it must be the only blob link there.
+    const meta = html.match(/<p class="doc-meta">[\s\S]*?<\/p>/)?.[0];
+    if (meta) {
+      const own = docs.find((d) => baseUrl + d.route === route);
+      const metaBlobs = [...meta.matchAll(/href="([^"]*)"/g)].map((m) => decode(m[1]).split("#")[0]).filter((h) => h.startsWith(BLOB_PREFIX));
+      assert.deepEqual(metaBlobs, own ? [BLOB_PREFIX + own.path] : [], `${route}: the only blob link in doc-meta is the doc's own source`);
+    }
+    const scanned = meta ? html.replace(meta, "") : html;
+    for (const m of scanned.matchAll(/href="([^"]*)"/g)) {
       const h = decode(m[1]).split("#")[0];
       if (h.startsWith(BLOB_PREFIX) && docs.some((d) => d.path === h.slice(BLOB_PREFIX.length))) bad.push(`${route}: ${h}`);
     }
@@ -146,9 +152,11 @@ test("AC-29: every github.com link in main has one cue ('↗' aria-hidden + the 
   let github = 0, site = 0;
   for (const { file, route } of cuePages) {
     const html = read(file);
-    const main = html.match(/<main[\s\S]*?<\/main>/)[0];
-    assert.doesNotMatch(main, /<a\b[^>]*\starget=/i, `${route}: target attribute`);
-    for (const m of main.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)) {
+    // The whole page, footer included: the footer GitHub link carries the cue on run and doc pages.
+    const body = html.match(/<body[\s\S]*<\/body>/)[0];
+    assert.match(html.match(/<footer[\s\S]*?<\/footer>/)[0], /View the source on GitHub<span class="ext">/, `${route}: footer link has the cue`);
+    assert.doesNotMatch(body, /<a\b[^>]*\starget=/i, `${route}: target attribute`);
+    for (const m of body.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)) {
       const href = decode(m[1].match(/\shref="([^"]*)"/)?.[1] ?? "");
       const cues = [...m[2].matchAll(/class="ext"/g)].length;
       if (href.startsWith("https://github.com/")) {
@@ -163,6 +171,16 @@ test("AC-29: every github.com link in main has one cue ('↗' aria-hidden + the 
     }
   }
   assert.ok(github > 20 && site > 20, `non-vacuous: ${github} GitHub links, ${site} site links`);
+});
+
+test("AC-21: the footers of pages that are not run or doc pages have no cue", () => {
+  const cue = new Set(cuePages.map((p) => p.route));
+  const others = all.filter((p) => !cue.has(p.route));
+  assert.ok(others.length > 10, "non-vacuous");
+  for (const { file, route } of others) {
+    const footer = read(file).match(/<footer[\s\S]*?<\/footer>/)?.[0];
+    if (footer) assert.doesNotMatch(footer, /class="ext"/, route);
+  }
 });
 
 test("AC-29: the cue is never an icon alone: no .ext without its word", () => {

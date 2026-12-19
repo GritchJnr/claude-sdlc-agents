@@ -19,7 +19,7 @@
     {{ content }}
   </main>
   <footer class="site-footer">
-    <p><a href="{{ site.repo_url }}">View the source on GitHub</a></p>
+    <p><a href="{{ site.repo_url }}">View the source on GitHub{% if page.layout == "doc" or page.layout == "walkthrough-run" %}{% include ext.html %}{% endif %}</a></p>
   </footer>
   <script src="{{ '/assets/js/site.js' | asset_url }}" defer></script>
   {% for s in page.scripts %}<script src="{{ s | asset_url }}" defer></script>

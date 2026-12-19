@@ -196,8 +196,12 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
       const labels = [...copyLeaves.filter((l) => /^runs\.[^.]+\.title$/.test(l.path)).map((l) => l.value), ...(baseline.get(WT_ROUTE) ?? [])];
       docData.push(h1, `${h1} · sdlc`, ...labels.map((label) => `${label} · ${path}↗ ${cueText}`));
     }
+    // T-15 (AC-29): on run and doc pages the footer source link ends with the cue, like every other github.com link.
+    const footerCue = isWalkthrough(route) || isDoc(route)
+      ? (baseline.get(WT_ROUTE) ?? []).filter((b) => /^View the source/.test(b)).map((b) => `${b}↗ ${copyLeaves.find((l) => l.path === "external.github").value}`) : [];
     const allowed = [
       ...pipelineData,
+      ...footerCue,
       ...agentData,
       ...docData,
       ...copyLeaves.map((l) => l.value),

@@ -167,11 +167,11 @@ two steps apply to every run:
 
 NFR-8 limits the added Playwright, screenshot and contact-sheet steps to 8
 minutes over the last v0.3.0 `build` job. The epic also tracks the whole job
-against a working budget of 11m11s. The timings below are the final
-measurement, from the job log of the T-15 pull request, which adds the doc
-pages. T-14's figures were 7m38s on run 50494123380.
+against a working budget of 11m11s. The timings below come from the job log
+of the T-15 pull request, which adds the doc pages. T-14's figures were 7m38s
+on run 50494123380.
 
-Run: [50505564478](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/50505564478) (T-15 PR, `site` workflow, `build` job, PR event, head 123ac44).
+Run: [50505564478](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/50505564478) (T-15 PR, `site` workflow, `build` job, PR event, head 123ac44), 7m54s. The same code on head 83c3c38 (README-only change after 123ac44) took 8m50s on run [50506429562](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/50506429562), with `npm test` at 4m03s against 3m23s. The code is identical, so the 56s difference is runner variance. The whole job ran 7m54s to 8m50s, and both are inside the limits. The table below is the 7m54s run.
 
 | Step | Time |
 |---|---|
@@ -190,7 +190,7 @@ Run: [50505564478](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/
 |---|---|---|
 | Added Playwright steps (cache restore, install, screenshots, base build, sheet, upload), without `npm test` | 0m58s | 8m00s |
 | Same, counting all of `npm test` as added (upper bound) | 4m21s | 8m00s |
-| Whole job against the last v0.3.0 PR run (3m11s) | +4m43s | 8m00s |
-| Whole job against the working budget | 7m54s | 11m11s |
+| Whole job against the last v0.3.0 PR run (3m11s) | +4m43s to +5m39s | 8m00s |
+| Whole job against the working budget | 7m54s to 8m50s | 11m11s |
 
 Reference job times on the epic (PR runs): v0.3.0 3m11s, T-1 3m53s, T-8 6m57s, T-13 7m31s, T-14 7m38s, T-15 7m54s. There are 26 doc pages (not the 20 the design counted, because ADRs 0014 to 0019 landed since), so 48 pages in all.
