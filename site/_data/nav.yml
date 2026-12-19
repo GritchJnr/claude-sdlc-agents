@@ -1,0 +1,17 @@
+# The six main links, in order (C25). `path` is site-relative and passes through
+# `relative_url`. `also` lists extra URL prefixes that belong to the same section:
+# doc pages mark Walkthrough because each links back to it.
+- label: Home
+  path: /
+- label: Pipeline
+  path: /pipeline/
+- label: Phases
+  path: /phases/
+- label: Agents
+  path: /agents/
+- label: Walkthrough
+  path: /walkthrough/
+  also:
+    - /docs/
+- label: Quick start
+  path: /quick-start/

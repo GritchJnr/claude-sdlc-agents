@@ -93,6 +93,29 @@ forEachEngine("a11y", (t) => {
   }
 });
 
+// AC-5 (T-2): the active-section mark (its box-shadow bar) is >= 3:1 against the header background.
+forEachEngine("a11y nav mark", (t) => {
+  if (t.engine !== "chromium") return;
+  for (const theme of ["dark", "light"]) {
+    t.test(`AC-5: the active nav link's mark is >= 3:1 against the header (${theme})`, async () => {
+      const { context, page } = await openPage(t.browser, { theme });
+      try {
+        await goto(page, origin + "/claude-sdlc-agents/pipeline/");
+        const r = await page.evaluate(() => {
+          const marked = document.querySelector('nav[aria-label="Main"] a[aria-current]');
+          let bg = "rgba(0, 0, 0, 0)", n = marked.closest("header");
+          while (n && /rgba\(.*, 0\)|transparent/.test(bg)) { bg = getComputedStyle(n).backgroundColor; n = n.parentElement; }
+          return { shadow: getComputedStyle(marked).boxShadow, bg };
+        });
+        const colour = r.shadow.match(/rgba?\([^)]*\)/)?.[0];
+        assert.ok(colour, `no mark colour in box-shadow "${r.shadow}"`);
+        const ratio = contrastRatio(colour, r.bg);
+        assert.ok(ratio >= 3, `mark ${colour} on ${r.bg} = ${ratio.toFixed(2)}`);
+      } finally { await context.close(); }
+    });
+  }
+});
+
 // AC-2 (T-11): pipeline step border, and the focused step button's outline, against the page background.
 forEachEngine("a11y pipeline", (t) => {
   if (t.engine !== "chromium") return;
