@@ -239,12 +239,23 @@ const escapeRe = (c) => c.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
 // ReDoS guard (design override rule 3): k `*` in one segment backtrack in O(n^k), so cap the runs.
 export const MAX_STARS_PER_SEGMENT = 3;
 export const MAX_PATH_LENGTH = 4096;
+// Whole-segment `**` that are not next to each other each add a nested optional group, so they cost
+// O(n^k) too. Consecutive ones collapse to one before compiling and count once.
+export const MAX_DOUBLE_STARS_PER_GLOB = 3;
 function checkStars(glob) {
+  let doubles = 0;
+  let prev;
   for (const seg of glob.split("/")) {
-    if (seg === "**") continue;
+    if (seg === "**") {
+      if (prev !== "**") doubles += 1;
+      prev = seg;
+      continue;
+    }
+    prev = seg;
     const runs = (seg.replace(/\\./g, "").match(/\*+/g) ?? []).length;
     if (runs > MAX_STARS_PER_SEGMENT) throw new Error(`"${glob}": more than ${MAX_STARS_PER_SEGMENT} "*" in one segment`);
   }
+  if (doubles > MAX_DOUBLE_STARS_PER_GLOB) throw new Error(`"${glob}": more than ${MAX_DOUBLE_STARS_PER_GLOB} "**" segments in one glob`);
 }
 
 // Consecutive whole-segment `**` mean the same as one, and each would add a nested optional group,
@@ -700,6 +711,35 @@ export function triage(resolved, input) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Run state (AC-9, AC-46). Three additive keys in the `sdlc-state` block: type, track, specialists.
+// A block without them is a v0.3.0 block and means feature / UC2 / no specialist changes. Every other
+// key, known or not (ticket keys included), passes through untouched, and the input is never mutated.
+// ---------------------------------------------------------------------------
+export const STATE_DEFAULTS = Object.freeze({ type: "feature", track: "UC2" });
+
+export function stateErrors(block, file) {
+  if (!isObject(block)) return [`${file}: $: must be an object`];
+  const errs = [];
+  const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
+  if (block.type !== undefined && typeof block.type !== "string") errs.push(`${file}: type: must be a string`);
+  if (block.track !== undefined && typeof block.track !== "string") errs.push(`${file}: track: must be a string`);
+  const sp = block.specialists;
+  if (sp !== undefined) {
+    if (!isObject(sp)) errs.push(`${file}: specialists: must be an object with add and remove arrays of strings`);
+    else for (const k of ["add", "remove"]) if (sp[k] !== undefined && !strings(sp[k])) errs.push(`${file}: specialists.${k}: must be an array of strings`);
+  }
+  return errs;
+}
+
+export function normaliseState(block) {
+  const out = { ...block };
+  out.type ??= STATE_DEFAULTS.type;
+  out.track ??= STATE_DEFAULTS.track;
+  out.specialists = { ...(block.specialists ?? {}), add: [...(block.specialists?.add ?? [])], remove: [...(block.specialists?.remove ?? [])] };
+  return out;
+}
+
 // Field checks for a triage input. Returns error strings `<file>: <field>: <message>`.
 export function triageInputErrors(input, file, tracks) {
   if (!isObject(input)) return [`${file}: $: must be an object`];
@@ -733,8 +773,9 @@ const FLAGS = {
   resolve: ["--plugin", "--repo"],
   specialists: ["--plugin", "--repo", "--input"],
   triage: ["--plugin", "--repo", "--input"],
+  state: ["--input"],
 };
-const USAGE = "usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] | templates --names a,b [--plugin <root>] [--repo <root>] | guard --file <f> --as <name> [--plugin <root>] | resolve [--plugin <root>] [--repo <root>] | specialists --input <file> [--plugin <root>] [--repo <root>] | triage --input <file> [--plugin <root>] [--repo <root>]";
+const USAGE = "usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] | templates --names a,b [--plugin <root>] [--repo <root>] | guard --file <f> --as <name> [--plugin <root>] | resolve [--plugin <root>] [--repo <root>] | specialists --input <file> [--plugin <root>] [--repo <root>] | triage --input <file> [--plugin <root>] [--repo <root>] | state --input <file>";
 
 const statSyncSafe = (p) => { try { return statSync(p); } catch { return undefined; } };
 
@@ -788,6 +829,17 @@ export function runCli(argv) {
       stdout: `${JSON.stringify(r, null, 2)}\n`,
       stderr: [...r.errors.map((e) => `${e}\n`), ...r.warnings.map((w) => `warning: ${w}\n`)].join(""),
     };
+  }
+  if (parsed.command === "state") {
+    const file = parsed.flags.input;
+    if (!file) return { code: 2, stdout: "", stderr: `${USAGE} (state needs --input)` };
+    const errors = [];
+    const usage = [];
+    const block = readOrReport(file, errors, usage);
+    if (usage.length) return { code: 2, stdout: "", stderr: `${usage[0]}\n` };
+    if (block !== undefined) errors.push(...stateErrors(block, file));
+    if (errors.length) return { code: 1, stdout: "", stderr: errors.map((e) => `${e}\n`).join("") };
+    return { code: 0, stdout: `${JSON.stringify(normaliseState(block), null, 2)}\n`, stderr: "" };
   }
   if (parsed.command === "specialists") {
     const file = parsed.flags.input;

@@ -27,3 +27,6 @@ export const phases = rowsAfter(/\|\s*Phase\s*\|\s*Skill\s*\|/).map(([cell]) => 
 export const phaseRows = rowsAfter(/\|\s*Phase\s*\|\s*Skill\s*\|/).map(([cell, skill, agents, gate], i) => ({
   ...phases[i], skill: skill.replace(/`/g, ""), agents, gate,
 }));
+
+// Gate ids from the README Gates table, in order ("G0".."G5").
+export const gateIds = rowsAfter(/\|\s*Gate\s*\|\s*When\s*\|/).map(([cell]) => cell.match(/^(G\d+)\b/)[1]);

@@ -52,6 +52,7 @@ for (const feature of features) {
     assert.ok("gate" in artefacts[0]);
   });
 
+  // Five rows: walkthrough runs were recorded before G0 existed; a run that records G0 must update this.
   test(`${feature}: AC-7 exactly five gate rows, G1 to G5`, () => {
     assert.equal(rows.length, 5);
     assert.deepEqual(gates.map((g) => g.id), ["G1", "G2", "G3", "G4", "G5"]);

@@ -313,8 +313,7 @@
           "kind": "skill",
           "phase": 0,
           "skill": "sdlc-triage",
-          "gate": "G0",
-          "planned": true
+          "gate": "G0"
         },
         {
           "id": "requirements",
@@ -431,8 +430,7 @@
           "kind": "skill",
           "phase": 0,
           "skill": "sdlc-triage",
-          "gate": "G0",
-          "planned": true
+          "gate": "G0"
         },
         {
           "id": "ticket-acs",
