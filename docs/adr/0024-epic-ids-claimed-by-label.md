@@ -1,4 +1,4 @@
-# 0021. Number epics sequentially, claim the number by creating its label, and scope tickets as `E<n>-T<m>`
+# 0024. Number epics sequentially, claim the number by creating its label, and scope tickets as `E<n>-T<m>`
 
 Date: 2026-12-19 · Status: Proposed · Feature: epic-ticket-ids
 

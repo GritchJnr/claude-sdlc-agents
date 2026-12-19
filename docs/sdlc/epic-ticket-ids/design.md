@@ -1,9 +1,9 @@
 # Design: Epic-scoped ticket IDs
 
-Spec: `spec.md` (G1 approved; 26 ACs, 5 NFRs, D-1 to D-3; AC-11, AC-19, AC-22 and AC-25 amended after G1, interview Round 4) · Interview: `interview.md` · ADRs: [0020](../../adr/0020-backfill-apply-runs-gh.md), [0021](../../adr/0021-epic-ids-claimed-by-label.md) · Epic: #94 (E-5)
+Spec: `spec.md` (G1 approved; 26 ACs, 5 NFRs, D-1 to D-3; AC-11, AC-19, AC-22 and AC-25 amended after G1, interview Round 4) · Interview: `interview.md` · ADRs: [0020](../../adr/0020-backfill-apply-runs-gh.md), [0024](../../adr/0024-epic-ids-claimed-by-label.md) · Epic: #94 (E-5)
 
 ## Overview
-All ID logic goes in one new pure module, `scripts/ids.mjs`: the ID grammar, `next-epic`, the legacy-key normaliser, the backfill planner and the token rewriter. `scripts/sdlc.mjs` exposes it as four new CLI commands (`snapshot`, `next-epic`, `backfill`, `state`), following ADR 0014's conventions (JSON in, JSON out, exit 0/1/2). A third module, `scripts/gh-exec.mjs`, is the only code that starts a process. It runs only `gh api`, and only for `backfill --apply` (ADR 0020, which amends 0014). Epic numbers are claimed by creating the `epic:E-<n>` label first, so the label acts as a lock (ADR 0021). The plugin text then switches to `E<n>-T<m>`. The real backfill is a human-gated step in this run's release phase. It runs once the new plugin text is installed, so #62 and #96 resume on the new scheme.
+All ID logic goes in one new pure module, `scripts/ids.mjs`: the ID grammar, `next-epic`, the legacy-key normaliser, the backfill planner and the token rewriter. `scripts/sdlc.mjs` exposes it as four new CLI commands (`snapshot`, `next-epic`, `backfill`, `state`), following ADR 0014's conventions (JSON in, JSON out, exit 0/1/2). A third module, `scripts/gh-exec.mjs`, is the only code that starts a process. It runs only `gh api`, and only for `backfill --apply` (ADR 0020, which amends 0014). Epic numbers are claimed by creating the `epic:E-<n>` label first, so the label acts as a lock (ADR 0024). The plugin text then switches to `E<n>-T<m>`. The real backfill is a human-gated step in this run's release phase. It runs once the new plugin text is installed, so #62 and #96 resume on the new scheme.
 
 ## Context
 - **Stack.** A Claude Code plugin: Markdown agents and skills, JSON config, and `scripts/sdlc.mjs` (751 lines; Node 18+, `node:` built-ins only; commands `validate`, `templates`, `guard`, `resolve`, `specialists`; exit 0/1/2). Tests are `node --test test/*.test.mjs` in `site/` (`npm test`). `.github/workflows/site.yml` runs them on every PR that touches `scripts/**`, `site/**`, `agents/**`, `skills/**`, `templates/**` or `docs/**`, and on push to `main`. Node 22 runs in CI.
@@ -75,7 +75,7 @@ All ID logic goes in one new pure module, `scripts/ids.mjs`: the ID grammar, `ne
 4. The file's owning epic: the folder's `feature` for run docs and walkthrough files, or the ADR's `Feature:` value. That value is the text after `Feature: ` on the `Date:` line, up to ` · ` or the end of the line.
 5. Otherwise the token is `unresolved` with reason `no-owner`, and nothing changes.
 
-This repo's file starts with `"docs/sdlc/epic-ticket-ids/": "keep"`, `"docs/adr/0020-backfill-apply-runs-gh.md": "keep"` and `"docs/adr/0021-epic-ids-claimed-by-label.md": "keep"`. These documents describe the old format, so their tokens must stay. They are listed as `kept`, which keeps AC-19's grep satisfied.
+This repo's file starts with `"docs/sdlc/epic-ticket-ids/": "keep"`, `"docs/adr/0020-backfill-apply-runs-gh.md": "keep"` and `"docs/adr/0024-epic-ids-claimed-by-label.md": "keep"`. These documents describe the old format, so their tokens must stay. They are listed as `kept`, which keeps AC-19's grep satisfied.
 
 ### Run state (`sdlc-state`, AC-4, AC-7)
 - New additive field `"epicId": "E-<n>"`. The keys of `tickets`, `fixRounds` and `failures` become `E<n>-T<m>`.
@@ -211,7 +211,7 @@ All commands: `node scripts/sdlc.mjs <cmd> …`. They print JSON on stdout and e
 | ADR | Decision |
 |---|---|
 | [0020](../../adr/0020-backfill-apply-runs-gh.md) | `backfill --apply` runs `gh api` through one isolated, allowlisted executor module, with compare-and-set and a plan-hash gate. It amends ADR 0014 for this one subcommand |
-| [0021](../../adr/0021-epic-ids-claimed-by-label.md) | Epic numbers are the next integer after the highest one in titles and `epic:E-<n>` labels, claimed by creating the label first. Tickets are `E<n>-T<m>`, and unnumbered epics run in legacy mode until backfilled |
+| [0024](../../adr/0024-epic-ids-claimed-by-label.md) | Epic numbers are the next integer after the highest one in titles and `epic:E-<n>` labels, claimed by creating the label first. Tickets are `E<n>-T<m>`, and unnumbered epics run in legacy mode until backfilled |
 
 ## Alternatives considered
 - **Keep ID code inside `scripts/sdlc.mjs`.** Rejected: the purity guard is simpler with a module boundary, and #62's T-6 edits the same file.
