@@ -4,10 +4,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { listPages, read, startServer, baseUrl, siteDir, normalise } from "./helpers.mjs";
 import { forEachEngine, openPage, goto, axe } from "./browser.mjs";
-import { docRoutes, sourceTitle, sourceHeadings, readSource, docBody, withoutDocBody, BLOB_PREFIX } from "./doc-routes.mjs";
+import { docRoutes, sourceTitle, sourceHeadings, readSource, docBody, withoutDocBody, SOURCE_PREFIX } from "./doc-routes.mjs";
 
 // T-15 (ADR 0013): AC-26 to AC-30. The expected route list is built from the repo by the rule in
 // doc-routes.mjs, not read back from the generator.
+// Any ref counts as a blob link here (main or a commit), which is stricter than the exact prefix.
+const BLOB_ANY = /^https:\/\/github\.com\/GritchJnr\/claude-sdlc-agents\/blob\/[^/]+\//;
 const DOCS = baseUrl + "/docs/";
 const docs = docRoutes();
 const all = listPages();
@@ -104,7 +106,7 @@ test("AC-27: links to rendered docs stay on the site and keep working routes; ot
   // A link to a file that is not rendered goes to GitHub (interview.md is never rendered).
   const mentionsInterview = docs.filter((d) => /\]\([^)]*interview\.md/.test(readSource(d.path)));
   for (const d of mentionsInterview) {
-    for (const h of hrefs(html(d.route)).filter((x) => /interview\.md/.test(x))) assert.ok(h.startsWith(BLOB_PREFIX), `${d.route}: ${h}`);
+    for (const h of hrefs(html(d.route)).filter((x) => /interview\.md/.test(x))) assert.ok(h.startsWith(SOURCE_PREFIX), `${d.route}: ${h}`);
   }
   for (const h of design) assert.doesNotMatch(h, /^\.\.?\//, "no raw relative link is left");
 });
@@ -117,13 +119,14 @@ test("AC-27: no page links to a GitHub blob URL of a rendered doc (a doc's own s
     const meta = html.match(/<p class="doc-meta">[\s\S]*?<\/p>/)?.[0];
     if (meta) {
       const own = docs.find((d) => baseUrl + d.route === route);
-      const metaBlobs = [...meta.matchAll(/href="([^"]*)"/g)].map((m) => decode(m[1]).split("#")[0]).filter((h) => h.startsWith(BLOB_PREFIX));
-      assert.deepEqual(metaBlobs, own ? [BLOB_PREFIX + own.path] : [], `${route}: the only blob link in doc-meta is the doc's own source`);
+      const metaBlobs = [...meta.matchAll(/href="([^"]*)"/g)].map((m) => decode(m[1]).split("#")[0]).filter((h) => BLOB_ANY.test(h));
+      assert.deepEqual(metaBlobs, own ? [SOURCE_PREFIX + own.path] : [], `${route}: the only blob link in doc-meta is the doc's own source`);
     }
     const scanned = meta ? html.replace(meta, "") : html;
     for (const m of scanned.matchAll(/href="([^"]*)"/g)) {
       const h = decode(m[1]).split("#")[0];
-      if (h.startsWith(BLOB_PREFIX) && docs.some((d) => d.path === h.slice(BLOB_PREFIX.length))) bad.push(`${route}: ${h}`);
+      const blob = h.match(BLOB_ANY);
+      if (blob && docs.some((d) => d.path === h.slice(blob[0].length))) bad.push(`${route}: ${h}`);
     }
   }
   assert.deepEqual(bad, []);
@@ -137,7 +140,7 @@ test("AC-29: every doc page has a source link (with the cue) and a back link", (
     const links = [...meta.matchAll(/<a href="([^"]*)">([\s\S]*?)<\/a>/g)].map((m) => ({ href: decode(m[1]), inner: m[2] }));
     assert.equal(links.length, 2, `${d.route}: back link and source link`);
     assert.equal(links[0].href, d.feature ? `${baseUrl}/walkthrough/${d.feature}/` : `${baseUrl}/walkthrough/`, `${d.route}: back link`);
-    assert.equal(links[1].href, BLOB_PREFIX + d.path, `${d.route}: source link`);
+    assert.equal(links[1].href, SOURCE_PREFIX + d.path, `${d.route}: source link`);
     assert.match(links[1].inner, new RegExp(`<code>${d.path.replace(/[.]/g, "\\.")}</code>`));
     assert.doesNotMatch(links[0].inner, /class="ext"/, "the back link is a site link: no cue");
   }

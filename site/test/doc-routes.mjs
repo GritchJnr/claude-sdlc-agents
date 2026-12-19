@@ -5,7 +5,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot, siteDir } from "./helpers.mjs";
 
+// Hand-written data URLs (walkthrough data) stay on main.
 export const BLOB_PREFIX = "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/";
+// Generated source links use the build's ref: main, or the built commit on PR builds (SITE_SOURCE_REF).
+export const SOURCE_REF = process.env.SITE_SOURCE_REF || "main";
+export const SOURCE_PREFIX = `https://github.com/GritchJnr/claude-sdlc-agents/blob/${SOURCE_REF}/`;
 export const RUN_DOC_NAMES = ["spec", "design", "plan", "signoff"];
 const ADR_FILE = /^\d{4}-[a-z0-9-]+\.md$/;
 

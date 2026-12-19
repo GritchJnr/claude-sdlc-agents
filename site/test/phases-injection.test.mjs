@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { repoRoot, readme } from "./sources.mjs";
 import { stripAllowedScripts } from "./helpers.mjs";
+import { SOURCE_PREFIX } from "./doc-routes.mjs";
 
 // Builds a throwaway copy of the repo sources; `mutate` may edit files in `dir`.
 function buildWith(mutate) {
@@ -121,7 +122,7 @@ test("injection: front matter is stripped", () => {
 });
 
 test("links: relative links become GitHub blob URLs resolved against the skill dir; others kept or neutralised", () => {
-  const b = "https://github.com/GritchJnr/claude-sdlc-agents/blob/main";
+  const b = SOURCE_PREFIX.slice(0, -1);
   assert.ok(page.includes(`href="${b}/skills/sdlc-design/references/state.md"`), page);
   assert.ok(page.includes(`href="${b}/skills/sdlc/SKILL.md"`), page);
   assert.ok(page.includes('href="https://example.com/a"'));

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDocsCopy, writeCopy } from "./docs-build.mjs";
 import { stripAllowedScripts } from "./helpers.mjs";
-import { docBody } from "./doc-routes.mjs";
+import { docBody, SOURCE_PREFIX } from "./doc-routes.mjs";
 
 // AC-26: a doc is untrusted text. In a temp copy, a probe ADR with hostile content builds, and
 // everything hostile comes out inert. The probe lives only in the temp copy, never in docs/.
@@ -56,7 +56,7 @@ test("AC-26: hostile doc content comes out inert; a mermaid fence is an escaped 
   assert.match(html, /\{: onclick=(&quot;|")alert\(4\)(&quot;|")\}/, "an attribute list is shown as text");
   // Links: relative doc link -> site route with its fragment; interview.md -> GitHub with the cue; absolute GitHub link has the cue.
   assert.match(html, /href="\/claude-sdlc-agents\/docs\/sdlc\/site-visual-design\/spec\/#ac-26"/);
-  assert.match(html, /href="https:\/\/github\.com\/GritchJnr\/claude-sdlc-agents\/blob\/main\/docs\/sdlc\/site-visual-design\/interview\.md">gone<span class="ext">/);
+  assert.ok(html.includes(`href="${SOURCE_PREFIX}docs/sdlc/site-visual-design/interview.md">gone<span class="ext">`));
   assert.match(html, /pull\/63">abs<span class="ext">/);
   assert.match(html, /href="https:\/\/example\.com\/a">ext<\/a>/, "other hosts get no cue");
   // Mermaid: shown as code, never rendered.

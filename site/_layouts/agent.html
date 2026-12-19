@@ -7,7 +7,7 @@ layout: default
     <dt>Model</dt>
     <dd><code class="badge">{{ page.agent.model | escape }}</code></dd>
     <dt>Source</dt>
-    <dd><a href="{{ site.repo_url }}/blob/main/{{ page.agent.file | uri_escape | escape }}"><code>{{ page.agent.file | escape }}</code></a></dd>
+    <dd><a href="{{ site.repo_url }}/blob/{{ site.source_ref }}/{{ page.agent.file | uri_escape | escape }}"><code>{{ page.agent.file | escape }}</code></a></dd>
   </dl>
   {% if page.agent.escalation -%}
   <p class="agent-escalation"><strong>Escalation:</strong> after {{ page.agent.escalation.after_failures | escape }} failed attempts on a ticket, the next run uses the <code>{{ page.agent.escalation.model | escape }}</code> model instead.</p>

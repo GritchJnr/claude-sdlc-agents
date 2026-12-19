@@ -17,6 +17,13 @@ test("link check: this repo's blob/main links are remapped to the checked-out fi
   const base = "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/";
   assert.equal("docs/adr/0020-x.md", "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0020-x.md".replace(re, "$1"));
   assert.equal("docs/a.md", (base + "docs/a.md#L10").replace(re, "$1"), "fragment is dropped");
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  assert.equal("docs/a.md", `https://github.com/GritchJnr/claude-sdlc-agents/blob/${sha}/docs/a.md#L1`.replace(re, "$1"), "the built commit on PR builds");
+  assert.equal(
+    "https://github.com/GritchJnr/claude-sdlc-agents/blob/feature/docs/a.md".replace(re, "X"),
+    "https://github.com/GritchJnr/claude-sdlc-agents/blob/feature/docs/a.md",
+    "other refs are not remapped",
+  );
   assert.ok(target.startsWith("file://${{ github.workspace }}/"), "target is the workspace");
   assert.equal(
     "https://github.com/GritchJnr/claude-sdlc-agents/tree/main/docs".replace(re, "X"),

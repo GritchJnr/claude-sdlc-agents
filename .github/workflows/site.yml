@@ -28,6 +28,10 @@ jobs:
   build:
     timeout-minutes: 15
     runs-on: ubuntu-latest
+    env:
+      # Generated GitHub source links point at the built commit on PR builds, so a PR that adds a
+      # linked file passes the link check; builds on main and the deployed site link blob/main.
+      SITE_SOURCE_REF: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
     defaults:
       run:
         working-directory: site
@@ -124,13 +128,13 @@ jobs:
         with:
           workingDirectory: site
           output: ${{ runner.temp }}/lychee-out.md
-          # Links to this repo's own sources (blob/main) resolve to the checked-out files, so a PR that
+          # Links to this repo's own sources (blob/main, or blob/<built commit> on PR builds) resolve to the checked-out files, so a PR that
           # adds a doc page passes before the file exists on main; a missing file still fails.
           # The fragment (#L10, heading anchors) is dropped: the file's existence is what is checked.
           args: >-
             --config lychee.toml
             --root-dir "${{ github.workspace }}/site/_site"
-            --remap '^https://github\.com/GritchJnr/claude-sdlc-agents/blob/main/([^#]*)(#.*)?$ file://${{ github.workspace }}/$1'
+            --remap '^https://github\.com/GritchJnr/claude-sdlc-agents/blob/(?:main|[0-9a-f]{40})/([^#]*)(#.*)?$ file://${{ github.workspace }}/$1'
             '_site/**/*.html'
 
       - name: Lighthouse CI - mobile Accessibility and Performance >= 0.9 on every page (AC-15)

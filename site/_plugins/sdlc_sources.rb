@@ -27,6 +27,14 @@ module SdlcSources
     raise Jekyll::Errors::FatalException, "sdlc_sources: #{message}"
   end
 
+  # Which ref generated GitHub source links point at: `main`, or the built commit on PR builds
+  # (CI sets SITE_SOURCE_REF to github.sha). Anything else is refused, so it cannot reach an href.
+  def source_ref
+    ref = ENV.fetch("SITE_SOURCE_REF", "main")
+    fail!("SITE_SOURCE_REF must be 'main' or a 40-character lowercase hex commit id, got #{ref.inspect}") unless ref.match?(/\A(main|\h{40})\z/)
+    ref
+  end
+
   def root_for(site)
     root = site.config.dig("sdlc_sources", "root")
     fail!("_config.yml is missing sdlc_sources.root") if root.nil? || root.to_s.empty?
@@ -342,7 +350,7 @@ module SdlcSources
           if resolved.start_with?("..") || resolved.start_with?("/")
             "#"
           else
-            url = doc_map[resolved] ? "#{baseurl.to_s.chomp('/')}#{doc_map[resolved]}" : "#{repo_url.to_s.chomp('/')}/blob/main/#{resolved}"
+            url = doc_map[resolved] ? "#{baseurl.to_s.chomp('/')}#{doc_map[resolved]}" : "#{repo_url.to_s.chomp('/')}/blob/#{source_ref}/#{resolved}"
             frag ? "#{url}##{frag}" : url
           end
         end
@@ -450,7 +458,7 @@ module SdlcSources
     body = gfm_block_breaks(body)
     {
       "route" => route, "kind" => kind, "feature" => feature, "path" => rel, "title" => title, "md" => body,
-      "source_url" => "#{site.config['repo_url'].to_s.chomp('/')}/blob/main/#{rel}"
+      "source_url" => "#{site.config['repo_url'].to_s.chomp('/')}/blob/#{source_ref}/#{rel}"
     }
   end
 
@@ -574,6 +582,7 @@ module SdlcSources
     priority :highest
 
     def generate(site)
+      site.config["source_ref"] = SdlcSources.source_ref
       root = SdlcSources.root_for(site)
       docs = SdlcSources.doc_index(site, root)
       doc_map = docs.transform_values { |d| d["route"] }

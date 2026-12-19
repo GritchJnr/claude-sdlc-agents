@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { repoRoot, readme } from "./sources.mjs";
 import { stripAllowedScripts } from "./helpers.mjs";
+import { SOURCE_PREFIX } from "./doc-routes.mjs";
 
 // Builds a throwaway copy of the repo sources; `mutate` may edit files in `dir`.
 function buildWith(mutate, wanted) {
@@ -102,7 +103,7 @@ test("injection: no event handler, style or id attribute reaches any element", (
 });
 
 test("injection: relative links resolve to GitHub, scripts neutralised", () => {
-  assert.ok(page.includes('href="https://github.com/GritchJnr/claude-sdlc-agents/blob/main/skills/sdlc/SKILL.md"'));
+  assert.ok(page.includes(`href="${SOURCE_PREFIX}skills/sdlc/SKILL.md"`));
   assert.ok(page.includes('href="https://example.com/a"'));
 });
 
