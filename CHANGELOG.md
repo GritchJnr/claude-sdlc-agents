@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Template catalogue and the required-heading guard (#86)
   - Layered config, tracks and agent instructions, with resolve (#88)
   - Specialist triggers in config and their resolution (#90)
+  - Triage data and the deterministic triage procedure (#93)
 
 ### Fixed
 - Flaky hero motion test on Firefox (#85)
