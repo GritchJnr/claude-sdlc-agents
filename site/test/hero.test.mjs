@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { startServer, read, outDir, baseUrl, siteDir } from "./helpers.mjs";
 import { forEachEngine, openPage, goto } from "./browser.mjs";
-import { plugin } from "./sources.mjs";
+import { plugin, phases, phaseRows, gateIds } from "./sources.mjs";
 
 let server, origin;
 before(async () => { ({ server, origin } = await startServer()); });
@@ -55,8 +55,14 @@ test("AC-8: the pipeline glyph is decorative: aria-hidden, no text, only current
   assert.doesNotMatch(svg[0], /<text|<title|<desc/);
   assert.equal(textOf(svg[0].replace(/<svg[^>]*>/, "").replace(/<\/svg>/, "")), "");
   assert.doesNotMatch(svg[0], /#[0-9a-f]{3,8}\b|rgb\(/i);
-  assert.equal([...svg[0].matchAll(/<circle/g)].length, 8, "8 nodes");
-  assert.equal([...svg[0].matchAll(/<path[^>]*data-gate/g)].length, 5, "5 gate diamonds");
+  // Derived from the README tables, so a phase or gate change cannot land without the glyph changing.
+  assert.equal([...svg[0].matchAll(/<circle/g)].length, phases.length, `${phases.length} nodes, one per README phase`);
+  const ys = [...svg[0].matchAll(/<circle[^>]*cy="(\d+)"/g)].map((m) => Number(m[1]));
+  // One diamond per gate, in the gap after the first phase that carries it.
+  const wantGates = gateIds.map((g) => ys[phaseRows.findIndex((p) => p.gate.split(/[,/ ]+/).includes(g))] + 32);
+  const gotGates = [...svg[0].matchAll(/<path[^>]*data-gate[^>]*d="M\d+ (\d+)l/g)].map((m) => Number(m[1]) + 9);
+  assert.equal(gotGates.length, gateIds.length, `${gateIds.length} gate diamonds (${gateIds.join(", ")})`);
+  assert.deepEqual(gotGates, wantGates, "gate diamonds sit after the first phase of each gate, in README order");
 });
 
 test("AC-8: no gradient text and no sticky header", () => {
