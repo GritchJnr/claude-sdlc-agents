@@ -127,6 +127,7 @@ export const interactions = [
       if ((await timeline.count()) === 0) return; // not a run page
       await timeline.waitFor({ state: "visible" });
       const gates = timeline.locator("li.gate");
+      // Five gates: walkthrough runs were recorded before G0 existed; a run that records G0 must update these.
       assert.equal(await gates.count(), 5, "timeline has 5 gates");
       const dates = await gates.locator(".gate__date").allTextContents();
       assert.equal(dates.length, 5, "every gate has a .gate__date");

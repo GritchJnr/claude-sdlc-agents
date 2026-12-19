@@ -59,3 +59,166 @@ test("NFR-3: no forbidden literal under agents/, skills/ or templates/ from file
     for (const lit of ["--approve", "gh pr merge", "--admin"]) assert.ok(!text.includes(lit), `${relative(repoRoot, f)} contains ${lit}`);
   }
 });
+
+// ---- T-6: the sdlc-triage skill, G0, run-state fields (AC-5 to AC-9, AC-15, AC-29, AC-46) ----
+const readRepo = (...p) => readFileSync(join(repoRoot, ...p), "utf8");
+const section = (md, heading) => {
+  const m = md.match(new RegExp(`^## ${heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"));
+  return m ? m[1] : "";
+};
+const triageSkill = () => readRepo("skills", "sdlc-triage", "SKILL.md");
+const tracksJson = () => JSON.parse(readRepo("config", "tracks.json"));
+
+test("AC-6: skills/sdlc-triage/SKILL.md has front matter and the 6 sections in order", () => {
+  const s = triageSkill();
+  const fm = s.match(/^---\n([\s\S]*?)\n---\n/);
+  assert.ok(fm, "no front matter");
+  assert.match(fm[1], /^name: sdlc-triage$/m);
+  assert.match(fm[1], /^description: \S/m);
+  const heads = [...s.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  const want = ["Inputs", "Classify", "Confidence", "Gate G0", "Record", "Reclassify"];
+  assert.deepEqual(want.filter((h) => heads.includes(h)), want);
+  assert.deepEqual(heads.filter((h) => want.includes(h)), want);
+});
+
+test("AC-6: standalone use reports a classification and writes nothing", () => {
+  const s = triageSkill();
+  assert.match(s, /what type is this\?/i);
+  assert.match(s, /writes? nothing/i);
+});
+
+test("AC-6: the orchestrator Setup follows sdlc-triage after the epic and before requirements", () => {
+  const setup = section(readRepo("skills", "sdlc", "SKILL.md"), "Setup (start, and the Node and `resolve` steps again on every resume)");
+  assert.ok(setup.includes("sdlc-triage"), "Setup does not name sdlc-triage");
+  assert.ok(setup.indexOf("sdlc-triage") > setup.indexOf("**Epic.**"), "triage must come after the epic");
+  assert.match(setup, /before (the )?requirements/i);
+  assert.match(setup, /G0/);
+});
+
+test("AC-6: the orchestrator pipeline table and gate rules know G0", () => {
+  const s = readRepo("skills", "sdlc", "SKILL.md");
+  assert.match(section(s, "Pipeline"), /\| 0 \| Setup[^\n]*sdlc-triage[^\n]*G0/);
+  assert.match(section(s, "Gates"), /G0/);
+});
+
+test("AC-7: ## Gate G0 shows type, track and status, confidence with every reason, specialists, and the 4 options", () => {
+  const g = section(triageSkill(), "Gate G0");
+  for (const item of [/proposed type/i, /track/i, /status/i, /confidence/i, /`high`/, /`low`/, /signal/i, /model reading/i, /disqualifier/i, /specialists/i]) {
+    assert.match(g, item, String(item));
+  }
+  for (const opt of ["Confirm", "Change type", "Add/remove specialists", "Stop"]) assert.ok(g.includes(`**${opt}**`), `option ${opt}`);
+  assert.match(g, /never enters? requirements without/i);
+});
+
+test("AC-8: a planned track offers Run on the Feature track or Stop, keeps the type, and never auto-accepts", () => {
+  const g = section(triageSkill(), "Gate G0");
+  assert.ok(g.includes("**Run on the Feature track**"));
+  assert.match(g, /planned/i);
+  assert.match(g, /type is kept/i);
+  assert.match(g, /[Aa]uto-accept never applies to a planned track/);
+});
+
+test("AC-12, NFR-3: auto-accept is narrow, still recorded, and never lets an agent pass G1 to G5", () => {
+  const s = triageSkill();
+  const g = section(s, "Gate G0");
+  assert.match(g, /autoAccept/);
+  assert.match(g, /`auto-accepted`|auto-accepted/);
+  assert.match(g, /reclassify/i);
+  assert.match(s, /never (bypass|skip|pass)[^\n]*G1/i);
+});
+
+test("AC-29: at G0 the user can add or remove specialists for the run, stored in state, and a mandatory one cannot be removed", () => {
+  const g = section(triageSkill(), "Gate G0");
+  assert.match(g, /specialists/);
+  assert.match(g, /sdlc\.mjs"? specialists|sdlc\.mjs specialists/);
+  assert.match(g, /`specialists`/);
+  assert.match(g, /mandatoryFor/);
+  assert.match(g, /refus/i);
+});
+
+test("AC-9: ## Record posts a Triage: comment through the scribe's comment-epic with every field and decision", () => {
+  const r = section(triageSkill(), "Record");
+  assert.match(r, /comment-epic/);
+  assert.match(r, /^Triage:/m);
+  for (const f of ["type", "track", "confidence", "signal", "model", "disqualifiers", "specialists", "decision"]) assert.ok(r.includes(`\`${f}\``) || r.includes(`${f}:`), f);
+  for (const d of ["user-confirmed", "user-changed", "auto-accepted", "stopped"]) assert.ok(r.includes(d), d);
+});
+
+test("AC-9, AC-46: state.md documents the 3 fields, the Triage: format and the v0.3.0 defaults", () => {
+  const s = readRepo("skills", "sdlc", "references", "state.md");
+  assert.match(s, /"type"/);
+  assert.match(s, /"track"/);
+  assert.match(s, /"specialists":\s*\{"add"/);
+  assert.match(s, /^Triage:/m);
+  for (const d of ["user-confirmed", "user-changed", "auto-accepted", "stopped", "reclassified from"]) assert.ok(s.includes(d), d);
+  assert.match(s, /`feature`/);
+  assert.match(s, /`UC2`/);
+  assert.match(s, /sdlc\.mjs"? state|sdlc\.mjs state/);
+  assert.match(s, /not (re-run|rewritten)|never rewrit/i);
+});
+
+test("AC-9, AC-46: the example state block in state.md is valid JSON with the 3 additive fields", () => {
+  const s = readRepo("skills", "sdlc", "references", "state.md");
+  const block = s.match(/<!-- sdlc-state\n([\s\S]*?)\n-->/)[1].replace(/<[^>]*>/g, "x");
+  const j = JSON.parse(block);
+  assert.equal(j.type, "x");
+  assert.equal(j.track, "x");
+  assert.deepEqual(j.specialists, { add: [], remove: [] });
+  for (const k of ["run", "feature", "phase", "status", "gate", "docsPr", "tickets", "failures", "fixRounds", "updated"]) assert.ok(k in j, k);
+});
+
+test("AC-15: ## Reclassify blocks the ticket, re-presents G0 with evidence, records the old type, and never auto-accepts", () => {
+  const r = section(triageSkill(), "Reclassify");
+  assert.match(r, /stops? that ticket's loop/i);
+  assert.match(r, /`blocked`/);
+  assert.match(r, /re-present/i);
+  assert.match(r, /evidence/i);
+  assert.match(r, /decision: reclassified from <old>/);
+  assert.match(r, /updates? `type`/i);
+  assert.match(r, /[Aa]uto-accept never applies to a reclassification/);
+});
+
+test("AC-56: ## Reclassify covers going back to design when the user keeps enhancement", () => {
+  const r = section(triageSkill(), "Reclassify");
+  assert.match(r, /design-check/);
+  assert.match(r, /adr-worthy/);
+});
+
+test("AC-10: the triage skill names no label or commit prefix that triage.signals does not define", () => {
+  const sig = tracksJson().triage.signals;
+  const types = Object.keys(tracksJson().types);
+  const s = triageSkill();
+  for (const m of s.matchAll(/`type:([a-z-]+)`/g)) assert.ok(types.includes(m[1]), `type:${m[1]}`);
+  assert.ok(s.includes(`\`${sig.labelPrefix}`) || s.includes("triage.signals"), "label prefix is read from triage.signals");
+  for (const m of s.matchAll(/`([a-z]+)(?:\([^)]*\))?!?:`/g)) {
+    if (["type", "decision"].includes(m[1])) continue;
+    assert.ok(m[1] in sig.prefixes, `prefix ${m[1]}: is not in triage.signals.prefixes`);
+  }
+});
+
+test("AC-13: the skill runs the triage script and treats its confidence as the answer", () => {
+  const s = triageSkill();
+  assert.match(s, /sdlc\.mjs"? triage|sdlc\.mjs triage/);
+  assert.match(s, /modelType/);
+  assert.match(s, /never (rate|set|self)/i);
+});
+
+test("AC-3: the Feature and Enhancement tracks have a live (not planned) triage step with gate G0", () => {
+  for (const id of ["UC2", "UC3"]) {
+    const t = tracksJson().tracks.find((x) => x.id === id);
+    const step = t.before.find((s) => s.id === "triage");
+    assert.equal(step.skill, "sdlc-triage", id);
+    assert.equal(step.gate, "G0", id);
+    assert.notEqual(step.planned, true, `${id} triage step is still planned`);
+  }
+});
+
+test("AC-5, AC-9: the README has the G0 row, the Setup gate, the G0 node, the Skills row and a short types paragraph", () => {
+  const r = readRepo("README.md");
+  assert.match(r, /^\| G0 Work type confirmed \| at setup, before requirements \| answer in chat \|$/m);
+  assert.ok(r.indexOf("| G0 Work type confirmed") < r.indexOf("| G1 Spec approved"), "G0 row must come first");
+  assert.match(r, /^\| 0 Setup \| `sdlc` \| scribe, triage \| G0 \|$/m);
+  assert.match(r, /G0\{\{"G0 Work type confirmed/);
+  assert.match(r, /^\| `sdlc-triage` \|/m);
+  assert.match(r, /G0 .*(work type|type)[^\n]*(track|auto)/i);
+});

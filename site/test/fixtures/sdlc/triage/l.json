@@ -1,0 +1,25 @@
+{
+  "name": "feat: model feature, autoAccept [chore]: high, ask",
+  "autoAccept": [
+    "chore"
+  ],
+  "available": [],
+  "input": {
+    "request": "feat: add a price alert",
+    "labels": [],
+    "author": "octocat",
+    "modelType": "feature",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "high",
+    "decision": "ask"
+  }
+}

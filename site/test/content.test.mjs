@@ -5,6 +5,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { listPages, read, baseUrl } from "./helpers.mjs";
 import { docRoutes } from "./doc-routes.mjs";
+import { gateIds } from "./sources.mjs";
 
 const pages = listPages();
 const siteDir = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -82,7 +83,7 @@ test("AC-2: landing has one link per README phase row", () => {
   }
 });
 
-test("data shape: gates yield G1-G5; requirements and mermaid are non-empty", () => {
+test("data shape: gates match the README Gates table; requirements and mermaid are non-empty", () => {
   // Loads the real generator module against a stub site and dumps its data.
   const script = `
     require "json"; require "ostruct"
@@ -94,7 +95,7 @@ test("data shape: gates yield G1-G5; requirements and mermaid are non-empty", ()
   const r = spawnSync("bundle", ["exec", "ruby", "-e", script], { cwd: siteDir, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   const d = JSON.parse(r.stdout);
-  assert.deepEqual(d.readme.gates.map((g) => g.id), ["G1", "G2", "G3", "G4", "G5"]);
+  assert.deepEqual(d.readme.gates.map((g) => g.id), gateIds);
   assert.ok(d.readme.requirements.length > 0);
   assert.ok(d.readme.mermaid.trim().length > 0);
 });
@@ -297,7 +298,7 @@ test("AC-4: no text node on /pipeline/ starts with the raw Mermaid source", () =
 });
 
 test("AC-4: gates table equals the README Gates table cell for cell", () => {
-  assert.equal(gateRows.length, 5);
+  assert.equal(gateRows.length, 6);
   const tables = [...pipelineMain.matchAll(/<table[\s\S]*?<\/table>/g)].map((m) => m[0]);
   const rowsOf = (t) => [...t.matchAll(/<tr[\s\S]*?<\/tr>/g)]
     .map((r) => [...r[0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => norm(textOf(c[1]))))

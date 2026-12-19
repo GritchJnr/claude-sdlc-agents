@@ -1,0 +1,27 @@
+{
+  "name": "chore prefix, model enhancement: low, ask",
+  "autoAccept": [
+    "chore"
+  ],
+  "available": [
+    "chore"
+  ],
+  "input": {
+    "request": "chore: tidy the lint config",
+    "labels": [],
+    "author": "octocat",
+    "modelType": "enhancement",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "low",
+    "decision": "ask"
+  }
+}

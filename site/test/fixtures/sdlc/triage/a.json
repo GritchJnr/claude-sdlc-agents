@@ -1,0 +1,27 @@
+{
+  "name": "chore prefix, model chore, no hits, autoAccept [chore], track available: auto-accept",
+  "autoAccept": [
+    "chore"
+  ],
+  "available": [
+    "chore"
+  ],
+  "input": {
+    "request": "chore: tidy the lint config",
+    "labels": [],
+    "author": "octocat",
+    "modelType": "chore",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "S",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "high",
+    "decision": "auto-accept"
+  }
+}

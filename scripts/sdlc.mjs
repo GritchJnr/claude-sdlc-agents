@@ -8,6 +8,7 @@
 //        node scripts/sdlc.mjs guard --file <f> --as <name> [--plugin <root>]
 //        node scripts/sdlc.mjs resolve [--plugin <root>] [--repo <root>]
 //        node scripts/sdlc.mjs specialists --input <file> [--plugin <root>] [--repo <root>]
+//        node scripts/sdlc.mjs triage --input <file> [--plugin <root>] [--repo <root>]
 // Exit codes: 0 ok, 1 validation failure, 2 usage error (including a missing or unreadable input file).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve as resolvePath } from "node:path";
@@ -238,16 +239,39 @@ const escapeRe = (c) => c.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
 // ReDoS guard (design override rule 3): k `*` in one segment backtrack in O(n^k), so cap the runs.
 export const MAX_STARS_PER_SEGMENT = 3;
 export const MAX_PATH_LENGTH = 4096;
+// Whole-segment `**` that are not next to each other each add a nested optional group, so they cost
+// O(n^k) too. Consecutive ones collapse to one before compiling and count once.
+export const MAX_DOUBLE_STARS_PER_GLOB = 3;
 function checkStars(glob) {
+  let doubles = 0;
+  let prev;
   for (const seg of glob.split("/")) {
-    if (seg === "**") continue;
+    if (seg === "**") {
+      if (prev !== "**") doubles += 1;
+      prev = seg;
+      continue;
+    }
+    prev = seg;
     const runs = (seg.replace(/\\./g, "").match(/\*+/g) ?? []).length;
     if (runs > MAX_STARS_PER_SEGMENT) throw new Error(`"${glob}": more than ${MAX_STARS_PER_SEGMENT} "*" in one segment`);
   }
+  if (doubles > MAX_DOUBLE_STARS_PER_GLOB) throw new Error(`"${glob}": more than ${MAX_DOUBLE_STARS_PER_GLOB} "**" segments in one glob`);
 }
 
-export function compileGlob(glob) {
-  checkStars(glob);
+// Consecutive whole-segment `**` mean the same as one, and each would add a nested optional group,
+// so a run of them backtracks exponentially. Collapse the run before compiling.
+function collapseStarStars(glob) {
+  const out = [];
+  for (const seg of glob.split("/")) {
+    if (seg === "**" && out[out.length - 1] === "**") continue;
+    out.push(seg);
+  }
+  return out.join("/");
+}
+
+export function compileGlob(source) {
+  checkStars(source);
+  const glob = collapseStarStars(source);
   let i = 0;
   const parse = (inBrace) => {
     let out = "";
@@ -610,6 +634,136 @@ export function resolveSpecialists(resolved, input) {
 }
 
 // ---------------------------------------------------------------------------
+// Triage (AC-8, AC-10 to AC-13). Pure and deterministic: only the resolved tracks and config and the
+// input are read. Confidence is never a self-rating: it counts signals and disqualifiers.
+// ---------------------------------------------------------------------------
+export const SIZES = ["S", "M", "L", "XL"];
+const FACTS = ["newDependency", "dataMigration", "authChange", "publicInterface"];
+const wordHit = (text, word) => new RegExp(`(?<![A-Za-z0-9_])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9_])`, "i").test(text);
+
+// Every explicit signal in the input, in source order: label, prefix, bot.
+function collectSignals(tracks, input) {
+  const { labelPrefix, prefixes, bots } = tracks.triage.signals;
+  const found = [];
+  for (const l of input.labels ?? []) {
+    const id = l.startsWith(labelPrefix) ? l.slice(labelPrefix.length) : undefined;
+    if (id !== undefined && id in tracks.types) found.push({ source: "label", value: l, type: id });
+  }
+  const m = (input.request ?? "").match(/^\s*([A-Za-z]+)(?:\([^)]*\))?!?:/);
+  const prefix = m?.[1].toLowerCase();
+  if (prefix !== undefined && Object.hasOwn(prefixes, prefix)) found.push({ source: "prefix", value: prefix, type: prefixes[prefix] });
+  const bot = Object.keys(bots).find((b) => b.toLowerCase() === (input.author ?? "").toLowerCase());
+  if (bot !== undefined) found.push({ source: "bot", value: bot, type: bots[bot] });
+  return found;
+}
+
+export function triage(resolved, input) {
+  const { tracks, config } = resolved;
+  const modelType = input.modelType;
+  const found = collectSignals(tracks, input);
+  // Signals that name different types conflict, and a conflict counts as no signal.
+  const signal = found.length > 0 && found.every((x) => x.type === found[0].type) ? found[0] : null;
+  const type = modelType; // the signal's type when it agrees with the model is the same type
+  const facts = input.facts ?? {};
+  const files = [...new Set((input.estimatedPaths ?? []).map((p) => p.replace(/^(\.\/)+/, "")))].sort();
+
+  const disqualifiers = [];
+  for (const d of tracks.triage.disqualifiers) {
+    let evidence;
+    if (d.kind === "words") {
+      const hit = d.words.filter((w) => wordHit(input.request ?? "", w));
+      if (hit.length) evidence = `words: ${hit.map((w) => JSON.stringify(w)).join(", ")}`;
+    } else if (d.kind === "fact") {
+      if (facts[d.fact] === true) evidence = `${d.fact} is true`;
+    } else if (d.kind === "size") {
+      const max = tracks.types[type]?.maxSize;
+      if (max && SIZES.indexOf(input.estimatedSize) > SIZES.indexOf(max)) evidence = `estimated size ${input.estimatedSize} is above ${type} maxSize ${max}`;
+    } else if (d.kind === "specialist-paths") {
+      const hits = [];
+      for (const f of files) {
+        for (const def of Object.values(config.specialists ?? {})) {
+          const g = def.paths.find((p) => compileGlob(p).test(f));
+          if (g) { hits.push(`path ${f} matches ${g}`); break; }
+        }
+      }
+      if (hits.length) evidence = hits.join("; ");
+    }
+    if (evidence !== undefined) disqualifiers.push({ id: d.id, evidence });
+  }
+
+  const confidence = signal && signal.type === modelType && disqualifiers.length === 0 ? "high" : "low";
+  const track = tracks.tracks.find((t) => t.types.includes(type));
+  const trackStatus = track?.status ?? "planned";
+  const autoAccept = config.triage?.autoAccept ?? [];
+  const decision = confidence === "high" && autoAccept.includes(type) && trackStatus === "available" ? "auto-accept" : "ask";
+  return {
+    type,
+    track: track?.id ?? null,
+    trackStatus,
+    plannedRun: track?.plannedRun ?? null,
+    confidence,
+    signal,
+    model: modelType,
+    disqualifiers,
+    decision,
+    fallbackTrack: trackStatus === "planned" ? "UC2" : null,
+    specialists: resolveSpecialists(resolved, { type, changedFiles: files }).set,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Run state (AC-9, AC-46). Three additive keys in the `sdlc-state` block: type, track, specialists.
+// A block without them is a v0.3.0 block and means feature / UC2 / no specialist changes. Every other
+// key, known or not (ticket keys included), passes through untouched, and the input is never mutated.
+// ---------------------------------------------------------------------------
+export const STATE_DEFAULTS = Object.freeze({ type: "feature", track: "UC2" });
+
+export function stateErrors(block, file) {
+  if (!isObject(block)) return [`${file}: $: must be an object`];
+  const errs = [];
+  const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
+  if (block.type !== undefined && typeof block.type !== "string") errs.push(`${file}: type: must be a string`);
+  if (block.track !== undefined && typeof block.track !== "string") errs.push(`${file}: track: must be a string`);
+  const sp = block.specialists;
+  if (sp !== undefined) {
+    if (!isObject(sp)) errs.push(`${file}: specialists: must be an object with add and remove arrays of strings`);
+    else for (const k of ["add", "remove"]) if (sp[k] !== undefined && !strings(sp[k])) errs.push(`${file}: specialists.${k}: must be an array of strings`);
+  }
+  return errs;
+}
+
+export function normaliseState(block) {
+  const out = { ...block };
+  out.type ??= STATE_DEFAULTS.type;
+  out.track ??= STATE_DEFAULTS.track;
+  out.specialists = { ...(block.specialists ?? {}), add: [...(block.specialists?.add ?? [])], remove: [...(block.specialists?.remove ?? [])] };
+  return out;
+}
+
+// Field checks for a triage input. Returns error strings `<file>: <field>: <message>`.
+export function triageInputErrors(input, file, tracks) {
+  if (!isObject(input)) return [`${file}: $: must be an object`];
+  const errs = [];
+  const bad = (field, message) => errs.push(`${file}: ${field}: ${message}`);
+  const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
+  if (typeof input.request !== "string") bad("request", "must be a string");
+  if (input.labels !== undefined && !strings(input.labels)) bad("labels", "must be an array of strings");
+  if (input.author !== undefined && typeof input.author !== "string") bad("author", "must be a string");
+  if (typeof input.modelType !== "string") bad("modelType", "must be a string");
+  else if (!(input.modelType in tracks.types)) bad("modelType", `"${input.modelType}" is not a defined type`);
+  if (input.facts !== undefined) {
+    if (!isObject(input.facts)) bad("facts", "must be an object");
+    else for (const k of FACTS) if (input.facts[k] !== undefined && typeof input.facts[k] !== "boolean") bad(`facts.${k}`, "must be true or false");
+  }
+  if (!SIZES.includes(input.estimatedSize)) bad("estimatedSize", `must be one of ${SIZES.join(", ")}`);
+  if (input.estimatedPaths !== undefined) {
+    if (!strings(input.estimatedPaths)) bad("estimatedPaths", "must be an array of strings");
+    else errs.push(...longPathErrors(file, "estimatedPaths", input.estimatedPaths));
+  }
+  return errs;
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 const FLAGS = {
@@ -618,8 +772,10 @@ const FLAGS = {
   guard: ["--plugin", "--file", "--as"],
   resolve: ["--plugin", "--repo"],
   specialists: ["--plugin", "--repo", "--input"],
+  triage: ["--plugin", "--repo", "--input"],
+  state: ["--input"],
 };
-const USAGE = "usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] | templates --names a,b [--plugin <root>] [--repo <root>] | guard --file <f> --as <name> [--plugin <root>] | resolve [--plugin <root>] [--repo <root>] | specialists --input <file> [--plugin <root>] [--repo <root>]";
+const USAGE = "usage: sdlc.mjs validate [--plugin <root>] [--tracks <file>] [--config <file>] | templates --names a,b [--plugin <root>] [--repo <root>] | guard --file <f> --as <name> [--plugin <root>] | resolve [--plugin <root>] [--repo <root>] | specialists --input <file> [--plugin <root>] [--repo <root>] | triage --input <file> [--plugin <root>] [--repo <root>] | state --input <file>";
 
 const statSyncSafe = (p) => { try { return statSync(p); } catch { return undefined; } };
 
@@ -674,6 +830,17 @@ export function runCli(argv) {
       stderr: [...r.errors.map((e) => `${e}\n`), ...r.warnings.map((w) => `warning: ${w}\n`)].join(""),
     };
   }
+  if (parsed.command === "state") {
+    const file = parsed.flags.input;
+    if (!file) return { code: 2, stdout: "", stderr: `${USAGE} (state needs --input)` };
+    const errors = [];
+    const usage = [];
+    const block = readOrReport(file, errors, usage);
+    if (usage.length) return { code: 2, stdout: "", stderr: `${usage[0]}\n` };
+    if (block !== undefined) errors.push(...stateErrors(block, file));
+    if (errors.length) return { code: 1, stdout: "", stderr: errors.map((e) => `${e}\n`).join("") };
+    return { code: 0, stdout: `${JSON.stringify(normaliseState(block), null, 2)}\n`, stderr: "" };
+  }
   if (parsed.command === "specialists") {
     const file = parsed.flags.input;
     if (!file) return { code: 2, stdout: "", stderr: `${USAGE} (specialists needs --input)` };
@@ -704,6 +871,25 @@ export function runCli(argv) {
     }
     if (r.errors.length) return { code: 1, stdout: "", stderr: r.errors.map((e) => `${e}\n`).join("") };
     return { code: 0, stdout: `${JSON.stringify(resolveSpecialists(r, input), null, 2)}\n`, stderr: "" };
+  }
+  if (parsed.command === "triage") {
+    const file = parsed.flags.input;
+    if (!file) return { code: 2, stdout: "", stderr: `${USAGE} (triage needs --input)` };
+    const errors = [];
+    const usage = [];
+    const input = readOrReport(file, errors, usage);
+    if (usage.length) return { code: 2, stdout: "", stderr: `${usage[0]}\n` };
+    let r;
+    try {
+      r = resolve(root, parsed.flags.repo && resolvePath(parsed.flags.repo));
+    } catch (e) {
+      if (UNREADABLE.has(e.code)) return { code: 2, stdout: "", stderr: unreadable(e.path ?? root, e) };
+      return { code: 1, stdout: "", stderr: `${e.message}\n` };
+    }
+    if (r.errors.length) return { code: 1, stdout: "", stderr: r.errors.map((e) => `${e}\n`).join("") };
+    if (input !== undefined) errors.push(...triageInputErrors(input, file, r.tracks));
+    if (errors.length) return { code: 1, stdout: "", stderr: errors.map((e) => `${e}\n`).join("") };
+    return { code: 0, stdout: `${JSON.stringify(triage(r, input), null, 2)}\n`, stderr: "" };
   }
   if (parsed.command === "templates") {
     if (!parsed.flags.names) return { code: 2, stdout: "", stderr: `${USAGE} (templates needs --names)` };

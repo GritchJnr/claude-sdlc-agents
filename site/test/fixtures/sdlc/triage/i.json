@@ -1,0 +1,27 @@
+{
+  "name": "chore: with estimated size L above maxSize M: low, ask",
+  "autoAccept": [
+    "chore"
+  ],
+  "available": [
+    "chore"
+  ],
+  "input": {
+    "request": "chore: move the docs folder",
+    "labels": [],
+    "author": "octocat",
+    "modelType": "chore",
+    "facts": {
+      "newDependency": false,
+      "dataMigration": false,
+      "authChange": false,
+      "publicInterface": false
+    },
+    "estimatedSize": "L",
+    "estimatedPaths": []
+  },
+  "expect": {
+    "confidence": "low",
+    "decision": "ask"
+  }
+}
