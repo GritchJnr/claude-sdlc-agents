@@ -2,6 +2,8 @@
 
 Date: 2026-12-17 · Status: Proposed · Feature: site-visual-design · Builds on: [0002](0002-mermaid-build-time-svg.md)
 
+Amended by [0022](0022-pipeline-targets-from-readme-ids.md) (the generator checks the target ids and marks them `data-target` after slimming), site-polish.
+
 ## Context
 At v0.3.0, `/pipeline/index.html` is 343 KB. Mermaid 12 (mermaid-cli 12.2.0, mermaid 12.4.1 in the lockfile) defaults to a look whose stylesheet inlines four `@font-face` rules for "Recursive Variable" (190 KB of `<style>`). Its SVG also carries an infinite `dash` animation rule and a `trebuchet ms` fallback rule. The spec wants 0 `@font-face`, the system font stack, theme colours that work in both themes, ≤ 100 KB per page, and no endless animation (AC-3, AC-7 b, NFR-3).
 

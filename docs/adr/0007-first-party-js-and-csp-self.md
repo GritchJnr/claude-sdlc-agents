@@ -2,6 +2,8 @@
 
 Date: 2026-12-17 · Status: Proposed · Feature: site-visual-design · Amends: [0002](0002-mermaid-build-time-svg.md) (its "ships with no JavaScript" sentence only)
 
+Amended by [0021](0021-pipeline-diagram-window-viewbox-pan-zoom.md) (pan/zoom in `pipeline.js`) and [0023](0023-sticky-header-scroll-padding-and-disclosure-menu.md) (menu in `site.js`); budget and CSP unchanged, site-polish.
+
 ## Context
 At v0.3.0 the site ships no JS. Every page has `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">`. GitHub Pages cannot set response headers, so the meta tag is the only way to deliver a CSP. The redesign needs a theme toggle (AC-5), an interactive pipeline (AC-10) and no theme flash (AC-25). The spec allows first-party script files only: no inline script, no `on*=` attributes, no frameworks, ≤ 10 KB in total and ≤ 4 KB gzip per page (AC-4, AC-20, NFR-2). The site lives on the shared `gritchjnr.github.io` origin, so its storage is shared with any other Pages site the owner publishes.
 
