@@ -34,7 +34,7 @@ Run a feature from idea to signed-off release by dispatching the plugin's agents
 
 | # | Phase | Skill to follow | Agents | Gate after |
 |---|---|---|---|---|
-| 0 | Setup | `sdlc`, `sdlc-triage` | scribe, you (G0 answer) | **G0 Work type confirmed** � answer in chat |
+| 0 | Setup | `sdlc`, `sdlc-triage` | scribe, you (G0 answer) | **G0 Work type confirmed** — answer in chat |
 | 1 | Requirements | `sdlc-requirements` | you (interview) → architect | **G1 Spec approved** |
 | 2 | Design | `sdlc-design` | architect, scribe (docs PR) | **G2 Design approved** — user merges the docs PR |
 | 3 | Plan | `sdlc-plan` | architect → scribe | **G3 Ticket plan approved** — user merges the plan PR, then issues are created |

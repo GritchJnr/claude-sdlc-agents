@@ -12,7 +12,7 @@ flowchart TD
     O -.->|state, via scribe| E[(GitHub epic issue)]
 
     O --> P0["Setup"] --> S0[scribe: create-epic]
-    S0 --> T0["Triage · skill: sdlc-triage<br/>classify the work, propose track and specialists"]
+    S0 --> T0["Triage Â· skill: sdlc-triage<br/>classify the work, propose track and specialists"]
     T0 --> G0{{"G0 Work type confirmed<br/>answer in chat"}}
     G0 --> P1
 
