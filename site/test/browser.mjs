@@ -167,3 +167,30 @@ export const interactions = [
 export async function runInteractions(page) {
   for (const step of interactions) await step.run(page);
 }
+
+// Rectangles of every sticky or fixed element that is currently on screen (header, and later
+// the pipeline window). Used by the "nothing covers the target" checks (AC-9).
+export const stickyRects = (page) => page.evaluate(() => {
+  const out = [];
+  for (const el of document.querySelectorAll("body *")) {
+    const cs = getComputedStyle(el);
+    if (cs.position !== "sticky" && cs.position !== "fixed") continue;
+    if (el.classList.contains("skip-link") && document.activeElement !== el) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0 || cs.visibility === "hidden") continue;
+    out.push({ el: el.className || el.tagName, top: r.top, bottom: r.bottom, left: r.left, right: r.right });
+  }
+  return out;
+});
+
+// Resolves once the scroll position has not moved for three frames (smooth scrolling included).
+export const waitScrollEnd = (page) => page.evaluate(() => new Promise((resolve) => {
+  let last = -1, still = 0;
+  const tick = () => {
+    const y = window.scrollY;
+    still = y === last ? still + 1 : 0;
+    last = y;
+    if (still >= 3) resolve(y); else requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}));

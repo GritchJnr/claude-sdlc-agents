@@ -40,6 +40,7 @@
   --radius-pill: 999px;
   --measure: 48rem;
   --container: 72rem;
+  --header-h: 3.75rem;
   --shadow-card: 0 1px 0 var(--color-border);
 }
 
@@ -123,7 +124,7 @@ a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   border: 2px solid var(--color-accent);
   z-index: 10;
 }
-.skip-link:focus { top: 0.5rem; }
+.skip-link:focus { position: fixed; top: 0.5rem; z-index: 30; }
 
 nav ul {
   list-style: none;
@@ -138,7 +139,7 @@ nav a[aria-current] {
   box-shadow: inset 0 -3px 0 var(--color-accent);
   font-weight: 600;
 }
-.site-header { border-bottom: 1px solid var(--color-border); }
+.site-header { border-bottom: 1px solid var(--color-border); max-width: none; margin: 0; }
 .site-footer { border-top: 1px solid var(--color-border); color: var(--color-fg-muted); }
 
 h1, h2, h3, h4 { line-height: 1.25; }
@@ -199,7 +200,7 @@ th, td { border: 1px solid var(--color-border); padding: var(--space-2) var(--sp
   border: 0;
 }
 
-.site-header {
+.site-header__bar {
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-start;
@@ -207,6 +208,42 @@ th, td { border: 1px solid var(--color-border); padding: var(--space-2) var(--sp
 }
 .site-header nav { flex: 1 1 0; min-width: 0; }
 .site-header .theme-toggle { flex: none; }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  color: var(--color-fg);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand:hover { color: var(--color-accent-hover); }
+.brand svg { color: var(--color-accent); }
+/* Below 56rem the brand waits for the phone menu (T-4); it stays in the markup. */
+@media (max-width: 55.99rem) { .brand { display: none; } }
+
+/* Wide screens: a sticky one-row bar. Phones keep the plain header until T-4 adds the menu. */
+@media (min-width: 56rem) {
+  html { scroll-padding-top: calc(var(--header-h) + var(--space-2)); }
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    padding: 0;
+    background: var(--color-surface);
+  }
+  .site-header__bar {
+    box-sizing: border-box;
+    max-width: var(--container);
+    margin: 0 auto;
+    padding: var(--space-2) var(--space-4);
+    block-size: var(--header-h);
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .site-header nav ul { flex-wrap: nowrap; justify-content: flex-end; }
+}
 
 :root:not(.js) [data-js-only] { display: none; }
 

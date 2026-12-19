@@ -65,9 +65,8 @@ test("AC-8: the pipeline glyph is decorative: aria-hidden, no text, only current
   assert.deepEqual(gotGates, wantGates, "gate diamonds sit after the first phase of each gate, in README order");
 });
 
-test("AC-8: no gradient text and no sticky header", () => {
+test("AC-8: no gradient text", () => {
   assert.doesNotMatch(css, /background-clip:\s*text|-webkit-text-fill-color|text-fill-color/);
-  assert.doesNotMatch(css, /\.site-header[^{]*{[^}]*position:\s*(sticky|fixed)/);
 });
 
 // AC-8 / AC-9 (3E): geometry in the first viewport, both sizes, both themes.
