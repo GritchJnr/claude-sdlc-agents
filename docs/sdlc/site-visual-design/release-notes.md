@@ -32,8 +32,11 @@ Open https://gritchjnr.github.io/claude-sdlc-agents/. The site was redesigned, s
 
 ## Known issues and follow-ups
 
+These are the user-facing subset of the follow-ups tracked on epic #34.
+
 - The footer GitHub link on the site reads "GitHub GitHub" to screen readers.
 - The duplicates check fails on checkouts that use CRLF line endings.
 - The phase and agent pages were checked by automated tests only, after a change to shared code-span styling. They have not been checked by eye.
 - The quick start and 404 pages are not in the screenshots yet.
-- CI run time for the site rose from 3m11s before the epic to 8m50s on the last measured run.
+- After a deploy, your browser may show the old page for up to 10 minutes, because GitHub Pages caches HTML. A hard reload (Ctrl+F5) or a private window shows the new version. CSS and JS URLs are versioned, so the styles always match the page that loads.
+- CI run time for the site rose from 3m11s before the epic to 8m50s on the last measured run. That is +5m39s at most over the v0.3.0 run, within the +8m limit in NFR-8 and the 11m11s working budget.
