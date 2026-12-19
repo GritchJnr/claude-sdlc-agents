@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { outDir, siteDir, repoRoot, read, baseUrl } from "./helpers.mjs";
+import { blobToRoute, docRoutes } from "./doc-routes.mjs";
 
 const PREFIX = "https://github.com/GritchJnr/claude-sdlc-agents/";
 const dataDir = join(siteDir, "_data", "walkthrough");
@@ -108,17 +109,27 @@ for (const feature of features) {
   test(`${feature}: AC-7 every artefact with a url is a link to it, every one without is plain text`, () => {
     assert.equal(items.length, artefacts.length);
     ordered.forEach((a, i) => {
-      if (a.url) assert.match(items[i], new RegExp(`<a href="${esc(a.url)}">`), a.label);
-      else assert.doesNotMatch(items[i], /<a\b/, `${a.label} should be plain text`);
+      // T-15 (ADR 0013): a site route (starts with "/") is written with the base path and has no cue;
+      // an absolute URL is written as is and ends with the "↗ GitHub" cue.
+      if (a.url?.startsWith("/")) {
+        assert.match(items[i], new RegExp(`^<a href="${esc(baseUrl + a.url)}">${esc(a.label)}</a>$`), a.label);
+        assert.ok(existsSync(join(outDir, a.url.replace(/^\//, ""), "index.html")), `${a.label}: route ${a.url} is not built`);
+      } else if (a.url) {
+        assert.match(items[i], new RegExp(`^<a href="${esc(a.url)}">${esc(a.label)}<span class="ext"><span aria-hidden="true">↗</span> ${esc(copy.external.github)}</span></a>$`), a.label);
+      } else assert.doesNotMatch(items[i], /<a\b/, `${a.label} should be plain text`);
       assert.ok(strip(items[i]).startsWith(a.label), a.label);
     });
     assert.ok(artefacts.some((a) => a.url), "non-vacuous: at least one linked artefact");
   });
 
-  test(`${feature}: AC-8 every GitHub URL points at this repo`, () => {
+  test(`${feature}: AC-8 every GitHub URL points at this repo; a doc's url is its site route (AC-28)`, () => {
     const urls = [...yml.matchAll(/https?:\/\/[^\s"]+/g)].map((m) => m[0]);
     assert.ok(urls.length > 10);
     for (const u of urls) assert.ok(u.startsWith(PREFIX), u);
+    // T-15: no artefact url is a GitHub blob URL of a rendered doc; each one links its route.
+    for (const a of artefacts) assert.equal(blobToRoute(a.url), null, `${a.label} still links to GitHub`);
+    const routes = docRoutes().map((d) => d.route);
+    for (const a of artefacts.filter((x) => x.url?.startsWith("/"))) assert.ok(routes.includes(a.url), `${a.label}: ${a.url} is not a doc route`);
     const main = html.match(/<main[\s\S]*?<\/main>/)[0];
     const links = [...main.matchAll(/href="(https?:[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(PREFIX));
     assert.deepEqual(links, []);
@@ -129,7 +140,7 @@ for (const feature of features) {
     assert.equal(strip(main.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1]), copy.runs[feature].title);
     assert.match(html, new RegExp(`<title>${esc(copy.runs[feature].title)} · sdlc</title>`));
     assert.match(main, new RegExp(`<code>${esc(scalar(yml, "run"))}</code>`));
-    assert.match(main, new RegExp(`<a href="${esc(scalar(yml, "epic_url"))}">${esc(copy.walkthrough.epic)} #${scalar(yml, "epic")}</a>`));
+    assert.match(main, new RegExp(`<a href="${esc(scalar(yml, "epic_url"))}">${esc(copy.walkthrough.epic)} #${scalar(yml, "epic")}<span class="ext"><span aria-hidden="true">↗</span> ${esc(copy.external.github)}</span></a>`));
     assert.match(main, /<h2[^>]*>Gates<\/h2>/);
     assert.match(main, /<h2[^>]*>Artefacts<\/h2>/);
   });
@@ -153,9 +164,10 @@ test("AC-7: the pages-showcase file still holds everything in v0.3.0's data file
   og.forEach((g, i) => { assert.equal(ng[i].id, g.id); assert.equal(ng[i].name, g.name); assert.equal(ng[i].passed, g.passed || ng[i].passed); });
   const oa = section(old, "artefacts"), na = section(now, "artefacts");
   assert.equal(na.length, oa.length);
+  // T-15 (AC-28): a url may differ from v0.3.0 only by the blob -> route mapping of ADR 0013.
   oa.forEach((a, i) => {
     assert.deepEqual([na[i].kind, na[i].label], [a.kind, a.label], `artefact ${i}`);
-    if (a.url) assert.equal(na[i].url, a.url, a.label);
+    if (a.url) assert.equal(na[i].url, blobToRoute(a.url) ?? a.url, a.label);
   });
   // Only the three new keys were added: without them every line matches v0.3.0, except where
   // v0.3.0 had an empty passed/url that the run has since filled in.
@@ -163,7 +175,10 @@ test("AC-7: the pages-showcase file still holds everything in v0.3.0's data file
   const oldLines = drop(old), newLines = drop(now);
   assert.equal(newLines.length, oldLines.length);
   newLines.forEach((n, i) => {
-    if (n !== oldLines[i]) assert.match(oldLines[i], /^\s+(passed|url): ""$/, `line ${i}: ${oldLines[i]} -> ${n}`);
+    if (n === oldLines[i]) return;
+    const mapped = oldLines[i].match(/^(\s+url: )"([^"]+)"$/);
+    if (mapped && blobToRoute(mapped[2])) assert.equal(n, `${mapped[1]}"${blobToRoute(mapped[2])}"`, `line ${i}: only the blob -> route mapping may change a url`);
+    else assert.match(oldLines[i], /^\s+(passed|url): ""$/, `line ${i}: ${oldLines[i]} -> ${n}`);
   });
 });
 
@@ -190,14 +205,16 @@ test("AC-14: /walkthrough/ is an index of both runs, newest first, with no redir
   });
 });
 
-test("AC-23: the built site has exactly the 22 pages in the design's route list", () => {
+test("AC-23: the built site has exactly the 22 site pages in the design's route list, plus one page per doc", () => {
   const found = [];
   const walk = (d, rel = "") => readdirSync(d, { withFileTypes: true }).forEach((e) => {
     if (e.isDirectory()) walk(join(d, e.name), rel + e.name + "/");
     else if (e.name.endsWith(".html")) found.push(rel + e.name);
   });
   walk(outDir);
-  assert.equal(found.length, 22, found.join("\n"));
+  const docPages = found.filter((f) => f.startsWith("docs/"));
+  assert.equal(docPages.length, docRoutes().length, "one page per doc (ADR 0013)");
+  assert.equal(found.length - docPages.length, 22, found.join("\n"));
   assert.ok(found.includes("walkthrough/pages-showcase/index.html"));
   assert.ok(found.includes("walkthrough/site-visual-design/index.html"));
 });

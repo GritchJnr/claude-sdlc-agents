@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { listPages, read, baseUrl } from "./helpers.mjs";
+import { docRoutes } from "./doc-routes.mjs";
 
 const pages = listPages();
 const siteDir = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -406,7 +407,10 @@ test("AC-1: every route in the design Interfaces table is built", async () => {
     "quick-start/index.html", "404.html",
     ...phaseDirs.map((d) => `phases/${d.name}/index.html`),
     ...agentNames.map((n) => `agents/${n}/index.html`),
+    // T-15 (ADR 0013): one page per rendered doc, route mirroring the repo path.
+    ...docRoutes().map((d) => `${d.route.replace(/^\//, "")}index.html`),
   ];
+  assert.ok(docRoutes().length >= 20, "non-vacuous: the doc routes are listed");
   for (const r of routes) assert.ok(existsSync(join(outDir, r)), `missing built route ${r}`);
 });
 
@@ -460,5 +464,9 @@ test("AC-23: the workflow compares the LHCI page count with the built HTML files
   assert.ok(step, "count-check step exists");
   assert.match(step[0], /Lighthouse CI over/);
   assert.match(step[0], /find _site -name '\*\.html' \| wc -l/);
+  // T-15 (ADR 0013): doc pages are sampled, so the step checks N = built - T + D, with D and N read from the log.
+  assert.match(step[0], /doc pages sampled/);
+  assert.match(step[0], /test "\$n" = "\$\(\(built - docs \+ d\)\)"/);
+  assert.match(step[0], /find _site -path '\*\/docs\/\*' -name '\*\.html' \| wc -l/);
   assert.ok(workflow.indexOf(step[0]) > workflow.indexOf(lhci), "runs after LHCI");
 });

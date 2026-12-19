@@ -138,10 +138,18 @@ jobs:
 
       - name: Check Lighthouse CI covered every page (AC-23)
         run: |
+          # Doc pages are sampled (ADR 0013): N = built - T + D, with D read from the LHCI log.
           built="$(find _site -name '*.html' | wc -l | tr -d ' ')"
-          logged="$(sed -n 's/^Lighthouse CI over \([0-9][0-9]*\) pages.*/\1/p' "$RUNNER_TEMP/lhci.log" | head -1)"
-          echo "built HTML pages: $built; Lighthouse CI pages: $logged"
-          test -n "$logged" && test "$built" = "$logged"
+          docs="$(find _site -path '*/docs/*' -name '*.html' | wc -l | tr -d ' ')"
+          line="$(sed -n 's/^Lighthouse CI over \([0-9][0-9]*\) pages (\([0-9][0-9]*\) site + \([0-9][0-9]*\) of \([0-9][0-9]*\) doc pages sampled).*/\1 \2 \3 \4/p' "$RUNNER_TEMP/lhci.log" | head -1)"
+          echo "built HTML pages: $built; doc pages: $docs; Lighthouse CI log: $line"
+          test -n "$line"
+          set -- $line
+          n="$1"; site_n="$2"; d="$3"; t="$4"
+          echo "expect N = built - T + D = $built - $docs + $d = $((built - docs + d)); logged N = $n"
+          test "$t" = "$docs"
+          test "$n" = "$((built - docs + d))"
+          test "$site_n" = "$((built - docs))"
 
       - name: Upload Lighthouse reports (workflow artifact only)
         if: always() && steps.lhci.outcome != 'skipped'

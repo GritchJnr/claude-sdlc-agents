@@ -6,7 +6,8 @@ import { join, relative, sep } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { phaseRows } from "./sources.mjs";
 import { listPages, read, repoRoot, siteDir, outDir, pageSegments, pageText, missingSentences, leftoverText, sentencesOf, normaliseQuotes, assertBaseline, baselineProblems, fillBaselineData } from "./helpers.mjs";
-import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX, BASELINE_HEAD_FILE, BASELINE_ADDED_KEYS } from "./copy-page-map.mjs";
+import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX, DOC_ROUTE_PREFIX, BASELINE_HEAD_FILE, BASELINE_ADDED_KEYS } from "./copy-page-map.mjs";
+import { blobToRoute, withoutDocBody, docBody } from "./doc-routes.mjs";
 
 // AC-21 / NFR-7 (ADR 0012). Baseline = the v0.3.0 templates rebuilt on current sources,
 // in a temp dir at test time. No snapshot of v0.3.0 text is committed.
@@ -47,11 +48,14 @@ const WT_ROUTE = "/claude-sdlc-agents/walkthrough/";
 function composedWalkthroughText(copyLeaves, parsed) {
   const word = copyLeaves.find((l) => l.path === "walkthrough.epic").value;
   const pending = copyLeaves.find((l) => l.path === "walkthrough.pending").value;
+  const cue = `↗ ${copyLeaves.find((l) => l.path === "external.github").value}`; // the cue text, right after the link text (no space)
   const titles = Object.fromEntries(copyLeaves.filter((l) => /^runs\.[^.]+\.title$/.test(l.path)).map((l) => [l.path.split(".")[1], l.value]));
   return Object.entries(parsed).filter(([f]) => f.includes(`${sep}walkthrough${sep}`)).flatMap(([, d]) => [
     ...(d.gates ?? []).map((g) => `${g.id} ${g.name} ${g.passed || pending}`), // timeline gate heading
     ...(d.artefacts ?? []).filter((a) => !a.url).map((a) => `${a.label} (${pending})`),
-    `${word} #${d.epic}`, `Run ${d.run} · ${word} #${d.epic}`, `${titles[d.feature]} · sdlc`,
+    // T-15: a link to github.com ends with the cue; a site route has none.
+    ...(d.artefacts ?? []).filter((a) => a.url?.includes("://")).map((a) => `${a.label}${cue}`),
+    `${word} #${d.epic}`, `Run ${d.run} · ${word} #${d.epic}`, `Run ${d.run} · ${word} #${d.epic}${cue}`, `${titles[d.feature]} · sdlc`,
   ]);
 }
 
@@ -84,7 +88,7 @@ function buildBaseline() {
     const head = both[headFile];
     for (const k of BASELINE_ADDED_KEYS.top) delete head[k];
     for (const a of head.artefacts ?? []) for (const k of BASELINE_ADDED_KEYS.artefacts) delete a[k];
-    const { merged, problems } = fillBaselineData(both[baseFile], head, rules);
+    const { merged, problems } = fillBaselineData(both[baseFile], head, rules, { mapUrl: blobToRoute });
     assert.deepEqual(problems, [], `${f}: head differs from ${TAG} outside the allow-listed fill-in fields (BASELINE_FILL):\n${problems.join("\n")}`);
     writeFileSync(baseFile, JSON.stringify(merged)); // JSON is valid YAML
   }
@@ -114,7 +118,10 @@ function buildBaseline() {
 before(() => { baseline = buildBaseline(); });
 after(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
 
-const newPages = () => new Map(listPages().map((p) => [p.route, pageSegments(read(p.file))]));
+const newPageFiles = new Map(listPages().map((p) => [p.route, p.file]));
+const isDoc = (route) => route.startsWith(DOC_ROUTE_PREFIX);
+// A doc page is checked without its generated body (source text, AC-30(b)); everything else on it is checked as usual.
+const newPages = () => new Map([...newPageFiles].map(([route, file]) => [route, pageSegments(isDoc(route) ? withoutDocBody(read(file)) : read(file))]));
 const targetsOf = (route, head) => {
   const mapped = PAGE_MAP[route] ?? [route];
   const found = mapped.filter((r) => head.has(r));
@@ -167,7 +174,7 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
   const mappedBaseline = (route) => [...baseline].filter(([r]) => targetsOf(r, head).found.includes(route));
   for (const [route, segs] of head) {
     // Walkthrough pages share the v0.3.0 walkthrough page's chrome, headings and table labels.
-    const base = [...mappedBaseline(route), ...(isWalkthrough(route) ? [[WT_ROUTE, baseline.get(WT_ROUTE)]] : [])];
+    const base = [...mappedBaseline(route), ...(isWalkthrough(route) || isDoc(route) ? [[WT_ROUTE, baseline.get(WT_ROUTE)]] : [])];
     // T-11: the pipeline component shows README phase rows (data, not new copy) and reuses the phase page's labels.
     const pipelineData = route === "/claude-sdlc-agents/pipeline/"
       ? [...phaseRows.flatMap((p) => [`${p.number} ${p.name}`, p.skill, p.agents, p.gate]),
@@ -176,9 +183,27 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
     // T-12: the escalation badge on /agents/ shows config/sdlc.json's escalationModel (data, not new copy).
     const agentData = route === "/claude-sdlc-agents/agents/"
       ? [JSON.parse(readFileSync(join(repoRoot, "config", "sdlc.json"), "utf8")).escalationModel] : [];
+    // T-15 (ADR 0013): a doc page's h1 and <title> come from its source's "# " line (docs.test proves it), and its
+    // meta line is "<back label> · <source path><cue>". The back label is a copy.yml run title or a baseline string.
+    const docData = [];
+    if (isDoc(route)) {
+      const html = read(newPageFiles.get(route));
+      const body = docBody(html);
+      assert.ok(body, `${route}: no generated body`);
+      const h1 = pageSegments(html.match(/<h1[^>]*>[\s\S]*?<\/h1>/)[0])[0];
+      const path = html.slice(body.start, body.open).match(/data-source="([^"]+)"/)[1];
+      const cueText = copyLeaves.find((l) => l.path === "external.github").value;
+      const labels = [...copyLeaves.filter((l) => /^runs\.[^.]+\.title$/.test(l.path)).map((l) => l.value), ...(baseline.get(WT_ROUTE) ?? [])];
+      docData.push(h1, `${h1} · sdlc`, ...labels.map((label) => `${label} · ${path}↗ ${cueText}`));
+    }
+    // T-15 (AC-29): on run and doc pages the footer source link ends with the cue, like every other github.com link.
+    const footerCue = isWalkthrough(route) || isDoc(route)
+      ? (baseline.get(WT_ROUTE) ?? []).filter((b) => /^View the source/.test(b)).map((b) => `${b}↗ ${copyLeaves.find((l) => l.path === "external.github").value}`) : [];
     const allowed = [
       ...pipelineData,
+      ...footerCue,
       ...agentData,
+      ...docData,
       ...copyLeaves.map((l) => l.value),
       builtByText(copyLeaves),
       ...(isWalkthrough(route) ? [...dataValues, ...composedWalkthroughText(copyLeaves, parsed)] : []),
@@ -280,6 +305,30 @@ test("copy check (finding 1): only gate passed and artefact url are filled; othe
   assert.equal(fillBaselineData(WT_BASE, changedUrl, rules).problems.length, 1, "a non-empty v0.3.0 url is not overwritten");
   const extra = WT_HEAD(); extra.artefacts.push({ kind: "x", label: "New", url: "" });
   assert.ok(fillBaselineData(WT_BASE, extra, rules).problems.length > 0, "a new artefact fails until T-8 widens the rules");
+});
+
+test("copy check (T-15, AC-28): the baseline fill accepts only the blob -> route mapping for a url", () => {
+  const rules = BASELINE_FILL["_data/walkthrough.yml"];
+  const P = "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/";
+  const base = { artefacts: [{ kind: "adr", label: "ADR 0013", url: P + "docs/adr/0013-run-docs-and-adrs-as-site-pages.md" }, { kind: "x", label: "Scrub", url: P + "docs/sdlc/pages-showcase/scrub-report.md" }] };
+  const headOk = JSON.parse(JSON.stringify(base));
+  headOk.artefacts[0].url = "/docs/adr/0013-run-docs-and-adrs-as-site-pages/";
+  const ok = fillBaselineData(base, headOk, rules, { mapUrl: blobToRoute });
+  assert.deepEqual(ok.problems, []);
+  assert.equal(ok.merged.artefacts[0].url, "/docs/adr/0013-run-docs-and-adrs-as-site-pages/");
+  assert.ok(fillBaselineData(base, headOk, rules).problems.length > 0, "without the mapping the change is a problem");
+  const wrong = JSON.parse(JSON.stringify(base)); wrong.artefacts[0].url = "/docs/adr/0012-copy-file-and-v030-baseline/";
+  assert.equal(fillBaselineData(base, wrong, rules, { mapUrl: blobToRoute }).problems.length, 1, "a route that is not the mapped one is rejected");
+  const notRendered = JSON.parse(JSON.stringify(base)); notRendered.artefacts[1].url = "/docs/sdlc/pages-showcase/scrub-report/";
+  assert.equal(fillBaselineData(base, notRendered, rules, { mapUrl: blobToRoute }).problems.length, 1, "a doc that is not rendered keeps its GitHub URL");
+});
+
+test("copy check (T-15): on /docs/ routes the generated body is source text, the rest of the page is not", () => {
+  const html = '<html><head><title>0001. Source title · sdlc</title></head><body><main><p class="doc-meta">Back · docs/x.md</p><h1>0001. Source title</h1><div class="doc-body" data-source="docs/x.md"><div>nested</div><p>Any source words here.</p></div><p>Stray new words.</p></main></body></html>';
+  const segs = pageSegments(withoutDocBody(html));
+  assert.ok(!segs.some((s) => /source words|nested/.test(s)), "the body is dropped");
+  assert.ok(segs.includes("Stray new words."), "text outside the body is still checked");
+  assert.ok(segs.includes("0001. Source title") && segs.includes("0001. Source title · sdlc"));
 });
 
 test("copy check (finding 4): baseline failure paths", () => {

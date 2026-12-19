@@ -75,3 +75,36 @@ test("an escaped pipe in a table cell does not split the row", () => {
   assert.equal(r.status, 0, r.out);
   assert.match(r.html, /Require\|ments/);
 });
+
+// ---- Doc pages (T-15, ADR 0013): the build fails loudly, naming the file ----
+import { buildDocsCopy, writeCopy, readCopy } from "./docs-build.mjs";
+
+test("docs: a doc without a '# ' title line fails the build, naming the file", { timeout: 300000 }, () => {
+  const r = buildDocsCopy((dir) => writeCopy(dir, "docs/adr/9997-no-title.md", "Date: 2026-12-19\n\n## Context\n\nNo title line here.\n"));
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /9997-no-title\.md/);
+  assert.match(r.out, /no '# ' title line/);
+});
+
+test("docs: two docs with the same title fail the build, naming both files", { timeout: 300000 }, () => {
+  const r = buildDocsCopy((dir) => {
+    const a = readCopy(dir, "docs/adr/0001-jekyll-generator-reads-repo-sources.md");
+    writeCopy(dir, "docs/adr/9996-duplicate-title.md", a);
+  });
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /9996-duplicate-title\.md/);
+  assert.match(r.out, /0001-jekyll-generator-reads-repo-sources\.md/);
+});
+
+test("docs: a heading whose id is the layout's 'main' fails the build, naming the file", { timeout: 300000 }, () => {
+  const r = buildDocsCopy((dir) => writeCopy(dir, "docs/adr/9995-main-id.md", "# 9995. Main id probe\n\n## Main\n\nBody.\n"));
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /9995-main-id\.md/);
+  assert.match(r.out, /"main"/);
+});
+
+test("docs: control, the unmodified repo docs build", { timeout: 300000 }, () => {
+  const r = buildDocsCopy(() => {}, ["docs/adr/0013-run-docs-and-adrs-as-site-pages"]);
+  assert.equal(r.status, 0, r.out);
+  assert.ok(r.page("docs/adr/0013-run-docs-and-adrs-as-site-pages").length > 0);
+});

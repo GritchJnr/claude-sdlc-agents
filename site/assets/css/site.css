@@ -511,3 +511,20 @@ th { background: var(--color-surface); font-family: var(--font-mono); font-size:
 main > table, .skill-body table { margin: var(--space-4) 0; border-radius: var(--radius-2); }
 tbody tr:nth-child(even) td { background: var(--color-surface); }
 .agent-meta .badge { background: var(--color-accent-subtle); color: var(--color-accent); border-color: var(--color-accent); }
+
+/* T-15 (ADR 0013): doc pages and the "leaves the site" cue. The cue is text inside the link;
+   inline-block keeps the link underline on the label only. Colour is inherited from the link. */
+.ext {
+  display: inline-block;
+  margin-inline-start: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: inherit;
+  white-space: nowrap;
+}
+.doc-meta { margin: 0 0 var(--space-3); font-family: var(--font-mono); color: var(--color-fg-muted); overflow-wrap: anywhere; }
+.doc-body h2 { margin-top: var(--space-6); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border); }
+.doc-body li { margin: var(--space-1) 0; }
+.doc-body table { margin: var(--space-4) 0; border-radius: var(--radius-2); }
+/* Scrollable code blocks and tables are focusable (the generator adds tabindex="0"), so keyboard users can scroll them. */
+.doc-body pre:focus-visible, .doc-body table:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

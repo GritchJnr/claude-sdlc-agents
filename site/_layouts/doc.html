@@ -1,0 +1,29 @@
+---
+layout: default
+---
+
+{% assign copy = site.data.copy %}
+
+{% if page.doc.feature %}
+
+  {% assign back_href = '/walkthrough/' | append: page.doc.feature | append: '/' | relative_url %}
+
+  {% assign back_label = copy.runs[page.doc.feature].title %}
+
+{% else %}
+
+  {% assign back_href = '/walkthrough/' | relative_url %}
+
+  {% assign index_page = site.pages | where: "path", "walkthrough.md" | first %}
+
+  {% assign back_label = index_page.title %}
+
+{% endif %}
+
+<p class="doc-meta"><a href="{{ back_href }}">{{ back_label | escape }}</a> · <a href="{{ page.doc.source_url | escape }}"><code>{{ page.doc.path | escape }}</code>{% include ext.html %}</a></p>
+<h1>{{ page.title | escape }}</h1>
+<div class="doc-body" data-source="{{ page.doc.path | escape }}">
+
+{{ content }}
+
+</div>

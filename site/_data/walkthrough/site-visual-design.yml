@@ -23,7 +23,7 @@ gates:
 artefacts:
   - kind: spec
     label: "Specification"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/site-visual-design/spec.md"
+    url: "/docs/sdlc/site-visual-design/spec/"
     gate: "G1"
   - kind: pr
     label: "Docs PR #35 (spec, design)"
@@ -31,35 +31,35 @@ artefacts:
     gate: "G1"
   - kind: design
     label: "Design"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/site-visual-design/design.md"
+    url: "/docs/sdlc/site-visual-design/design/"
     gate: "G2"
   - kind: adr
     label: "ADR 0006: Design tokens and theme attribute"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0006-design-tokens-and-theme-attribute.md"
+    url: "/docs/adr/0006-design-tokens-and-theme-attribute/"
     gate: "G2"
   - kind: adr
     label: "ADR 0007: First-party JS and CSP self"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0007-first-party-js-and-csp-self.md"
+    url: "/docs/adr/0007-first-party-js-and-csp-self/"
     gate: "G2"
   - kind: adr
     label: "ADR 0008: Mermaid clean look and SVG slimming"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0008-mermaid-clean-look-and-svg-slimming.md"
+    url: "/docs/adr/0008-mermaid-clean-look-and-svg-slimming/"
     gate: "G2"
   - kind: adr
     label: "ADR 0009: Playwright library under node test"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0009-playwright-library-under-node-test.md"
+    url: "/docs/adr/0009-playwright-library-under-node-test/"
     gate: "G2"
   - kind: adr
     label: "ADR 0010: Walkthrough runs data directory"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0010-walkthrough-runs-data-directory.md"
+    url: "/docs/adr/0010-walkthrough-runs-data-directory/"
     gate: "G2"
   - kind: adr
     label: "ADR 0011: Screenshots and before/after"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0011-screenshots-and-before-after.md"
+    url: "/docs/adr/0011-screenshots-and-before-after/"
     gate: "G2"
   - kind: adr
     label: "ADR 0012: Copy file and v0.3.0 baseline"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/adr/0012-copy-file-and-v030-baseline.md"
+    url: "/docs/adr/0012-copy-file-and-v030-baseline/"
     gate: "G2"
   - kind: pr
     label: "Docs PR #36 (design, ADRs)"
@@ -67,7 +67,7 @@ artefacts:
     gate: "G2"
   - kind: plan
     label: "Ticket plan"
-    url: "https://github.com/GritchJnr/claude-sdlc-agents/blob/main/docs/sdlc/site-visual-design/plan.md"
+    url: "/docs/sdlc/site-visual-design/plan/"
     gate: "G3"
   - kind: pr
     label: "Plan PR #37"
@@ -156,4 +156,12 @@ artefacts:
   - kind: pr
     label: "T-7 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/59"
+    gate: "G4"
+  - kind: adr
+    label: "ADR 0013: Run docs and ADRs as site pages"
+    url: "/docs/adr/0013-run-docs-and-adrs-as-site-pages/"
+    gate: "G4"
+  - kind: pr
+    label: "Docs PR #63 (T-15 addendum, ADR 0013)"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/63"
     gate: "G4"

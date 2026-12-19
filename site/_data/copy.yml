@@ -25,3 +25,5 @@ pipeline:
   open_phase: "Open phase page"
 agent_card:
   escalates_to: "Escalates to"
+external:
+  github: "GitHub"

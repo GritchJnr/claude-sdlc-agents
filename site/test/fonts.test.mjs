@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { listPages, read, startServer, outDir, baseUrl, siteDir } from "./helpers.mjs";
 import { forEachEngine, openPage, goto } from "./browser.mjs";
+import { withoutDocBody } from "./doc-routes.mjs";
 import { test } from "node:test";
 
 const pages = listPages();
@@ -18,7 +19,9 @@ const localPath = (href) => join(outDir, href.split("?")[0].replace(new RegExp(`
 
 test("AC-3: no @font-face in any built HTML or CSS", () => {
   assert.ok(cssFiles.length > 0);
-  for (const { file } of pages) assert.doesNotMatch(read(file), /@font-face/, file);
+  // T-15: a doc page may quote the text "@font-face" in its generated body (source text; the body cannot hold a
+  // <style> element, docs.test checks that). The rest of the page, and every stylesheet, still must not.
+  for (const { file } of pages) assert.doesNotMatch(withoutDocBody(read(file)), /@font-face/, file);
   for (const href of cssFiles) assert.doesNotMatch(read(localPath(href)), /@font-face/, href);
 });
 
@@ -53,7 +56,12 @@ test("NFR-3: total CSS is <= 30 KB", () => {
   for (const href of cssFiles) assert.ok(statSync(localPath(href)).size <= 30 * 1024, href);
 });
 
-test("NFR-3: every page's HTML + CSS + JS + images is <= 102,400 bytes", () => {
+// NFR-3 (amended 2026-12-18, AC-30(a)): a doc page (/docs/...) may be up to 200 KB (204,800 B) in total; every
+// other page stays at 100 KB (102,400 B). If a doc is over, split the doc or change the spec; never raise this.
+const DOC_PREFIX = `${baseUrl}/docs/`;
+const DOC_MAX = 204800, PAGE_MAX = 102400;
+test("NFR-3: every page's HTML + CSS + JS + images is <= 102,400 bytes; a doc page's is <= 204,800", () => {
+  assert.ok(pages.some((p) => p.route.startsWith(DOC_PREFIX)), "non-vacuous: doc pages exist");
   for (const { file, route } of pages) {
     const html = read(file);
     let total = Buffer.byteLength(html);
@@ -62,7 +70,8 @@ test("NFR-3: every page's HTML + CSS + JS + images is <= 102,400 bytes", () => {
       const p = localPath(ref);
       if (existsSync(p)) total += statSync(p).size;
     }
-    assert.ok(total <= 102400, `${route} is ${total} bytes`);
+    const max = route.startsWith(DOC_PREFIX) ? DOC_MAX : PAGE_MAX;
+    assert.ok(total <= max, `${route} is ${total} bytes (limit ${max})`);
   }
 });
 

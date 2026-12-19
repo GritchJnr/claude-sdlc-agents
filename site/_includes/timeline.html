@@ -9,7 +9,7 @@
     {%- if group.size > 0 %}
     <ul class="artefacts" role="list">
     {%- for a in group %}
-      <li class="artefact" data-kind="{{ a.kind }}" data-gate="{{ a.gate }}">{% if a.url and a.url != "" %}<a href="{{ a.url }}">{{ a.label }}</a>{% else %}{{ a.label }} ({{ pending }}){% endif %}</li>
+      <li class="artefact" data-kind="{{ a.kind }}" data-gate="{{ a.gate }}">{% if a.url and a.url != "" %}{% if a.url contains "://" %}<a href="{{ a.url }}">{{ a.label }}{% include ext.html %}</a>{% else %}<a href="{{ a.url | relative_url }}">{{ a.label }}</a>{% endif %}{% else %}{{ a.label }} ({{ pending }}){% endif %}</li>
     {%- endfor %}
     </ul>
     {%- endif %}

@@ -111,15 +111,51 @@ touch the site or its sources, and on every push to `main`.
   after a rebuild in a temporary copy.
 - Link check: lychee verifies internal links, anchors and external links.
 - Lighthouse CI: mobile Performance and Accessibility of at least 0.9 on
-  every built page.
+  every built page outside `/docs/`, and on the largest doc page of each kind.
 - Guard: the build changes nothing outside `site/`.
 
 On `main`, a passing build deploys to GitHub Pages.
 
+## How docs become pages
+
+Each walkthrough run's `spec.md`, `design.md`, `plan.md` and `signoff.md` (when the
+file exists), and every `docs/adr/NNNN-<slug>.md`, becomes a page under `/docs/`.
+`docs/X.md` is at `/docs/X/`. The generator `_plugins/sdlc_sources.rb` does it at
+build time, so a new ADR, or a `signoff.md` added to a run's folder, gets a page
+with no edit under `site/`. A run is any file in `_data/walkthrough/`. `interview.md`,
+`release-notes.md`, `scrub-report.md` and any other file are not rendered. See ADR 0013.
+
+- The page title and `<h1>` are the source's first `# ` line, which is taken out of
+  the body. The build fails, naming the file, if there is no such line, if two docs
+  have the same title, or if a heading id would be `main` (the layout's id).
+- The body goes through the same safe pipeline as the agent and phase pages:
+  source HTML is escaped, `on*` and `style` attributes are stripped, Liquid does
+  not run. A `mermaid` fence is shown as a code block, not drawn.
+- A relative link to another rendered doc stays on the site and keeps its
+  `#fragment`. Any other relative link goes to the file on GitHub. This rule also
+  applies on the phase and agent pages.
+- Every link to `github.com` on a run page or a doc page ends with the cue
+  "↗ GitHub". It is text inside the link (`_includes/ext.html`, word from
+  `external.github` in `copy.yml`), never an icon alone, and the link does not
+  open a new window. Links to site routes have no cue.
+- In the walkthrough data, an artefact whose document is a doc page has the
+  site route as its `url` (for example `/docs/adr/0013-run-docs-and-adrs-as-site-pages/`).
+  PRs, issues, the epic and documents that are not rendered keep their GitHub URLs.
+- Doc pages may weigh up to 204,800 bytes (other pages: 102,400). If a doc is
+  over, split the doc; never raise the limit in the test.
+- Lighthouse CI audits every page outside `/docs/` and the largest page of each
+  doc kind (spec, design, plan, signoff, adr). `docs.test` runs the full axe rule
+  set on every doc page. The log line reads
+  `Lighthouse CI over N pages (S site + D of T doc pages sampled)`, and the workflow
+  checks `N = built - T + D`.
+- `test/doc-routes.mjs` holds the one route rule the tests use (`docRoutes`,
+  `blobToRoute`). It is written separately from the generator on purpose.
+
 ## Updating the walkthrough
 
 Each file in `_data/walkthrough/` lists the artefacts of one run. Only
-GitHub URLs for things that already exist go in `url`; leave it empty for
+URLs for things that already exist go in `url`: a GitHub URL, or the site route
+of a rendered doc (see "How docs become pages"). Leave it empty for
 anything that does not exist yet, so the link check stays green. The same
 two steps apply to every run:
 
@@ -132,29 +168,29 @@ two steps apply to every run:
 NFR-8 limits the added Playwright, screenshot and contact-sheet steps to 8
 minutes over the last v0.3.0 `build` job. The epic also tracks the whole job
 against a working budget of 11m11s. The timings below come from the job log
-of the T-14 pull request. The final measurement is taken on the T-15 pull
-request, which adds the doc pages.
+of the T-15 pull request, which adds the doc pages. T-14's figures were 7m38s
+on run 50494123380.
 
-Run: [50494123380](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/50494123380) (T-14 PR, `site` workflow, `build` job, PR event).
+Run: [50505564478](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/50505564478) (T-15 PR, `site` workflow, `build` job, PR event, head 123ac44), 7m54s. The same code on head 83c3c38 (README-only change after 123ac44) took 8m50s on run [50506429562](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/50506429562), with `npm test` at 4m03s against 3m23s. The code is identical, so the 56s difference is runner variance. The whole job ran 7m54s to 8m50s, and both are inside the limits. The table below is the 7m54s run.
 
 | Step | Time |
 |---|---|
-| Cache Playwright browsers (restore) | 0m08s |
-| Install Playwright Chromium, WebKit and Firefox with system deps | 0m20s |
-| `npm run build` | 0m06s |
-| `npm test` (all tests, three engines) | 2m42s |
-| Screenshots (after) | 0m11s |
-| Build PR base and screenshot (before) | 0m13s |
-| Contact sheet, changed pages and screenshot check | 0m07s |
-| Upload screenshots and contact sheet | 0m04s |
-| Lighthouse CI | 2m45s |
-| Whole `build` job | 7m38s |
+| Cache Playwright browsers (restore) | 0m04s |
+| Install Playwright Chromium, WebKit and Firefox with system deps | 0m30s |
+| `npm run build` | 0m03s |
+| `npm test` (all tests, three engines, 48 pages) | 3m23s |
+| Screenshots (after) | 0m07s |
+| Build PR base and screenshot (before) | 0m10s |
+| Contact sheet, changed pages and screenshot check | 0m05s |
+| Upload screenshots and contact sheet | 0m02s |
+| Lighthouse CI (27 pages: 22 site + 5 sampled doc pages) | 2m55s |
+| Whole `build` job | 7m54s |
 
 | Measure | Value | Limit |
 |---|---|---|
-| Added Playwright steps (cache restore, install, screenshots, base build, sheet, upload), without `npm test` | 1m03s | 8m00s |
-| Same, counting all of `npm test` as added (upper bound) | 3m45s | 8m00s |
-| Whole job against the last v0.3.0 PR run (3m11s) | +4m27s | 8m00s |
-| Whole job against the working budget | 7m38s | 11m11s |
+| Added Playwright steps (cache restore, install, screenshots, base build, sheet, upload), without `npm test` | 0m58s | 8m00s |
+| Same, counting all of `npm test` as added (upper bound) | 4m21s | 8m00s |
+| Whole job against the last v0.3.0 PR run (3m11s) | +4m43s to +5m39s | 8m00s |
+| Whole job against the working budget | 7m54s to 8m50s | 11m11s |
 
-Reference job times on the epic (PR runs): v0.3.0 3m11s, T-1 3m53s, T-8 6m57s, T-13 7m31s, T-14 7m38s. The T-15 PR re-measures this table.
+Reference job times on the epic (PR runs): v0.3.0 3m11s, T-1 3m53s, T-8 6m57s, T-13 7m31s, T-14 7m38s, T-15 7m54s. There are 26 doc pages (not the 20 the design counted, because ADRs 0014 to 0019 landed since), so 48 pages in all.
