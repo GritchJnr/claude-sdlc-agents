@@ -447,10 +447,30 @@ module SdlcSources
 
   def doc_entry(site, root, rel, route, kind, feature)
     title, body = split_title(read_file(root, rel).gsub("\r\n", "\n"), rel)
+    body = gfm_block_breaks(body)
     {
       "route" => route, "kind" => kind, "feature" => feature, "path" => rel, "title" => title, "md" => body,
       "source_url" => "#{site.config['repo_url'].to_s.chomp('/')}/blob/main/#{rel}"
     }
+  end
+
+  # GitHub shows a table (or a paragraph) that directly follows a heading, or a table that
+  # directly follows a paragraph line. kramdown needs a blank line first, or the table is
+  # shown as text. Docs are written for GitHub, so add the blank line (outside code fences).
+  def gfm_block_breaks(md)
+    lines = md.lines
+    fenced = fenced_flags(lines)
+    out = []
+    lines.each_with_index do |line, n|
+      prev = n.positive? ? lines[n - 1] : nil
+      if prev && !fenced[n] && !fenced[n - 1] && !prev.strip.empty? && !line.strip.empty?
+        heading_then_text = prev.match?(/\A {0,3}[#]{1,6}\s/)
+        table_after_text = line.lstrip.start_with?("|") && !prev.lstrip.start_with?("|")
+        out << "\n" if heading_then_text || table_after_text
+      end
+      out << line
+    end
+    out.join
   end
 
   # The first "# " line (outside code fences) is the page title; it is removed

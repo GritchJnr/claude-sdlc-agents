@@ -46,6 +46,17 @@ test("AC-26: the generated body holds no live script, svg, img, iframe, form con
   assert.deepEqual(bad, []);
 });
 
+test("AC-26: a table written right after a heading is a table, not text (ADR 0013 and the pages-showcase sign-off)", () => {
+  for (const route of ["/docs/adr/0013-run-docs-and-adrs-as-site-pages/", "/docs/sdlc/pages-showcase/signoff/"]) {
+    const body = docBody(read(byRoute.get(baseUrl + route).file)).inner;
+    assert.match(body, /<table\b/, route);
+  }
+  for (const d of docs) {
+    const body = docBody(read(byRoute.get(baseUrl + d.route).file)).inner;
+    assert.doesNotMatch(body, /<p>\s*\|[^<]*\|[-\u2014\u2013 |:]+\|/, `${d.route}: a table separator row is shown as text`);
+  }
+});
+
 test("AC-26: h1 and <title> are the source's first '# ' line (plus ' · sdlc'), and the title is not repeated in the body", () => {
   for (const d of docs) {
     const html = read(byRoute.get(baseUrl + d.route).file);
