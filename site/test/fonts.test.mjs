@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { listPages, read, startServer, outDir, baseUrl, siteDir } from "./helpers.mjs";
 import { forEachEngine, openPage, goto } from "./browser.mjs";
+import { withoutDocBody } from "./doc-routes.mjs";
 import { test } from "node:test";
 
 const pages = listPages();
@@ -18,7 +19,9 @@ const localPath = (href) => join(outDir, href.split("?")[0].replace(new RegExp(`
 
 test("AC-3: no @font-face in any built HTML or CSS", () => {
   assert.ok(cssFiles.length > 0);
-  for (const { file } of pages) assert.doesNotMatch(read(file), /@font-face/, file);
+  // T-15: a doc page may quote the text "@font-face" in its generated body (source text; the body cannot hold a
+  // <style> element, docs.test checks that). The rest of the page, and every stylesheet, still must not.
+  for (const { file } of pages) assert.doesNotMatch(withoutDocBody(read(file)), /@font-face/, file);
   for (const href of cssFiles) assert.doesNotMatch(read(localPath(href)), /@font-face/, href);
 });
 

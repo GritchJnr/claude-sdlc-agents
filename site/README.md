@@ -111,15 +111,51 @@ touch the site or its sources, and on every push to `main`.
   after a rebuild in a temporary copy.
 - Link check: lychee verifies internal links, anchors and external links.
 - Lighthouse CI: mobile Performance and Accessibility of at least 0.9 on
-  every built page.
+  every built page outside `/docs/`, and on the largest doc page of each kind.
 - Guard: the build changes nothing outside `site/`.
 
 On `main`, a passing build deploys to GitHub Pages.
 
+## How docs become pages
+
+Each walkthrough run's `spec.md`, `design.md`, `plan.md` and `signoff.md` (when the
+file exists), and every `docs/adr/NNNN-<slug>.md`, becomes a page under `/docs/`.
+`docs/X.md` is at `/docs/X/`. The generator `_plugins/sdlc_sources.rb` does it at
+build time, so a new ADR, or a `signoff.md` added to a run's folder, gets a page
+with no edit under `site/`. A run is any file in `_data/walkthrough/`. `interview.md`,
+`release-notes.md`, `scrub-report.md` and any other file are not rendered. See ADR 0013.
+
+- The page title and `<h1>` are the source's first `# ` line, which is taken out of
+  the body. The build fails, naming the file, if there is no such line, if two docs
+  have the same title, or if a heading id would be `main` (the layout's id).
+- The body goes through the same safe pipeline as the agent and phase pages:
+  source HTML is escaped, `on*` and `style` attributes are stripped, Liquid does
+  not run. A `mermaid` fence is shown as a code block, not drawn.
+- A relative link to another rendered doc stays on the site and keeps its
+  `#fragment`. Any other relative link goes to the file on GitHub. This rule also
+  applies on the phase and agent pages.
+- Every link to `github.com` on a run page or a doc page ends with the cue
+  "↗ GitHub". It is text inside the link (`_includes/ext.html`, word from
+  `external.github` in `copy.yml`), never an icon alone, and the link does not
+  open a new window. Links to site routes have no cue.
+- In the walkthrough data, an artefact whose document is a doc page has the
+  site route as its `url` (for example `/docs/adr/0013-run-docs-and-adrs-as-site-pages/`).
+  PRs, issues, the epic and documents that are not rendered keep their GitHub URLs.
+- Doc pages may weigh up to 204,800 bytes (other pages: 102,400). If a doc is
+  over, split the doc; never raise the limit in the test.
+- Lighthouse CI audits every page outside `/docs/` and the largest page of each
+  doc kind (spec, design, plan, signoff, adr). `docs.test` runs the full axe rule
+  set on every doc page. The log line reads
+  `Lighthouse CI over N pages (S site + D of T doc pages sampled)`, and the workflow
+  checks `N = built - T + D`.
+- `test/doc-routes.mjs` holds the one route rule the tests use (`docRoutes`,
+  `blobToRoute`). It is written separately from the generator on purpose.
+
 ## Updating the walkthrough
 
 Each file in `_data/walkthrough/` lists the artefacts of one run. Only
-GitHub URLs for things that already exist go in `url`; leave it empty for
+URLs for things that already exist go in `url`: a GitHub URL, or the site route
+of a rendered doc (see "How docs become pages"). Leave it empty for
 anything that does not exist yet, so the link check stays green. The same
 two steps apply to every run:
 

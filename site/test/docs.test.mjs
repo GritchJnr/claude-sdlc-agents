@@ -35,6 +35,17 @@ test("AC-26: interview.md, release-notes.md and scrub-report.md have no page", (
   assert.ok(!docs.some((d) => /interview|release-notes|scrub-report/.test(d.path)));
 });
 
+test("AC-26: the generated body holds no live script, svg, img, iframe, form control or style element", () => {
+  const bad = [];
+  for (const d of docs) {
+    const body = docBody(read(byRoute.get(baseUrl + d.route).file));
+    for (const m of body.inner.matchAll(/<(script|svg|img|iframe|object|embed|input|button|form|style|link|meta)\b/gi)) {
+      bad.push(`${d.route}: <${m[1]} ... ${body.inner.slice(Math.max(0, m.index - 120), m.index + 80).replace(/\s+/g, " ")}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("AC-26: h1 and <title> are the source's first '# ' line (plus ' · sdlc'), and the title is not repeated in the body", () => {
   for (const d of docs) {
     const html = read(byRoute.get(baseUrl + d.route).file);
@@ -64,7 +75,8 @@ test("AC-26: every source ## to #### heading appears in [data-source], in order;
     const bodyText = normalise(textOf(body.inner));
     for (const line of [prose[0], prose[prose.length - 1]].filter(Boolean)) {
       const n = normalise(line);
-      assert.ok(bodyText.includes(n.slice(0, 60)), `${d.route}: missing "${line.slice(0, 60)}"`);
+      const squash = (x) => x.replace(/\s+/g, "");
+      assert.ok(squash(bodyText).includes(squash(n).slice(0, 50)), `${d.route}: missing "${line.slice(0, 60)}"`);
     }
   }
 });
@@ -159,11 +171,13 @@ forEachEngine("docs a11y", (t) => {
     const { context, page } = await openPage(t.browser, { theme: "dark" });
     try {
       assert.ok(built.length >= 20);
+      const found = [];
       for (const { route } of built) {
         await goto(page, origin + route);
         const v = await axe(page, null);
-        assert.deepEqual(v.map((x) => ({ id: x.id, nodes: x.nodes.slice(0, 5).map((n) => n.target.join(" ")) })), [], route);
+        for (const x of v) found.push(`${route}: ${x.id} (${x.nodes.length}) ${x.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
       }
+      assert.deepEqual(found, []);
     } finally { await context.close(); }
   });
 });

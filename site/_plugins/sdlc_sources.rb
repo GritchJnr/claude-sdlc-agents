@@ -353,6 +353,12 @@ module SdlcSources
     html.gsub(/<(pre|table)(?=[\s>])/) { "<#{Regexp.last_match(1)} tabindex=\"0\"" }
   end
 
+  # GFM task-list checkboxes are form controls with no label (axe: label). In a doc
+  # they are source text, so they are shown as the "[x]" or "[ ]" the source wrote.
+  def plain_task_boxes(html)
+    html.gsub(%r{<input\b[^>]*\btype="checkbox"[^>]*/?>}) { |tag| tag.include?("checked") ? "[x] " : "[ ] " }
+  end
+
   # ---- Doc pages (ADR 0013, design C21) -----------------------------------
 
   RUN_DOC_NAMES = %w[spec design plan signoff].freeze
@@ -521,7 +527,7 @@ module SdlcSources
           d["md"], File.dirname(rel), site.config["repo_url"],
           header_offset: 0, mark_external: label, doc_map: doc_map, baseurl: site.config["baseurl"].to_s
         )
-        html = SdlcSources.focusable_scrollers(html)
+        html = SdlcSources.plain_task_boxes(SdlcSources.focusable_scrollers(html))
         SdlcSources.fail!("#{rel}: a heading id clashes with the layout's id \"main\"") if html.match?(/\sid="main"/)
         page = Jekyll::PageWithoutAFile.new(site, site.source, d["route"].sub(%r{\A/}, "").chomp("/"), "index.html")
         page.content = html
