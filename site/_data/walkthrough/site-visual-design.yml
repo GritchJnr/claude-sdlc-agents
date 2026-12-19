@@ -16,7 +16,7 @@ gates:
     passed: "2026-12-17"
   - id: "G4"
     name: "Tickets built and merged"
-    passed: ""
+    passed: "2026-12-19"
   - id: "G5"
     name: "Final sign-off"
     passed: ""
@@ -157,6 +157,38 @@ artefacts:
     label: "T-7 pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/59"
     gate: "G4"
+  - kind: pr
+    label: "T-8 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/60"
+    gate: "G4"
+  - kind: pr
+    label: "T-9 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/61"
+    gate: "G4"
+  - kind: pr
+    label: "T-10 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/65"
+    gate: "G4"
+  - kind: pr
+    label: "T-11 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/83"
+    gate: "G4"
+  - kind: pr
+    label: "T-12 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/87"
+    gate: "G4"
+  - kind: pr
+    label: "T-13 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/89"
+    gate: "G4"
+  - kind: pr
+    label: "T-14 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/91"
+    gate: "G4"
+  - kind: pr
+    label: "T-15 pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/92"
+    gate: "G4"
   - kind: adr
     label: "ADR 0013: Run docs and ADRs as site pages"
     url: "/docs/adr/0013-run-docs-and-adrs-as-site-pages/"
@@ -164,4 +196,12 @@ artefacts:
   - kind: pr
     label: "Docs PR #63 (T-15 addendum, ADR 0013)"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/63"
+    gate: "G4"
+  - kind: ticket
+    label: "T-15 issue #64: Run documents and ADRs as site pages, with a GitHub cue"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/issues/64"
+    gate: "G4"
+  - kind: pr
+    label: "Flaky hero motion test fix pull request"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/85"
     gate: "G4"
