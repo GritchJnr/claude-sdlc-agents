@@ -447,7 +447,7 @@ test("AC-15: the LHCI step does not mask its exit status behind a pipe", () => {
 
 test("AC-16: every key-pages.json path exists in _site", () => {
   const keys = JSON.parse(readFileSync(join(siteDir, "test", "key-pages.json"), "utf8"));
-  assert.equal(keys.length, 10, "REVIEW COMMIT (A-4): 8 key pages plus two doc pages; reverted before merge");
+  assert.equal(keys.length, 8, "AC-16: 8 key pages (48 images)");
   assert.ok(keys.some((k) => k.slug === "walkthrough-site-visual-design"));
   assert.equal(new Set(keys.map((k) => k.slug)).size, keys.length);
   for (const { slug, path } of keys) {
