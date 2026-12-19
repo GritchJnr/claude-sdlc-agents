@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { repoRoot } from "./sources.mjs";
-import { deepMerge, resolve } from "../../scripts/sdlc.mjs";
+import { deepMerge, resolve, resolveSpecialists, gateErrors } from "../../scripts/sdlc.mjs";
 
 const script = join(repoRoot, "scripts", "sdlc.mjs");
 const cli = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
@@ -296,6 +296,37 @@ test("NFR-3: relabelling a gated step is allowed", () => {
   assert.equal(r.tracks.tracks.find((t) => t.id === "UC2").before.find((s) => s.id === "requirements").label, "Discovery");
 });
 
+// A gated step keeps its agents, skill, kind and phase; only labels may change.
+const fieldError = (r, track, step, gate, field) =>
+  r.errors.some((e) => e === `.sdlc/tracks.json: tracks.${track}: step "${step}" carries gate ${gate} and its ${field} cannot be changed by a repo`);
+for (const [field, step, gate, patch] of [
+  ["agents", "design", "G2", { agents: ["sdlc-scribe"] }],
+  ["skill", "signoff", "G5", { skill: "sdlc-build" }],
+  ["kind", "plan", "G3", { kind: "agent" }],
+  ["phase", "requirements", "G1", { phase: 5 }],
+]) {
+  test(`NFR-3: changing the ${field} of gated step "${step}" on UC2 is an error naming the field`, () => {
+    const uc2 = trackById("UC2");
+    const inBefore = uc2.before.some((s) => s.id === step);
+    const r = resolveTwice(override("UC2", inBefore ? edit(uc2.before, step, patch) : uc2.before, inBefore ? uc2.after : edit(uc2.after, step, patch)));
+    assert.ok(fieldError(r, "UC2", step, gate, field), r.errors.join("\n"));
+    assert.equal(cli("resolve", "--plugin", repoRoot, "--repo", repoWith(override("UC2", inBefore ? edit(uc2.before, step, patch) : uc2.before, inBefore ? uc2.after : edit(uc2.after, step, patch)))).status, 1);
+  });
+}
+
+test("NFR-3: changing the skill of gated step \"design-check\" on UC3 is an error", () => {
+  const uc3 = trackById("UC3");
+  const r = resolveTwice(override("UC3", edit(uc3.before, "design-check", { skill: "sdlc-build" }), uc3.after));
+  assert.ok(fieldError(r, "UC3", "design-check", "G2", "skill"), r.errors.join("\n"));
+});
+
+test("NFR-3: relabelling a gated step with its other fields intact still passes", () => {
+  const uc2 = trackById("UC2");
+  const d = uc2.before.find((s) => s.id === "design");
+  const r = resolveTwice(override("UC2", edit(uc2.before, "design", { ...d, label: "Architecture" }), uc2.after));
+  assert.deepEqual(r.errors, []);
+});
+
 test("NFR-3: removing, reordering and adding steps without a gate is allowed", () => {
   const uc2 = trackById("UC2");
   const r = resolveTwice(override("UC2", without(uc2.before, "adr-compliance"), [...without(uc2.after, "retro"), { id: "notify", label: "Notify", kind: "skill", planned: true }]));
@@ -317,4 +348,191 @@ test("NFR-3: a gate-preserving override on every track is unchanged by the rule"
     const r = resolveTwice({ "tracks.json": { tracks: [{ id: t.id, before: t.before, after: t.after }] } });
     assert.deepEqual(r.errors, [], t.id);
   }
+});
+
+// --- AC-16: specialists.<agent>.paths is replaced, not merged ---------------------
+const SEC = "sdlc-security-reviewer";
+const PERF = "sdlc-performance-reviewer";
+const A11Y = "sdlc-accessibility-reviewer";
+const DATA = "sdlc-data-reviewer";
+
+test("AC-16: an override of specialists.<agent>.paths replaces the array and keeps the rest", () => {
+  const r = resolveTwice({ "config.json": { specialists: { [PERF]: { paths: ["perf/**"] } } } });
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.config.specialists[PERF].paths, ["perf/**"]);
+  assert.deepEqual(r.config.specialists[SEC], pluginConfig.specialists[SEC]);
+  assert.deepEqual(r.config.specialists[PERF].types, pluginConfig.specialists[PERF].types);
+});
+
+// --- AC-27: the security rule on override -----------------------------------------
+test("AC-27: an override dropping hotfix from mandatoryFor stops resolve naming the path", () => {
+  const files = { "config.json": { specialists: { [SEC]: { mandatoryFor: ["security-fix"] } } } };
+  const r = resolveTwice(files);
+  assert.deepEqual(r.errors, [`.sdlc/config.json: specialists.${SEC}.mandatoryFor: must include "hotfix"`]);
+  assert.deepEqual(r.config.specialists[SEC], pluginConfig.specialists[SEC]);
+  const c = cli("resolve", "--plugin", repoRoot, "--repo", repoWith(files));
+  assert.equal(c.status, 1);
+  assert.match(c.stderr, /specialists\.sdlc-security-reviewer\.mandatoryFor: must include "hotfix"/);
+});
+
+test("AC-27: an override dropping security-fix from types stops resolve", () => {
+  const r = resolveTwice({ "config.json": { specialists: { [SEC]: { types: ["hotfix"] } } } });
+  assert.deepEqual(r.errors, [`.sdlc/config.json: specialists.${SEC}.types: must include "security-fix"`]);
+});
+
+test("AC-27: an override that keeps both ids and adds paths is accepted", () => {
+  const r = resolveTwice({ "config.json": { specialists: { [SEC]: { paths: ["infra/**"], types: ["security-fix", "hotfix", "chore"] } } } });
+  assert.deepEqual(r.errors, []);
+});
+
+// --- AC-28: resolution ------------------------------------------------------------
+const base = { config: pluginConfig };
+const names = (r) => r.set.map((m) => m.agent);
+const run = (input, resolved = base) => {
+  const a = resolveSpecialists(resolved, input);
+  assert.deepEqual(resolveSpecialists(resolved, structuredClone(input)), a); // NFR-4
+  return a;
+};
+
+test("AC-28: no match gives an empty set", () => {
+  assert.deepEqual(run({ type: "feature", changedFiles: ["README.md", "src/util.js"] }), { set: [], refused: [] });
+  assert.deepEqual(run({ type: "feature", changedFiles: [] }), { set: [], refused: [] });
+});
+
+test("AC-28: a path match adds the specialist with the file as the reason", () => {
+  const r = run({ type: "feature", changedFiles: ["db/migrations/1.sql", "README.md"] });
+  assert.deepEqual(names(r), [PERF, DATA]);
+  assert.deepEqual(r.set[0].reasons, ["path db/migrations/1.sql matches **/*.sql"]);
+  assert.ok(r.set[1].reasons.includes("path db/migrations/1.sql matches **/*migrat*/**"));
+  assert.ok(r.set[1].reasons.every((x) => x.startsWith("path db/migrations/1.sql matches ")));
+});
+
+test("AC-28: a type match adds security with the type as the reason", () => {
+  const r = run({ type: "hotfix", changedFiles: [] });
+  assert.deepEqual(names(r), [SEC]);
+  assert.ok(r.set[0].reasons.includes("type hotfix"));
+  assert.ok(r.set[0].reasons.includes("mandatory for hotfix"));
+});
+
+test("AC-28: run-level add includes a specialist with nothing else triggering it", () => {
+  const r = run({ type: "feature", changedFiles: [], run: { add: [A11Y], remove: [] } });
+  assert.deepEqual(r.set, [{ agent: A11Y, reasons: ["added for this run"] }]);
+});
+
+test("AC-28: run-level remove drops a path-matched specialist; per-PR removal drops another", () => {
+  const files = ["a.css", "db/migrations/1.sql"];
+  assert.deepEqual(names(run({ type: "feature", changedFiles: files, run: { add: [], remove: [A11Y] } })), [PERF, DATA]);
+  assert.deepEqual(names(run({ type: "feature", changedFiles: files, prRemove: [PERF, DATA] })), [A11Y]);
+});
+
+test("AC-28: removing a mandatory specialist is refused and it stays in the set", () => {
+  for (const input of [{ run: { add: [], remove: [SEC] } }, { prRemove: [SEC] }]) {
+    const r = run({ type: "security-fix", changedFiles: [], ...input });
+    assert.deepEqual(names(r), [SEC]);
+    assert.equal(r.refused.length, 1);
+    assert.equal(r.refused[0].agent, SEC);
+    assert.match(r.refused[0].reason, /mandatory for security-fix/);
+  }
+  // not mandatory for this type, so the removal stands
+  const ok = run({ type: "feature", changedFiles: ["package.json"], prRemove: [SEC] });
+  assert.deepEqual(ok, { set: [], refused: [] });
+});
+
+test("AC-28: add of an agent with no specialists entry is refused; unknown removals are ignored", () => {
+  const r = run({ type: "feature", changedFiles: [], run: { add: ["sdlc-nope"], remove: ["sdlc-nope2"] } });
+  assert.deepEqual(r.set, []);
+  assert.equal(r.refused.length, 1);
+  assert.equal(r.refused[0].agent, "sdlc-nope");
+});
+
+test("AC-28: a repo override of paths changes what matches, and the order is stable", () => {
+  const resolved = resolveTwice({ "config.json": { specialists: { [PERF]: { paths: ["perf/**"] } } } });
+  const r = run({ type: "feature", changedFiles: ["z.css", "perf/a.js", "db/migrations/1.sql"] }, resolved);
+  assert.deepEqual(names(r), [PERF, A11Y, DATA]);
+  assert.deepEqual(r.set[0].reasons, ["path perf/a.js matches perf/**"]);
+});
+
+test("AC-28: ./ prefixes and file order do not change the result", () => {
+  const a = run({ type: "feature", changedFiles: ["./a.css", "src/auth/x.js"] });
+  const b = run({ type: "feature", changedFiles: ["src/auth/x.js", "a.css"] });
+  assert.deepEqual(a, b);
+});
+
+test("AC-28: the specialists command resolves from an input file, twice the same", () => {
+  const dir = repoWith({});
+  const input = join(dir, "in.json");
+  writeFileSync(input, JSON.stringify({ type: "hotfix", changedFiles: ["a.css"], prRemove: [SEC] }));
+  const a = cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input);
+  assert.equal(a.status, 0, a.stderr);
+  assert.deepEqual(cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input).stdout, a.stdout);
+  const out = JSON.parse(a.stdout);
+  assert.deepEqual(out.set.map((m) => m.agent), [SEC, A11Y]);
+  assert.equal(out.refused[0].agent, SEC);
+});
+
+test("AC-28: the specialists command uses the repo layer and fails on a bad override or input", () => {
+  const dir = repoWith({ "config.json": { specialists: { [A11Y]: { paths: ["ui/**"] } } } });
+  const input = join(dir, "in.json");
+  writeFileSync(input, JSON.stringify({ type: "feature", changedFiles: ["ui/a.txt", "a.css"] }));
+  assert.deepEqual(JSON.parse(cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input).stdout).set.map((m) => m.reasons[0]), ["path ui/a.txt matches ui/**"]);
+  const bad = repoWith({ "config.json": { specialists: { [SEC]: { mandatoryFor: [] } } } });
+  const r = cli("specialists", "--plugin", repoRoot, "--repo", bad, "--input", input);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /mandatoryFor: must include "hotfix"/);
+  writeFileSync(input, JSON.stringify({ changedFiles: "x" }));
+  const r2 = cli("specialists", "--plugin", repoRoot, "--input", input);
+  assert.equal(r2.status, 1);
+  assert.match(r2.stderr, /in\.json: type: /);
+  assert.equal(cli("specialists", "--plugin", repoRoot).status, 2);
+  assert.equal(cli("specialists", "--plugin", repoRoot, "--input", join(dir, "nope.json")).status, 2);
+});
+
+// --- AC-17: gated step template pinning; AC-27: security paths and path length -------------
+const templateError = (r, track, step, gate) =>
+  r.errors.some((e) => e === `.sdlc/tracks.json: tracks.${track}: step "${step}" carries gate ${gate} and its template cannot be changed by a repo`);
+
+test("AC-17: adding a template to a gated step where the plugin has none is an error", () => {
+  const uc2 = trackById("UC2");
+  const r = resolveTwice(override("UC2", edit(uc2.before, "design", { template: "spec" }), uc2.after));
+  assert.ok(templateError(r, "UC2", "design", "G2"), r.errors.join("\n"));
+  const c = cli("resolve", "--plugin", repoRoot, "--repo", repoWith(override("UC2", edit(uc2.before, "design", { template: "spec" }), uc2.after)));
+  assert.equal(c.status, 1);
+});
+
+test("AC-17: changing or dropping a gated step's template, and a missing track template, name the path", () => {
+  const step = (over) => ({ id: "design", gate: "G2", agents: ["a"], ...over });
+  const was = { id: "UCX", before: [step({ template: "design" })], after: [], templates: ["design"] };
+  const err = (now) => gateErrors(was, now, "f.json");
+  assert.deepEqual(err(was), []);
+  assert.deepEqual(err({ ...was, before: [step({ template: "spec" })], templates: ["design", "spec"] }),
+    ['f.json: tracks.UCX: step "design" carries gate G2 and its template cannot be changed by a repo']);
+  assert.deepEqual(err({ ...was, before: [step({})] }),
+    ['f.json: tracks.UCX: step "design" carries gate G2 and its template cannot be changed by a repo']);
+  assert.deepEqual(err({ ...was, templates: ["spec"] }),
+    ['f.json: tracks.UCX.templates: must include "design" (used by gated step "design")']);
+});
+
+test("AC-27: a repo replacing security paths with [] stops resolve naming the path", () => {
+  const files = { "config.json": { specialists: { [SEC]: { paths: [] } } } };
+  const r = resolveTwice(files);
+  assert.deepEqual(r.errors, [`.sdlc/config.json: specialists.${SEC}.paths: must not be empty`]);
+  const c = cli("resolve", "--plugin", repoRoot, "--repo", repoWith(files));
+  assert.equal(c.status, 1);
+  assert.match(c.stderr, /specialists\.sdlc-security-reviewer\.paths: must not be empty/);
+});
+
+test("AC-27: a repo glob with 4 * in one segment stops resolve", () => {
+  const r = resolveTwice({ "config.json": { specialists: { [PERF]: { paths: ["*a*a*a*a"] } } } });
+  assert.deepEqual(r.errors, [`.sdlc/config.json: specialists.${PERF}.paths[0]: "*a*a*a*a": more than 3 "*" in one segment`]);
+});
+
+test("AC-27: a changedFiles path longer than 4096 characters is rejected with exit 1", () => {
+  const dir = repoWith({});
+  const input = join(dir, "in.json");
+  writeFileSync(input, JSON.stringify({ type: "feature", changedFiles: ["ok.js", `${"a".repeat(4097)}`] }));
+  const c = cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input);
+  assert.equal(c.status, 1);
+  assert.equal(c.stderr, `${input}: changedFiles[1]: path longer than 4096 characters\n`);
+  writeFileSync(input, JSON.stringify({ type: "feature", changedFiles: ["a".repeat(4096)] }));
+  assert.equal(cli("specialists", "--plugin", repoRoot, "--repo", dir, "--input", input).status, 0);
 });
