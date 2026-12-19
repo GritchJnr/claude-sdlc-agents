@@ -5,6 +5,37 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-19
+
+### Added
+- Showcase site visual design (epic #34): planning docs for the design, spec, ADRs and ticket plan (#35, #36, #37, #63)
+- Showcase site: Playwright test harness running on three browser engines in CI (#52)
+- Showcase site: screenshot artifact and before/after contact sheet (#53)
+- Showcase site: design tokens with light and dark themes, checked for contrast (#54)
+- Showcase site: theme toggle, with CSP `script-src 'self'` (#55)
+- Showcase site: copy check against the copy file (#56)
+- Showcase site: Mermaid diagrams with a cleaner look and `slim_svg` output (#57)
+- Showcase site: guard rails for no-JS parity, same-origin network requests and motion (#59)
+- Showcase site: walkthrough run pages and data directory (#60), walkthrough timeline (#61)
+- Showcase site: landing hero and "built by these agents" statement (#65)
+- Showcase site: interactive pipeline (#83)
+- Showcase site: agent cards and icons (#87)
+- Showcase site: dev-tool polish on phase, agent and remaining pages, with versioned CSS and JS URLs (#89)
+- Showcase site: site README and CI timing measurement (#91)
+- Showcase site: run documents and ADRs as site pages, with a "↗ GitHub" cue on external links (#92)
+- Sign-off report and G5 walkthrough record for the GitHub Pages showcase site (#32, #33)
+
+### Changed
+- Plugin, in progress: work types and tracks (epic #62)
+  - Planning docs for work types and tracks (#66, #67)
+  - Walking skeleton: `tracks.json`, schemas, validate and the wiring test (#84)
+  - Template catalogue and the required-heading guard (#86)
+  - Layered config, tracks and agent instructions, with resolve (#88)
+  - Specialist triggers in config and their resolution (#90)
+
+### Fixed
+- Flaky hero motion test on Firefox (#85)
+
 ## [0.3.0] - 2026-12-17
 
 ### Added
