@@ -25,6 +25,7 @@ Work types and tracks (epic #62) is not finished. Parts already on main:
 - A template catalogue, with a guard that checks required headings.
 - Layered config, tracks and agent instructions, with resolve.
 - Specialist triggers in config and how they resolve.
+- Triage data and a fixed triage procedure.
 
 ## How to see it
 
