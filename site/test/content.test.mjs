@@ -94,7 +94,7 @@ test("data shape: gates yield G0-G5; requirements and mermaid are non-empty", ()
   const r = spawnSync("bundle", ["exec", "ruby", "-e", script], { cwd: siteDir, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   const d = JSON.parse(r.stdout);
-  assert.deepEqual(d.readme.gates.map((g) => g.id), ["G1", "G2", "G3", "G4", "G5"]);
+  assert.deepEqual(d.readme.gates.map((g) => g.id), ["G0", "G1", "G2", "G3", "G4", "G5"]);
   assert.ok(d.readme.requirements.length > 0);
   assert.ok(d.readme.mermaid.trim().length > 0);
 });
