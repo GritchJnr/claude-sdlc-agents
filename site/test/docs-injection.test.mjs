@@ -17,6 +17,8 @@ Opening <b>bold</b> & <script>alert(1)</script> text with {{ site.title }} and {
 Block paragraph
 {: onclick="alert(4)"}
 
+Pairing: a + \` · lone\`; then \`<script>alert(9)</script>\` and \`<svg onload=alert(10)>\` end.
+
 ## Heading {: onclick="alert(5)"}
 
 \`\`\`mermaid
@@ -40,6 +42,9 @@ test("AC-26: hostile doc content comes out inert; a mermaid fence is an escaped 
   assert.doesNotMatch(html, /<img\b/i);
   assert.doesNotMatch(html, /<b>bold<\/b>/);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  // A lone backtick between spaces is plain text to kramdown, so the spans after it pair differently; nothing may go live.
+  assert.doesNotMatch(html, /<svg\b/i);
+  assert.match(html, /&lt;script&gt;alert\(9\)&lt;\/script&gt;/);
   assert.match(html, /\{\{ site\.title \}\}/, "Liquid is shown, not run");
   assert.doesNotMatch(html, /<title>[^<]*SDLC[^<]*<\/title>/, "{{ site.title }} in the title was not evaluated");
   assert.match(html, /\{: onclick=(&quot;|")alert\(4\)(&quot;|")\}/, "an attribute list is shown as text");

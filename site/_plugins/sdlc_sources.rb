@@ -261,6 +261,44 @@ module SdlcSources
     flags
   end
 
+  # Splits a line into [prose, code span, prose, code span, ..., prose], pairing
+  # backticks the way kramdown does: a closing run is the next backtick run of the
+  # same length, a lone backtick with whitespace on both sides is plain text, and a
+  # backslash escapes one backtick. A different pairing would let a "<script>" that
+  # kramdown reads as plain text be treated here as code and left unescaped.
+  def split_code_spans(line)
+    pieces = []
+    buf = +""
+    pos = 0
+    while pos < line.length
+      m = line.match(/`+/, pos)
+      break if m.nil?
+      run = m[0]
+      start = m.begin(0)
+      after = start + run.length
+      if start > pos - 1 && start > 0 && line[start - 1] == "\\" && !(start > 1 && line[start - 2] == "\\")
+        buf << line[pos...(start + 1)]
+        pos = start + 1
+        next
+      end
+      lone_in_spaces = run.length == 1 && start > 0 && line[start - 1].match?(/\s/) && after < line.length && line[after].match?(/\s/)
+      close = lone_in_spaces ? nil : line.index(run, after)
+      if close.nil?
+        buf << line[pos...after]
+        pos = after
+        next
+      end
+      buf << line[pos...start]
+      pieces << buf
+      buf = +""
+      pieces << line[start...(close + run.length)]
+      pos = close + run.length
+    end
+    buf << line[pos..].to_s
+    pieces << buf
+    pieces
+  end
+
   # Source HTML must never reach the page: outside code, "<" that starts a tag,
   # comment or declaration is escaped so kramdown shows it as text. Autolinks
   # (<https://...>, <mailto:...>) are left alone.
@@ -271,7 +309,7 @@ module SdlcSources
     lines.each_with_index.map do |line, n|
       next line if fenced[n]
       # Odd-indexed pieces are inline code spans and are kept verbatim.
-      line.split(/(`+[^`\n]*?`+)/).each_with_index.map do |piece, i|
+      split_code_spans(line).each_with_index.map do |piece, i|
         next piece if i.odd?
         piece = piece.gsub(/<(?!(?:https?|mailto):[^\s>]*>)(?=[A-Za-z\/!?])/, "&lt;")
         # kramdown attribute lists ({: ...}, {:ref: ...}, {::ext}) could add
@@ -345,6 +383,17 @@ module SdlcSources
   def mark_external_links(html, label)
     cue = %(<span class="ext"><span aria-hidden="true">↗</span> #{CGI.escapeHTML(label)}</span>)
     html.gsub(%r{(<a\b[^>]*\shref="https://github\.com/[^"]*"[^>]*>)(.*?)</a>}m) { "#{Regexp.last_match(1)}#{Regexp.last_match(2)}#{cue}</a>" }
+  end
+
+  # Last line of defence for doc pages: whatever kramdown emitted, only the tags below
+  # (what Markdown renders to, plus code highlighting) stay tags; anything else, such as
+  # a stray <script>, is shown as text.
+  SAFE_TAGS = %w[a abbr blockquote br code dd del div dl dt em h1 h2 h3 h4 h5 h6 hr li ol p pre span strong sub sup
+                 table tbody td tfoot th thead tr ul].freeze
+  def escape_stray_tags(html)
+    html.gsub(%r{<(/?)([a-zA-Z][a-zA-Z0-9-]*)([^<>]*)>}) do |tag|
+      SAFE_TAGS.include?(Regexp.last_match(2).downcase) ? tag : tag.sub("<", "&lt;").sub(/>\z/, "&gt;")
+    end
   end
 
   # Code blocks and tables scroll sideways on narrow screens; a scrollable region
@@ -527,7 +576,7 @@ module SdlcSources
           d["md"], File.dirname(rel), site.config["repo_url"],
           header_offset: 0, mark_external: label, doc_map: doc_map, baseurl: site.config["baseurl"].to_s
         )
-        html = SdlcSources.plain_task_boxes(SdlcSources.focusable_scrollers(html))
+        html = SdlcSources.escape_stray_tags(SdlcSources.plain_task_boxes(SdlcSources.focusable_scrollers(html)))
         SdlcSources.fail!("#{rel}: a heading id clashes with the layout's id \"main\"") if html.match?(/\sid="main"/)
         page = Jekyll::PageWithoutAFile.new(site, site.source, d["route"].sub(%r{\A/}, "").chomp("/"), "index.html")
         page.content = html

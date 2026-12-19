@@ -43,11 +43,6 @@ test("AC-26: the generated body holds no live script, svg, img, iframe, form con
       bad.push(`${d.route}: <${m[1]} ... ${body.inner.slice(Math.max(0, m.index - 120), m.index + 80).replace(/\s+/g, " ")}`);
     }
   }
-  if (bad.length) {
-    const html = docBody(read(byRoute.get(baseUrl + "/docs/sdlc/site-visual-design/plan/").file)).inner;
-    const i = html.indexOf("docs.test</code>: the route set");
-    console.log("DEBUGHTML", i, JSON.stringify(html.slice(Math.max(0, i - 200), i + 3000)));
-  }
   assert.deepEqual(bad, []);
 });
 
