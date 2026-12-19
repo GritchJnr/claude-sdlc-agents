@@ -59,3 +59,17 @@ The script runs `gh` itself; a new ADR amends ADR 0014 for this one subcommand.
 
 **Should PRs also get the `epic:E-n` label?**
 Yes, label PRs too, both new ticket PRs and backfilled ones.
+
+## Round 4: the architect's open questions on the design (after G1)
+
+**Epic #96 (Site polish, created after #94): include in the backfill?**
+Include as E-6. It is backfilled with its tickets and docs, and paused until the backfill runs, like #62.
+
+**AC-22 expected E4-T5 `building`, but T-5 has since merged. Reword?**
+Yes: the check is "state as found at backfill time, with keys renamed and values unchanged".
+
+**Repos overriding the plan template with `### T-` headings would fail the plan guard after upgrading. How does 0.5.0 handle it?**
+Flag it in an "Upgrade notes" section of the release notes; keep the minor bump (0.5.0).
+
+**Shared `state` command with #62's T-6: output `{state, epicId, legacy}`, with T-6 reading `.state`?**
+Yes. Record it as a cross-run dependency; whichever builds first defines it and the other adapts.
