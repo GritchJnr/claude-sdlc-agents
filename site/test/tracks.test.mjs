@@ -108,7 +108,8 @@ test("AC-3: the Feature track's built phase steps equal the README phase table (
   const byPhase = new Map();
   for (const s of steps) {
     const e = byPhase.get(s.phase) ?? { skills: new Set(), gates: new Set() };
-    if (s.skill) e.skills.add(s.skill);
+    // A `kind: "skill"` step is a sub-skill the phase's own skill follows (triage in Setup), so it adds a gate but not a README skill.
+    if (s.skill && s.kind !== "skill") e.skills.add(s.skill);
     if (s.gate) e.gates.add(s.gate);
     byPhase.set(s.phase, e);
   }
