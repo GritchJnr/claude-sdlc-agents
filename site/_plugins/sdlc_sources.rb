@@ -31,7 +31,7 @@ module SdlcSources
   # (CI sets SITE_SOURCE_REF to github.sha). Anything else is refused, so it cannot reach an href.
   def source_ref
     ref = ENV.fetch("SITE_SOURCE_REF", "main")
-    fail!("SITE_SOURCE_REF must be 'main' or a 40-character lowercase hex commit id, got #{ref.inspect}") unless ref.match?(/\A(main|\h{40})\z/)
+    fail!("SITE_SOURCE_REF must be 'main' or a 40-character lowercase hex commit id, got #{ref.inspect}") unless ref.match?(/\A(main|[0-9a-f]{40})\z/)
     ref
   end
 
