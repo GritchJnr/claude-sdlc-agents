@@ -124,7 +124,14 @@ jobs:
         with:
           workingDirectory: site
           output: ${{ runner.temp }}/lychee-out.md
-          args: --config lychee.toml --root-dir "${{ github.workspace }}/site/_site" '_site/**/*.html'
+          # Links to this repo's own sources (blob/main) resolve to the checked-out files, so a PR that
+          # adds a doc page passes before the file exists on main; a missing file still fails.
+          # The fragment (#L10, heading anchors) is dropped: the file's existence is what is checked.
+          args: >-
+            --config lychee.toml
+            --root-dir "${{ github.workspace }}/site/_site"
+            --remap '^https://github\.com/GritchJnr/claude-sdlc-agents/blob/main/([^#]*)(#.*)?$ file://${{ github.workspace }}/$1'
+            '_site/**/*.html'
 
       - name: Lighthouse CI - mobile Accessibility and Performance >= 0.9 on every page (AC-15)
         id: lhci
