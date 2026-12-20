@@ -363,7 +363,7 @@ function pluginTemplatePath(pluginRoot, name) {
 
 // The declaration on line 1: <!-- sdlc:requires {json} -->. Returns the object, or undefined.
 export function parseRequires(text) {
-  const m = text.split("\n")[0].match(/^<!-- sdlc:requires (\{.*\}) -->$/);
+  const m = text.split(/\r?\n/)[0].match(/^<!-- sdlc:requires (\{.*\}) -->$/);
   if (!m) return undefined;
   try { return JSON.parse(m[1]); } catch { return undefined; }
 }
@@ -373,7 +373,7 @@ export function parseRequires(text) {
 export function checkHeadings(text, requires = {}) {
   const lines = [];
   let fence = false;
-  for (const line of text.split("\n")) {
+  for (const line of text.split(/\r?\n/)) {
     if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue; }
     if (!fence) lines.push(line);
   }
