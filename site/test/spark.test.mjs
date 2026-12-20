@@ -155,12 +155,14 @@ test("AC-28 (partial): the README Files line counts skills/*/ minus the orchestr
 
 test("AC-11: ## Hand off Park it dispatches the scribe docs-pr with branch, file, title, EPIC none and PUBLIC", () => {
   const s = section(spark(), "Hand off");
-  const park = s.split("\n").filter((l) => l.includes("**Park it**")).join("\n") + s.slice(s.indexOf("**Park it**"), s.indexOf("**Keep shaping**"));
-  for (const t of ["sdlc-scribe", "`docs-pr`", "`sdlc/ideas/<slug>`", "`docs/ideas/<slug>.md`", "`Idea: <title>`", "`EPIC: none`", "`PUBLIC: unconfirmed`", "`PUBLIC: confirmed`", "**Commit publicly**", "**Keep local**", "NOT DONE"]) {
+  const park = s.slice(s.indexOf("**Park it**"), s.indexOf("**Keep shaping**"));
+  for (const t of ["sdlc-scribe", "`docs-pr`", "`sdlc/ideas/<slug>`", "`docs/ideas/<slug>.md`", "`Idea: <title>`", "`EPIC: none`", "`PUBLIC: unconfirmed`", "`PUBLIC: confirmed`", "**Commit it publicly**", "**Keep it local**", "NOT DONE"]) {
     assert.ok(park.includes(t), `Park it lacks ${t}`);
   }
   assert.match(park, /draft/);
   assert.match(park, /[Nn]othing is committed/);
+  assert.doesNotMatch(spark(), /\bgh\b/, "spark names no gh command");
+  assert.match(park, /open for them to merge/, "the user merges the PR, no agent does");
 });
 
 test("AC-11: scribe docs-pr gains EPIC none and PUBLIC wording; the 7 operation names are unchanged", () => {
