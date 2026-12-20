@@ -30,6 +30,20 @@ attempt 2 (sonnet): <IF FAILED block>
 latest test output: <last ~40 lines>]
 ```
 
+## Research brief
+
+`sdlc-researcher` takes a shorter, run-independent brief. `RUN` and `FEATURE` appear only when a run exists. The caller writes `QUESTION` in generic terms with no repo, owner or person names.
+
+```
+PHASE: research
+REPO: <absolute path>
+[RUN / FEATURE: only inside a run]
+QUESTION: <one or two sentences, generic terms, no repo/owner/person names>
+SCOPE: repo | web | repo+web
+INPUTS:
+- <path> — <why>
+```
+
 ## Default models
 
 | Agent | Default | Why |
@@ -39,5 +53,6 @@ latest test output: <last ~40 lines>]
 | sdlc-reviewer | sonnet | Independent judgement on each PR |
 | sdlc-verifier | sonnet | Evidence needs judgement |
 | sdlc-scribe | haiku | Mechanical GitHub and paperwork |
+| sdlc-researcher | sonnet | Read-only prior-art and feasibility research |
 
 Override per agent in `config/sdlc.json` (plugin) or `.sdlc/config.json` (repo).

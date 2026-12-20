@@ -83,7 +83,7 @@ test("AC-2: only UC2 and UC3 are available, and every planned step in an availab
 
 test("AC-26: UC2 starts with the optional idea step (no phase, gate or planned flag)", () => {
   const uc2 = tracks.tracks.find((t) => t.id === "UC2");
-  assert.deepEqual(uc2.before[0], { id: "idea", label: "Idea (optional)", kind: "skill", skill: "sdlc-spark", template: "idea-brief" });
+  assert.deepEqual(uc2.before[0], { id: "idea", label: "Idea (optional)", kind: "skill", skill: "sdlc-spark", agents: ["sdlc-researcher"], template: "idea-brief" });
   for (const k of ["phase", "gate", "planned"]) assert.equal(k in uc2.before[0], false, k);
   assert.equal(uc2.before[1].id, "setup");
 });

@@ -4,7 +4,8 @@
     "sdlc-implementer": "sonnet",
     "sdlc-reviewer": "sonnet",
     "sdlc-verifier": "sonnet",
-    "sdlc-scribe": "haiku"
+    "sdlc-scribe": "haiku",
+    "sdlc-researcher": "sonnet"
   },
   "escalationModel": "opus",
   "escalateAfterFailures": 2,

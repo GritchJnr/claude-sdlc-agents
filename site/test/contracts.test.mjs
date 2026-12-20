@@ -15,7 +15,7 @@ const listFiles = (p) => {
 // triage and docs skills, the template catalogue and the new agents. Entries that
 // a later ticket creates are simply absent until then.
 const NEW_AGENTS = ["spec-reviewer", "quality-reviewer", "security-reviewer", "performance-reviewer",
-  "accessibility-reviewer", "data-reviewer", "tech-writer"].map((n) => `agents/sdlc-${n}.md`);
+  "accessibility-reviewer", "data-reviewer", "tech-writer", "researcher"].map((n) => `agents/sdlc-${n}.md`);
 const AC47_FILES = [
   "config/tracks.json", "config/tracks.schema.json", "config/sdlc.schema.json", "scripts/sdlc.mjs",
   "skills/sdlc-triage", "skills/sdlc-docs", "skills/sdlc-spark", "templates", ...NEW_AGENTS,
