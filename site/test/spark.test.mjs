@@ -62,7 +62,7 @@ test("AC-3: ## Clarify caps a round at 5 questions, prefers multiple choice, ski
   assert.match(s, /at most 5 questions per round/);
   assert.match(s, /multiple choice/);
   assert.match(s, /skip anything the idea or the repo already answers/);
-  assert.match(s, /"done"[^.]*## Write the brief/);
+  assert.match(s, /"done" at any point[^.]*## Write the brief/);
   assert.match(s, /Problem and Users/);
 });
 
@@ -85,7 +85,8 @@ test("AC-5: ## Challenge asks at least 3 challenges incl. do nothing and cheapes
   assert.ok(s.includes("what if we do nothing"));
   assert.ok(s.includes("what is the cheapest version"));
   assert.match(s, /response/);
-  assert.match(s, /unresolved[^.]*`## Open questions`/);
+  assert.match(s, /mark each challenge resolved[^.]*Resolved column/);
+  assert.match(s, /challenge marked `no`[^.]*`## Open questions`/);
 });
 
 test("AC-6 (partial): ## Research offers only Skip and writes the skipped line", () => {

@@ -25,7 +25,7 @@ The moves run in this order: Clarify, Research, Options, Challenge. The user may
 
 ## Clarify
 
-Ask what is unclear about the idea. Ask at most 5 questions per round, multiple choice where possible, and skip anything the idea or the repo already answers. When the user says "done", go straight to `## Write the brief`. Record the answers under Problem and Users in the draft.
+Ask what is unclear about the idea. Ask at most 5 questions per round, multiple choice where possible, and skip anything the idea or the repo already answers. When the user says "done" at any point, go straight to `## Write the brief`. Record the answers under Problem and Users in the draft.
 
 ## Research
 
@@ -37,7 +37,7 @@ Offer 2 to 4 ways to meet the need, each with its trade-offs and a rough size (S
 
 ## Challenge
 
-Challenge the chosen direction with at least 3 challenges, in plain words, including "what if we do nothing" and "what is the cheapest version". Ask the user to respond to each. Record each challenge and the user's response in the Challenges table. Copy every unresolved challenge into `## Open questions`.
+Challenge the chosen direction with at least 3 challenges, in plain words, including "what if we do nothing" and "what is the cheapest version". Ask the user to respond to each. Record each challenge and the user's response in the Challenges table, and mark each challenge resolved (`yes`) or not (`no`) in the Resolved column. Copy every challenge marked `no` into `## Open questions`.
 
 ## Write the brief
 
