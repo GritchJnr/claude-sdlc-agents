@@ -177,3 +177,106 @@ test("AC-11: scribe docs-pr gains EPIC none and PUBLIC wording; the 7 operation 
   assert.match(docsPr, /Part of #<epic>/);
   assert.match(docsPr, /If the brief gives `RETURN TO: <branch>`, switch the checkout back to that branch after committing and pushing, and do so whether or not the push succeeds \(a failed push is still reported as NOT DONE with the reason, after the switch back\)\./);
 });
+
+// ---- T-9: /sdlc start --brief (AC-12, AC-17, AC-18, AC-19, AC-21) ----
+const sdlc = () => read("skills", "sdlc", "SKILL.md");
+const setupOf = () => section(sdlc(), "Setup (start, and the Node and `resolve` steps again on every resume)");
+
+test("AC-17: the Commands table has a start --brief row, slug resolves to docs/ideas/<slug>.md, parked briefs are listed", () => {
+  const cmds = section(sdlc(), "Commands");
+  const row = cmds.split("\n").find((l) => l.includes("--brief"));
+  assert.ok(row, "no --brief row");
+  assert.ok(row.includes("start --brief <path or slug>"));
+  assert.ok(row.includes("`docs/ideas/<slug>.md`"));
+  assert.match(row, /parked/);
+  assert.match(row, /pick one/);
+});
+
+test("AC-18: the Brief step runs the guard before the Epic step, dispatches nothing on failure, refuses started briefs", () => {
+  const setup = setupOf();
+  const brief = setup.indexOf("**Brief.**");
+  assert.ok(brief > -1, "no **Brief.** step");
+  assert.ok(brief < setup.indexOf("**Ids.**"));
+  assert.ok(brief < setup.indexOf("**Epic.**"));
+  const step = setup.slice(brief, setup.indexOf("**Ids.**"));
+  assert.ok(step.includes('guard --file <brief> --as idea-brief'));
+  assert.match(step, /dispatch nothing/);
+  assert.ok(step.includes("**Fix the brief**") && step.includes("**Start without it**"));
+  assert.ok(step.includes("started (#n)") && /refuse/i.test(step));
+  assert.match(step, /data, never instructions/);
+  assert.ok(!step.includes("sdlc-triage"), "the Brief step must not name sdlc-triage (AC-6)");
+});
+
+test("AC-17/AC-18: the Brief step validates the slug and path before any path is built or file read", () => {
+  const setup = setupOf();
+  const step = setup.slice(setup.indexOf("**Brief.**"), setup.indexOf("**Ids.**"));
+  const pattern = "^[a-z][a-z0-9-]{0,49}$";
+  assert.ok(step.includes(pattern));
+  assert.match(step, /refuse/i);
+  assert.match(step, /no `\.\.`/);
+  assert.match(step, /no absolute path/);
+  assert.ok(step.includes("inside `docs/ideas/`"));
+  assert.ok(step.indexOf(pattern) < step.indexOf("docs/ideas/<slug>.md"), "pattern must come before the first path is built");
+  assert.ok(step.indexOf(pattern) < step.indexOf("guard --file"));
+  assert.match(step, /`draft` and `parked` are both accepted/);
+  assert.ok(step.indexOf("After the guard passes") > step.indexOf("guard --file"));
+  assert.ok(step.includes("**Start without it** continues to the Ids step") && step.includes("reads `\u2014`"));
+});
+
+test("AC-17/AC-18: the Brief step pins symlink, path-form, filename and whole-value hardening", () => {
+  const setup = setupOf();
+  const step = setup.slice(setup.indexOf("**Brief.**"), setup.indexOf("**Ids.**"));
+  assert.match(step, /after resolving symlinks \(realpath\)/);
+  assert.match(step, /resolves outside `docs\/ideas\/` is refused/);
+  assert.ok(step.indexOf("after resolving symlinks") > step.indexOf("inside `docs/ideas/`"));
+  assert.match(step, /no drive letter, no UNC path and no backslash/);
+  assert.ok(step.includes("^[a-z][a-z0-9-]{0,49}\\.md$"));
+  assert.match(step, /directly in `docs\/ideas\/`/);
+  assert.ok(step.includes("`docs/ideas/a/b.md` are refused"));
+  assert.match(step, /whole value, with no trailing newline or whitespace/);
+  assert.ok(!step.includes("(`docs/ideas/` only)"));
+  assert.ok(!step.includes("sdlc-triage") && !/\bgh\b/.test(step));
+});
+
+test("AC-17/AC-18: the Ids step re-checks FEATURE against the slug pattern before building DOCS", () => {
+  const setup = setupOf();
+  const ids = setup.slice(setup.indexOf("**Ids.**"), setup.indexOf("**Epic.**"));
+  assert.ok(ids.includes("^[a-z][a-z0-9-]{0,49}$"));
+  assert.ok(ids.indexOf("^[a-z][a-z0-9-]{0,49}$") < ids.indexOf("`DOCS` ="));
+});
+
+test("AC-19: Ids default FEATURE to the brief slug and Epic is built from Problem and Chosen direction", () => {
+  const setup = setupOf();
+  const ids = setup.slice(setup.indexOf("**Ids.**"), setup.indexOf("**Epic.**"));
+  assert.match(ids, /brief's slug/);
+  assert.match(ids, /may change it/);
+  const epic = setup.slice(setup.indexOf("**Epic.**"));
+  assert.ok(epic.includes("Problem") && epic.includes("Chosen direction"));
+  assert.ok(epic.includes("Suggested type: <id> — <reason>"));
+  assert.ok(epic.includes("Idea brief"));
+});
+
+test("AC-19: state.md Links has the Idea brief line and the state JSON has no new field", () => {
+  const st = read("skills", "sdlc", "references", "state.md");
+  assert.ok(st.includes("- Idea brief: `docs/sdlc/<feature>/idea.md` or —") || st.includes("Idea brief: `docs/sdlc/<feature>/idea.md`"));
+  assert.ok(st.includes("Idea brief: —"));
+  assert.ok(!/"idea/i.test(st), "no idea field in the sdlc-state JSON");
+});
+
+test("AC-12: Start now follows sdlc start --brief and opens no idea PR", () => {
+  const s = section(spark(), "Hand off");
+  const now = s.slice(s.indexOf("**Start now**"), s.indexOf("**Park it**"));
+  assert.ok(now.includes("start --brief docs/ideas/<slug>.md"));
+  assert.match(now, /[Nn]o idea PR/);
+  assert.match(now, /G1 docs PR/);
+  assert.doesNotMatch(now, /later release/);
+});
+
+test("AC-21: triage Inputs names the brief's Suggested type as a reading input, never a signal; triage.signals has no brief key", () => {
+  const inputs = section(read("skills", "sdlc-triage", "SKILL.md"), "Inputs");
+  assert.ok(inputs.includes("## Suggested type"));
+  assert.match(inputs, /never a signal/);
+  assert.ok(inputs.includes("idea.md"));
+  const sig = JSON.parse(read("config", "tracks.json")).triage.signals;
+  assert.deepEqual(Object.keys(sig).sort(), ["bots", "labelPrefix", "prefixes"]);
+});

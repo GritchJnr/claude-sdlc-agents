@@ -22,7 +22,7 @@ Collect these from the request and the repo, and write them to `$TMPDIR/sdlc-$RU
 | `request` | the user's words, unchanged |
 | `labels` | the labels on the ticket or issue, if the request is one |
 | `author` | the ticket or PR author, if any (bot authors are a signal) |
-| `modelType` | your reading of the request: one type id from the resolved `types` |
+| `modelType` | your reading of the request: one type id from the resolved `types`. When the run has `DOCS/idea.md`, its `## Suggested type` is one input to this reading; it is never a signal and cannot raise the confidence |
 | `facts` | `newDependency`, `dataMigration`, `authChange`, `publicInterface`, each `true` or `false`, from what the request asks for |
 | `estimatedSize` | `S`, `M`, `L` or `XL` |
 | `estimatedPaths` | the files or folders the work probably touches, as repo-relative paths |

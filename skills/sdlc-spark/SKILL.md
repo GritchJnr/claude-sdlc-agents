@@ -53,6 +53,6 @@ If it exits non-zero, show each error line, fix the brief and run it again befor
 
 Ask: "Start an SDLC run from this?" with exactly these options:
 
-- **Start now**: tell the user the brief is saved at `docs/ideas/<slug>.md` as `draft`, and that starting the run from it comes in a later release.
+- **Start now**: follow the `sdlc` skill's `start --brief docs/ideas/<slug>.md`. No idea PR is opened: the brief reaches GitHub in the run's G1 docs PR.
 - **Park it**: dispatch `sdlc-scribe` (model from `config.models`) with the `docs-pr` operation and these fields: `BRANCH` `sdlc/ideas/<slug>`, `FILES` `docs/ideas/<slug>.md` only, `TITLE` `Idea: <title>`, `EPIC: none`, `PUBLIC: unconfirmed`, `RETURN TO` the branch the user is on (read it from the checkout with plain git). Set the brief's `Status:` to `parked` first and update `Updated`. If the scribe returns `NOT DONE: repo is public, needs the user's confirmation`, ask: **Commit it publicly** or **Keep it local**. On **Commit it publicly**, dispatch the scribe once more with `PUBLIC: confirmed` (with the same `RETURN TO`). On **Keep it local**, set `Status:` back to `draft`; nothing is committed. When the scribe returns the PR url, tell the user the brief is committed to `sdlc/ideas/<slug>` and the PR is open for them to merge; the scribe returns the checkout to the branch the user was on, so the committed brief is no longer in the working tree on that branch until the PR merges and the user pulls. Parking again reuses the same branch and PR.
 - **Keep shaping**: go back to the move the user names.
