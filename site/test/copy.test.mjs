@@ -9,7 +9,7 @@ import { listPages, read, repoRoot, siteDir, outDir, pageSegments, pageText, mis
 import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX, DOC_ROUTE_PREFIX, BASELINE_HEAD_FILE, BASELINE_ADDED_KEYS, BASELINE_REWORDED } from "./copy-page-map.mjs";
 import { blobToRoute, withoutDocBody, docBody } from "./doc-routes.mjs";
 
-// AC-21 / NFR-7 (ADR 0012). Baseline = the v0.3.0 templates rebuilt on current sources,
+// AC-21 / NFR-7 (ADR 0028; 0012 is superseded). Baseline = the v0.3.0 templates rebuilt on current sources,
 // in a temp dir at test time. No snapshot of v0.3.0 text is committed.
 // (a) every v0.3.0 sentence is still on the mapped new page(s), word for word.
 // (b) every other visible string is in copy.yml, is walkthrough data (plan D-1), or is

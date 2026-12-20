@@ -1,6 +1,6 @@
 # 0012. Keep new copy in `site/_data/copy.yml` and check old copy against v0.3.0 templates rebuilt on current sources
 
-Date: 2026-12-17 · Status: Proposed · Feature: site-visual-design
+Date: 2026-12-17 · Status: Superseded by [0028](0028-allow-named-rewordings-of-v030-baseline-sentences.md) · Feature: site-visual-design
 
 ## Context
 AC-21(a): every sentence of visible text on every v0.3.0 page must still appear, word for word, on the matching page of the new build. AC-21(b): new visible text is limited to the built-by statement, run titles, one intro sentence per run, and UI labels of ≤ 4 words, all in one data file. Content is generated from repo sources (README, agents, skills), which may change for good reasons after v0.3.0, and the check must not flag those changes. `duplicates.test` (pages-showcase AC-11) fails if any tracked file under `site/` holds a ≥ 80-character paragraph copied from those sources, so a committed snapshot of v0.3.0 page text is not allowed.

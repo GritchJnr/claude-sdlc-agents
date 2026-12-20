@@ -1,6 +1,6 @@
 # Design: sdlc-spark, an idea-shaping skill before /sdlc start
 
-Spec: `spec.md` · ADRs: [0025](../../adr/0025-idea-brief-file-and-status-line.md), [0026](../../adr/0026-park-ideas-through-scribe-docs-pr.md), [0027](../../adr/0027-read-only-researcher-with-tool-allowlist.md) · Epic: #116
+Spec: `spec.md` · ADRs: [0025](../../adr/0025-idea-brief-file-and-status-line.md), [0026](../../adr/0026-park-ideas-through-scribe-docs-pr.md), [0027](../../adr/0027-read-only-researcher-with-tool-allowlist.md), [0028](../../adr/0028-allow-named-rewordings-of-v030-baseline-sentences.md) · Epic: #116
 
 ## Overview
 Add one skill (`sdlc-spark`), one agent (`sdlc-researcher`) and one catalogue template (`idea-brief`), and change three existing skills (`sdlc`, `sdlc-requirements`, `sdlc-triage`) and the scribe's `docs-pr` wording. Spark runs in the main session and writes `docs/ideas/<slug>.md`. A brief's lifecycle is one `Status:` line in the file (ADR 0025). Parking goes through the existing `docs-pr` with a public-repo stop (ADR 0026). Research goes to a read-only agent with a tool allowlist (ADR 0027). Everything is Markdown, JSON and tests, plus a small CRLF fix in `sdlc.mjs` that the guard needs on Windows (AC-34). No new dependency, no new workflow.
@@ -209,6 +209,7 @@ No auth, secrets or data store changes. Researcher web tools are subject to the 
 | [0025](../../adr/0025-idea-brief-file-and-status-line.md) | One brief file per idea; a `Status:` line drives draft → parked → started; the template declares a `Status: ` prefix so `guard` checks it; no new script command |
 | [0026](../../adr/0026-park-ideas-through-scribe-docs-pr.md) | Park through `docs-pr` with `EPIC: none` and a `PUBLIC: unconfirmed` stop; Keep local returns the brief to `draft` |
 | [0027](../../adr/0027-read-only-researcher-with-tool-allowlist.md) | Researcher is read-only by `tools` allowlist plus Limits; research brief is run-independent |
+| [0028](../../adr/0028-allow-named-rewordings-of-v030-baseline-sentences.md) | Keep the v0.3.0 copy baseline, with a named map of allowed rewordings (`BASELINE_REWORDED`); supersedes ADR 0012 |
 
 ## Alternatives considered
 - **A `/sdlc spark` command inside the orchestrator skill.** Rejected: the user asked for a skill, and the orchestrator is already long. A separate skill is also callable with no run.

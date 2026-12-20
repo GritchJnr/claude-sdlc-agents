@@ -34,7 +34,7 @@ export const BASELINE_FILL = {
 export const BASELINE_HEAD_FILE = { "_data/walkthrough.yml": "_data/walkthrough/pages-showcase.yml" };
 export const BASELINE_ADDED_KEYS = { top: ["feature", "epic"], artefacts: ["gate"] };
 
-// The ONE named exception to AC-21(a) "every v0.3.0 sentence is still on its page word for word".
+// The ONE named exception to AC-21(a) (ADR 0028, which supersedes ADR 0012): "every v0.3.0 sentence is still on its page word for word".
 // Maps an exact v0.3.0 sentence to its exact replacement. Reason: the home page's Agents line said "the five
 // specialists"; the brainstorm-agent feature (epic #116) added a sixth agent, sdlc-researcher, so the count
 // must not be hard-coded. Empty otherwise on purpose; keep it minimal. Each entry needs a reason here.
