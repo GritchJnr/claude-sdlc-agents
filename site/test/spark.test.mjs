@@ -280,3 +280,73 @@ test("AC-21: triage Inputs names the brief's Suggested type as a reading input, 
   const sig = JSON.parse(read("config", "tracks.json")).triage.signals;
   assert.deepEqual(Object.keys(sig).sort(), ["bots", "labelPrefix", "prefixes"]);
 });
+
+// ---- T-10: Move brief and gap-only interview (AC-20, AC-22 to AC-25) ----
+const reqs = () => read("skills", "sdlc-requirements", "SKILL.md");
+const reqStep = (n) => {
+  const m = reqs().match(new RegExp(`^## ${n}\\. [^\\n]*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"));
+  return m ? m[0] : null;
+};
+
+test("AC-20: the Move brief step sits after Epic and before Triage, with git mv, git add and the status", () => {
+  const setup = setupOf();
+  const move = setup.indexOf("**Move brief.**");
+  assert.ok(move > -1, "no **Move brief.** step");
+  assert.ok(setup.indexOf("**Epic.**") < move);
+  assert.ok(move < setup.indexOf("**Triage.**"));
+  assert.ok(move < setup.indexOf("sdlc-triage"));
+  const step = setup.slice(move, setup.indexOf("**Triage.**"));
+  assert.ok(step.includes("git mv docs/ideas/<slug>.md DOCS/idea.md"));
+  assert.ok(step.includes("git add DOCS/idea.md"));
+  assert.match(step, /tracked/);
+  assert.match(step, /untracked/);
+  assert.ok(step.includes("started (#<epic>)"));
+  assert.match(step, /G1 docs PR/);
+  assert.ok(step.includes("mkdir -p DOCS"));
+  assert.ok(step.indexOf("mkdir -p DOCS") < step.indexOf("git mv"));
+  assert.match(step, /whatever the brief's slug/);
+  const tracked = step.slice(step.indexOf("git mv"), step.indexOf("untracked"));
+  assert.ok(tracked.indexOf("started (#<epic>)") < tracked.indexOf("git add DOCS/idea.md"));
+  const untracked = step.slice(step.indexOf("untracked"));
+  assert.ok(untracked.indexOf("started (#<epic>)") < untracked.indexOf("git add DOCS/idea.md"));
+});
+
+test("AC-20: requirements step 4 lists idea.md among the docs PR files and the deletion of the tracked brief", () => {
+  const s = reqStep(4);
+  assert.ok(s.includes("idea.md"));
+  assert.ok(s.includes("docs/ideas/<slug>.md"));
+  assert.match(s, /delet/);
+});
+
+test("AC-22: requirements step 1 maps the 5 interview questions to brief headings or none, and skips with one line", () => {
+  const s = reqStep(1);
+  const rows = s.split("\n").filter((l) => /^\|/.test(l) && !/^\|[-| ]+\|$/.test(l)).slice(1);
+  assert.equal(rows.length, 5);
+  for (const r of rows) assert.ok(/`## [A-Za-z ]+`/.test(r) || /\bnone\b/.test(r), r);
+  assert.match(s, /skipped/);
+  assert.match(s, /one line/);
+});
+
+test("AC-23: the interview records brief-sourced answers verbatim with a Source line", () => {
+  const s = reqStep(1);
+  assert.ok(s.includes("Source: idea brief (docs/sdlc/<feature>/idea.md)"));
+  assert.match(s, /verbatim/);
+  assert.match(s, /list each brief-answered question with the heading that answered it/);
+});
+
+test("AC-24: the architect gets DOCS/idea.md and the G1 summary says how many questions the brief answered", () => {
+  const s2 = reqStep(2);
+  assert.ok(s2.includes("DOCS/idea.md"));
+  assert.ok(reqStep(4).includes("The brief answered N of 5 interview questions."));
+  const s1 = reqStep(1);
+  assert.match(s1, /An interview answer wins over the brief\./);
+  assert.match(s1, /record the conflict in the spec's Open questions/);
+});
+
+test("AC-25: the no-brief interview text is unchanged", () => {
+  const s = reqStep(1);
+  assert.ok(s.includes("**at most two rounds**"));
+  assert.ok(s.includes("3–5 questions per round"));
+  assert.ok(s.includes("Skip anything already answered by the idea or the repo."));
+  for (const q of ["Who uses it and what problem does it solve for them?", "How will we know it works"]) assert.ok(s.includes(q));
+});
