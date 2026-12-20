@@ -162,6 +162,9 @@ test("AC-11: ## Hand off Park it dispatches the scribe docs-pr with branch, file
   assert.match(park, /draft/);
   assert.match(park, /[Nn]othing is committed/);
   assert.doesNotMatch(spark(), /\bgh\b/, "spark names no gh command");
+  assert.ok(park.includes("`RETURN TO`"), "Park it passes RETURN TO");
+  assert.match(park, /RETURN TO.{0,40}branch the user is on/);
+  assert.match(park, /no longer in the working tree on that branch until the PR merges/);
   assert.match(park, /open for them to merge/, "the user merges the PR, no agent does");
 });
 
@@ -172,4 +175,5 @@ test("AC-11: scribe docs-pr gains EPIC none and PUBLIC wording; the 7 operation 
   const docsPr = scribe.split("\n").find((l) => l.startsWith("**docs-pr**"));
   for (const t of ["EPIC: none", "PUBLIC: unconfirmed", "PUBLIC: confirmed", "NOT DONE: repo is public, needs the user's confirmation"]) assert.ok(docsPr.includes(t), `docs-pr lacks ${t}`);
   assert.match(docsPr, /Part of #<epic>/);
+  assert.match(docsPr, /If the brief gives `RETURN TO: <branch>`, switch the checkout back to that branch after committing and pushing\./);
 });
