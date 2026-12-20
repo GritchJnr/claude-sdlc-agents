@@ -33,11 +33,11 @@ Offer one choice: **Skip**. Record `Prior art: skipped by user` under `## Prior 
 
 ## Options
 
-Offer two to four ways to meet the need, each with its trade-offs and a rough size (S, M or L). Ask the user to pick one. Record every option shown in the Options table and mark the chosen one.
+Offer 2 to 4 ways to meet the need, each with its trade-offs and a rough size (S, M or L). Ask the user to pick one, to merge two or more (record as `merged: A + C`), or to reject all, which goes back to `## Clarify`. Every option shown is recorded in the Options table, and you mark the chosen one.
 
 ## Challenge
 
-Challenge the chosen option once, in plain words, including "what if we do nothing". Record each challenge and the user's response in the Challenges table.
+Challenge the chosen direction with at least 3 challenges, in plain words, including "what if we do nothing" and "what is the cheapest version". Ask the user to respond to each. Record each challenge and the user's response in the Challenges table. Copy every unresolved challenge into `## Open questions`.
 
 ## Write the brief
 
