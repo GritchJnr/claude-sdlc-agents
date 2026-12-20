@@ -18,7 +18,7 @@ const NEW_AGENTS = ["spec-reviewer", "quality-reviewer", "security-reviewer", "p
   "accessibility-reviewer", "data-reviewer", "tech-writer"].map((n) => `agents/sdlc-${n}.md`);
 const AC47_FILES = [
   "config/tracks.json", "config/tracks.schema.json", "config/sdlc.schema.json", "scripts/sdlc.mjs",
-  "skills/sdlc-triage", "skills/sdlc-docs", "templates", ...NEW_AGENTS,
+  "skills/sdlc-triage", "skills/sdlc-docs", "skills/sdlc-spark", "templates", ...NEW_AGENTS,
 ].flatMap((p) => listFiles(join(repoRoot, p)));
 
 const TOKENS = [
@@ -34,6 +34,11 @@ test("AC-47: the file set is not empty and includes the T-1 files", () => {
   for (const f of ["config/tracks.json", "config/tracks.schema.json", "config/sdlc.schema.json", "scripts/sdlc.mjs"]) {
     assert.ok(rel.includes(f), `${f} missing from the AC-47 file set`);
   }
+});
+
+test("AC-30: the AC-47 file set includes the spark skill and the idea-brief template", () => {
+  const rel = AC47_FILES.map((f) => relative(repoRoot, f).replace(/\\/g, "/"));
+  for (const f of ["skills/sdlc-spark/SKILL.md", "templates/idea-brief.md"]) assert.ok(rel.includes(f), `${f} missing from the AC-47 file set`);
 });
 
 test("AC-47: no tracker-specific token in tracks, schemas, script, triage, docs, templates or new agents", () => {

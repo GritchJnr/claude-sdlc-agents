@@ -4,7 +4,7 @@
     { "id": "UC1", "name": "New solution", "status": "planned", "plannedRun": 2,
       "before": ["Vision", "Roadmap", "Tech ADRs", "Features in roadmap order"], "after": ["Roadmap updated"] },
     { "id": "UC2", "name": "Feature", "status": "available",
-      "before": ["Setup", "Triage", "Requirements", "Design", "ADR compliance table (run 2)", "Plan"],
+      "before": ["Idea (optional)", "Setup", "Triage", "Requirements", "Design", "ADR compliance table (run 2)", "Plan"],
       "after": ["Docs", "Release", "Operate", "Sign-off", "Retro"] },
     { "id": "UC3", "name": "Enhancement", "status": "available",
       "before": ["Triage", "Ticket ACs", "Design check"], "after": ["Docs", "Batched release", "Light sign-off"] },

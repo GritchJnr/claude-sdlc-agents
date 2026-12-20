@@ -1,0 +1,105 @@
+// brainstorm-agent T-1: file contracts for the sdlc-spark skill and the idea-brief template.
+// Later tickets append the researcher, briefs, /sdlc, requirements, triage and CHANGELOG contracts.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { repoRoot } from "./sources.mjs";
+
+const read = (...p) => readFileSync(join(repoRoot, ...p), "utf8").replace(/\r\n/g, "\n");
+const section = (md, heading) => {
+  const m = md.match(new RegExp(`^## ${heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"));
+  return m ? m[1] : null;
+};
+const cli = (...args) => spawnSync(process.execPath, [join(repoRoot, "scripts", "sdlc.mjs"), ...args], { encoding: "utf8" });
+const fixture = (name) => join(import.meta.dirname, "fixtures", "sdlc", "idea-brief", `${name}.md`);
+const spark = () => read("skills", "sdlc-spark", "SKILL.md");
+const typeIds = () => Object.keys(JSON.parse(read("config", "tracks.json")).types);
+const mentionsType = (text) => typeIds().filter((id) => new RegExp(`(^|[^a-z-])${id}([^a-z-]|$)`, "i").test(text));
+
+test("AC-1: sdlc-spark front matter names the skill, three trigger phrases and `/sdlc start`", () => {
+  const s = spark();
+  const fm = s.match(/^---\n([\s\S]*?)\n---/)[1];
+  assert.match(fm, /^name: sdlc-spark$/m);
+  const desc = fm.match(/^description: (.*)$/m)[1];
+  for (const p of ["half-formed idea", "shape an idea", "bounce ideas"]) assert.ok(desc.includes(p), `description lacks "${p}"`);
+  assert.match(desc, /before `\/sdlc start`/);
+});
+
+test("AC-1: the 7 sections exist in order", () => {
+  const heads = [...spark().matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(heads, ["Start", "Clarify", "Research", "Options", "Challenge", "Write the brief", "Hand off"]);
+});
+
+test("AC-2: ## Start lists draft and parked briefs, offers two choices, refuses started briefs, checks the slug", () => {
+  const s = section(spark(), "Start");
+  for (const t of ["docs/ideas/*.md", "`draft`", "`parked`", "**Continue one**", "**New idea**", "`started (#n)`", "^[a-z][a-z0-9-]{0,49}$"]) {
+    assert.ok(s.includes(t), `## Start lacks ${t}`);
+  }
+  assert.match(s, /already exists[^.]*continue it[^.]*another slug/);
+});
+
+test("AC-6 (partial): ## Research offers only Skip and writes the skipped line", () => {
+  const s = section(spark(), "Research");
+  assert.ok(s.includes("**Skip**"));
+  assert.ok(s.includes("Prior art: skipped by user"));
+});
+
+test("AC-8: ## Write the brief runs the guard with --file and --as idea-brief", () => {
+  const s = section(spark(), "Write the brief");
+  assert.ok(s.includes("guard --file docs/ideas/<slug>.md --as idea-brief"));
+  assert.ok(s.includes("--file") && s.includes("--as idea-brief"));
+});
+
+test("AC-9: no type id in the template's Suggested type or in spark's Write the brief; spark names tracks.json", () => {
+  assert.ok(typeIds().length >= 8);
+  const tpl = section(read("templates", "idea-brief.md"), "Suggested type");
+  assert.ok(tpl, "template has no ## Suggested type");
+  assert.deepEqual(mentionsType(tpl), []);
+  const w = section(spark(), "Write the brief");
+  assert.deepEqual(mentionsType(w), []);
+  assert.ok(w.includes("tracks.json"));
+  assert.deepEqual(mentionsType("a hotfix or a spike"), ["hotfix", "spike"]);
+});
+
+test("AC-10: ## Hand off asks the question with exactly the 3 bold options", () => {
+  const s = section(spark(), "Hand off");
+  assert.ok(s.includes("Start an SDLC run from this?"));
+  assert.deepEqual([...s.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]), ["Start now", "Park it", "Keep shaping"]);
+  assert.ok(s.includes("`docs/ideas/<slug>.md`") && s.includes("`draft`"));
+});
+
+test("AC-30 (partial): spark names no gh command", () => {
+  assert.doesNotMatch(spark(), /\bgh /);
+});
+
+test("AC-8: guard on the valid fixture exits 0", () => {
+  const r = cli("guard", "--file", fixture("valid"), "--as", "idea-brief");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).ok, true);
+});
+
+test("AC-8: guard on a brief with no ## Chosen direction exits 1 and names it", () => {
+  const r = cli("guard", "--file", fixture("no-chosen-direction"), "--as", "idea-brief");
+  assert.equal(r.status, 1);
+  assert.ok(r.stderr.includes("## Chosen direction"), r.stderr);
+});
+
+test("AC-7: guard on a brief with no Status line exits 1 (D-6)", () => {
+  const r = cli("guard", "--file", fixture("no-status"), "--as", "idea-brief");
+  assert.equal(r.status, 1);
+  assert.ok(r.stderr.includes("Status: "), r.stderr);
+});
+
+test("AC-28 (partial): the README Mermaid block has the spark nodes and ids avoid P<N> and G<n>", () => {
+  const block = read("README.md").match(/```mermaid\n([\s\S]*?)```/)[1];
+  for (const t of ["sdlc-spark", "docs/ideas/", "SPK", "IDB"]) assert.ok(block.includes(t), `Mermaid lacks ${t}`);
+  for (const id of ["SPK", "IDB"]) assert.doesNotMatch(id, /^[PG]\d+$/);
+});
+
+test("AC-28 (partial): the README Files line counts skills/*/ minus the orchestrator", async () => {
+  const { readdirSync } = await import("node:fs");
+  const n = readdirSync(join(repoRoot, "skills"), { withFileTypes: true }).filter((d) => d.isDirectory()).length - 1;
+  assert.ok(read("README.md").includes(`orchestrator + ${n} skills`), `README Files line should say orchestrator + ${n} skills`);
+});

@@ -393,6 +393,11 @@ test("AC-4: /pipeline/ diagram SVG is rendered and non-empty (render guard)", ()
   assert.ok(text.length >= 5, "SVG has no node labels");
 });
 
+test("AC-29: the /pipeline/ diagram SVG contains the sdlc-spark node", () => {
+  const svg = diagramSvg(pipelineMain);
+  assert.ok(svg && svg[1].includes("sdlc-spark"), "no sdlc-spark text in the /pipeline/ SVG");
+});
+
 test("AC-1: every route in the design Interfaces table is built", async () => {
   const { readdirSync, existsSync } = await import("node:fs");
   const { outDir, repoRoot } = await import("./helpers.mjs");

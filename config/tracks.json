@@ -298,6 +298,13 @@
       ],
       "before": [
         {
+          "id": "idea",
+          "label": "Idea (optional)",
+          "kind": "skill",
+          "skill": "sdlc-spark",
+          "template": "idea-brief"
+        },
+        {
           "id": "setup",
           "label": "Setup",
           "kind": "phase",

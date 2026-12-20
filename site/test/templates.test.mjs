@@ -58,6 +58,12 @@ test("AC-20: each declaration matches the design table", () => {
   for (const [n, want] of Object.entries(expected)) assert.deepEqual(parseRequires(read(tplDir, `${n}.md`)), want, n);
 });
 
+test("AC-7: idea-brief line 3 is the status line and the template is at most 60 lines", () => {
+  const lines = read(tplDir, "idea-brief.md").replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n");
+  assert.equal(lines[2], "Status: draft \u00b7 Slug: <slug> \u00b7 Updated: <YYYY-MM-DD>");
+  assert.ok(lines.length <= 60, `${lines.length} lines`);
+});
+
 test("AC-32: pr-body requires a Documentation impact section", () => {
   assert.ok(parseRequires(read(tplDir, "pr-body.md")).headings.includes("## Documentation impact"));
 });
