@@ -15,6 +15,9 @@ const section = (md, heading) => {
 const tableRows = (text) => text.split("\n").filter((l) => l.startsWith("|")).slice(2)
   .map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
 
+// Skills that no track step needs to name: the orchestrator is run directly. AC-27 pins this list.
+const ORPHAN_SKILL_EXEMPT = ["sdlc"];
+
 // All checks over a plugin root. Returns a list of problems, empty when wired.
 function wiringProblems(root) {
   const problems = [];
@@ -38,7 +41,7 @@ function wiringProblems(root) {
   const usedAgents = new Set(steps.flatMap(({ s }) => s.agents ?? []));
   const usedSkills = new Set(steps.map(({ s }) => s.skill).filter(Boolean));
   for (const a of agents) if (!usedAgents.has(a)) problems.push(`orphan agent: ${a}`);
-  for (const k of skills) if (k !== "sdlc" && !usedSkills.has(k)) problems.push(`orphan skill: ${k}`);
+  for (const k of skills) if (!ORPHAN_SKILL_EXEMPT.includes(k) && !usedSkills.has(k)) problems.push(`orphan skill: ${k}`);
 
   // NFR-7: every template is used by an available track or a live step.
   const usedTemplates = new Set([
@@ -72,6 +75,15 @@ function wiringProblems(root) {
   }
   const skillRows = tableRows(section(readme, "Skills")).map((r) => r[0].replace(/`/g, "")).sort();
   if (JSON.stringify(skillRows) !== JSON.stringify(skills)) problems.push(`README Skills rows [${skillRows}] differ from skills/*/ [${skills}]`);
+
+  // AC-28: README Files counts match the files on disk (skills count excludes the orchestrator).
+  const files = section(readme, "Files");
+  const agentCount = files.match(/^agents\/\s+(\d+) agent definitions/m);
+  const skillCount = files.match(/^skills\/\s+orchestrator \+ (\d+) skills/m);
+  if (!agentCount) problems.push("README Files has no 'agents/ <N> agent definitions' line");
+  else if (Number(agentCount[1]) !== agents.length) problems.push(`README Files agent count is ${agentCount[1]}, agents/*.md has ${agents.length}`);
+  if (!skillCount) problems.push("README Files has no 'skills/ orchestrator + <N> skills' line");
+  else if (Number(skillCount[1]) !== skills.length - ORPHAN_SKILL_EXEMPT.length) problems.push(`README Files skill count is ${skillCount[1]}, skills/*/ has ${skills.length - ORPHAN_SKILL_EXEMPT.length} besides the orchestrator`);
   return problems;
 }
 
@@ -149,6 +161,31 @@ test("AC-40: a README agent row with the wrong model, and a missing skill row, f
     const problems = wiringProblems(dir);
     assert.ok(problems.some((p) => p.includes("README model for sdlc-scribe")));
     assert.ok(problems.some((p) => p.includes("README Skills rows")));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("AC-27: the orphan-skill exemption is exactly the orchestrator", () => {
+  assert.deepEqual(ORPHAN_SKILL_EXEMPT, ["sdlc"]);
+});
+
+test("AC-28: an extra agent or skill in a copy fails the README Files count", () => {
+  const dir = copyPlugin();
+  try {
+    assert.deepEqual(wiringProblems(dir).filter((p) => p.startsWith("README Files")), []);
+    writeFileSync(join(dir, "agents", "sdlc-zz-probe.md"), "---\nname: sdlc-zz-probe\n---\nProbe.\n");
+    assert.ok(wiringProblems(dir).some((p) => p.startsWith("README Files agent count")));
+    mkdirSync(join(dir, "skills", "sdlc-zz-probe"));
+    writeFileSync(join(dir, "skills", "sdlc-zz-probe", "SKILL.md"), "---\nname: sdlc-zz-probe\n---\n");
+    assert.ok(wiringProblems(dir).some((p) => p.startsWith("README Files skill count")));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("AC-28: a Files count line that cannot be parsed fails", () => {
+  const dir = copyPlugin();
+  try {
+    const file = join(dir, "README.md");
+    writeFileSync(file, readFileSync(file, "utf8").replace(/^agents\/ .*$/m, "agents/            five agent definitions"));
+    assert.ok(wiringProblems(dir).some((p) => p.startsWith("README Files has no 'agents/")));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

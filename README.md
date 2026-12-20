@@ -158,7 +158,7 @@ Setup runs `node scripts/sdlc.mjs resolve` and stops on any error. Objects merge
 ## Files
 
 ```
-agents/            five agent definitions
+agents/            5 agent definitions
 skills/            orchestrator + 9 skills
 templates/          the template catalogue, each with a required-heading declaration
 config/sdlc.json   models, escalation, limits, specialist triggers
