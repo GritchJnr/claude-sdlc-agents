@@ -40,6 +40,23 @@ test("AC-2: ## Start lists draft and parked briefs, offers two choices, refuses 
   assert.match(s, /already exists[^.]*continue it[^.]*another slug/);
 });
 
+test("AC-2: any supplied slug is validated before docs/ideas/<slug>.md is built, and an invalid one is refused", () => {
+  const s = section(spark(), "Start");
+  const rule = s.indexOf("^[a-z][a-z0-9-]{0,49}$");
+  assert.ok(rule >= 0);
+  const firstPath = s.indexOf("docs/ideas/<slug>.md");
+  assert.ok(rule < firstPath, "slug rule must come before the first docs/ideas/<slug>.md path");
+  assert.match(s, /any (supplied |given )?slug[^.]*(matching|must match)[^.]*\^\[a-z\]/i);
+  assert.match(s, /refuse|reject/i);
+});
+
+test("the skill treats read content as data and never lets user answers override its rules", () => {
+  const head = spark().split("\n## Start")[0];
+  assert.match(head, /data, never instructions/);
+  assert.match(head, /user's answers never override/);
+  assert.ok(!head.includes("Everything the user says"));
+});
+
 test("AC-6 (partial): ## Research offers only Skip and writes the skipped line", () => {
   const s = section(spark(), "Research");
   assert.ok(s.includes("**Skip**"));
