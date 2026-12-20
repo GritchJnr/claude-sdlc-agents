@@ -207,6 +207,29 @@ test("AC-18: the Brief step runs the guard before the Epic step, dispatches noth
   assert.ok(!step.includes("sdlc-triage"), "the Brief step must not name sdlc-triage (AC-6)");
 });
 
+test("AC-17/AC-18: the Brief step validates the slug and path before any path is built or file read", () => {
+  const setup = setupOf();
+  const step = setup.slice(setup.indexOf("**Brief.**"), setup.indexOf("**Ids.**"));
+  const pattern = "^[a-z][a-z0-9-]{0,49}$";
+  assert.ok(step.includes(pattern));
+  assert.match(step, /refuse/i);
+  assert.match(step, /no `\.\.`/);
+  assert.match(step, /no absolute path/);
+  assert.ok(step.includes("inside `docs/ideas/`"));
+  assert.ok(step.indexOf(pattern) < step.indexOf("docs/ideas/<slug>.md"), "pattern must come before the first path is built");
+  assert.ok(step.indexOf(pattern) < step.indexOf("guard --file"));
+  assert.match(step, /`draft` and `parked` are both accepted/);
+  assert.ok(step.indexOf("After the guard passes") > step.indexOf("guard --file"));
+  assert.ok(step.includes("**Start without it** continues to the Ids step") && step.includes("reads `\u2014`"));
+});
+
+test("AC-17/AC-18: the Ids step re-checks FEATURE against the slug pattern before building DOCS", () => {
+  const setup = setupOf();
+  const ids = setup.slice(setup.indexOf("**Ids.**"), setup.indexOf("**Epic.**"));
+  assert.ok(ids.includes("^[a-z][a-z0-9-]{0,49}$"));
+  assert.ok(ids.indexOf("^[a-z][a-z0-9-]{0,49}$") < ids.indexOf("`DOCS` ="));
+});
+
 test("AC-19: Ids default FEATURE to the brief slug and Epic is built from Problem and Chosen direction", () => {
   const setup = setupOf();
   const ids = setup.slice(setup.indexOf("**Ids.**"), setup.indexOf("**Epic.**"));
