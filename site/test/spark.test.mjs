@@ -223,6 +223,21 @@ test("AC-17/AC-18: the Brief step validates the slug and path before any path is
   assert.ok(step.includes("**Start without it** continues to the Ids step") && step.includes("reads `\u2014`"));
 });
 
+test("AC-17/AC-18: the Brief step pins symlink, path-form, filename and whole-value hardening", () => {
+  const setup = setupOf();
+  const step = setup.slice(setup.indexOf("**Brief.**"), setup.indexOf("**Ids.**"));
+  assert.match(step, /after resolving symlinks \(realpath\)/);
+  assert.match(step, /resolves outside `docs\/ideas\/` is refused/);
+  assert.ok(step.indexOf("after resolving symlinks") > step.indexOf("inside `docs/ideas/`"));
+  assert.match(step, /no drive letter, no UNC path and no backslash/);
+  assert.ok(step.includes("^[a-z][a-z0-9-]{0,49}\\.md$"));
+  assert.match(step, /directly in `docs\/ideas\/`/);
+  assert.ok(step.includes("`docs/ideas/a/b.md` are refused"));
+  assert.match(step, /whole value, with no trailing newline or whitespace/);
+  assert.ok(!step.includes("(`docs/ideas/` only)"));
+  assert.ok(!step.includes("sdlc-triage") && !/\bgh\b/.test(step));
+});
+
 test("AC-17/AC-18: the Ids step re-checks FEATURE against the slug pattern before building DOCS", () => {
   const setup = setupOf();
   const ids = setup.slice(setup.indexOf("**Ids.**"), setup.indexOf("**Epic.**"));
