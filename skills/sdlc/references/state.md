@@ -19,6 +19,7 @@ The epic issue is the single source of truth for a run. Anything needed to resum
 
 ## Links
 - Docs: `docs/sdlc/<feature>/` · Docs PR: <#n or —>
+- Idea brief: `docs/sdlc/<feature>/idea.md` or —
 - Milestone: <name>
 
 ## Tickets
@@ -32,6 +33,7 @@ The epic issue is the single source of truth for a run. Anything needed to resum
 -->
 ```
 
+- `Idea brief:` link: `Idea brief: docs/sdlc/<feature>/idea.md` when the run started from a brief, else `Idea brief: —`. Older epics with no such line read as `—`. It is not part of the `sdlc-state` JSON.
 - `phase`: `requirements | design | plan | build | release | signoff | done`
 - `status`: `running | waiting | blocked | done | stopped`
 - `tickets`: `{"T-1": {"issue": 14, "pr": 21, "status": "merged"}}` — status `todo | building | review | changes | awaiting-merge | merged`
