@@ -9,7 +9,7 @@ width: wide
 
 - [Pipeline and gates]({{ '/pipeline/' | relative_url }}): how an idea becomes shipped code, and where you decide.
 - [Phases]({{ '/phases/' | relative_url }}): what each stage does.
-- [Agents]({{ '/agents/' | relative_url }}): the five specialists and the model each runs on.
+- [Agents]({{ '/agents/' | relative_url }}): the specialists and the model each runs on.
 - [Example run walkthrough]({{ '/walkthrough/' | relative_url }}): the real run that built this site.
 - [Quick start]({{ '/quick-start/' | relative_url }}): install it and run your first command.
 {: .tiles}

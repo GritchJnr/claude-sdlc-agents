@@ -5,6 +5,8 @@
 {%- when "sdlc-reviewer" -%}{%- assign icon = "reviewer" -%}
 {%- when "sdlc-verifier" -%}{%- assign icon = "verifier" -%}
 {%- when "sdlc-scribe" -%}{%- assign icon = "scribe" -%}
+
+{%- when "sdlc-researcher" -%}{%- assign icon = "researcher" -%}
 {%- else -%}{%- assign icon = "default" -%}
 {%- endcase -%}
 <svg class="card__icon" data-icon="{{ icon }}" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -14,6 +16,8 @@
 {%- when "reviewer" -%}<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6M8 10.5l2 2 3-4"/>
 {%- when "verifier" -%}<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>
 {%- when "scribe" -%}<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/><path d="M14 7l3 3M4 20h8"/>
+{%- when "researcher" -%}<circle cx="9.5" cy="9.5" r="6.5"/><path d="M3 9.5h13M9.5 3c-3 4-3 9 0 13M9.5 3c3 4 3 9 0 13"/><path d="M14 13h7v8h-7zM16 16h3M16 18.5h3"/>
+
 {%- else -%}<rect x="5" y="5" width="14" height="14" rx="3"/><circle cx="12" cy="12" r="2.5"/>
 {%- endcase -%}
 </svg>
