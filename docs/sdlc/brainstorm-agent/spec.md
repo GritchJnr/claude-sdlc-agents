@@ -28,6 +28,7 @@ Status: Draft · Epic: #116 · Type: enhancement
 - New skill `skills/sdlc-spark/SKILL.md`, invoked as `/sdlc:sdlc-spark`, with the four moves and a hand-off.
 - New agent `agents/sdlc-researcher.md` (model `sonnet` in `config/sdlc.json`), read-only, scanning the repo and the web.
 - New catalogue template `templates/idea-brief.md` with a `sdlc:requires` declaration, checked by the existing `scripts/sdlc.mjs guard`.
+- Fix the guard in `scripts/sdlc.mjs` so it reads CRLF files (found at design, D-5).
 - Parking: the brief is committed through a small PR opened by the scribe, so it can be picked up on any device.
 - `/sdlc status` lists parked ideas under the epic summary.
 - `/sdlc start` accepts a brief: it validates it, derives the feature slug and epic text from it, and moves it into the run's docs folder.
@@ -48,7 +49,7 @@ Status: Draft · Epic: #116 · Type: enhancement
 ## User stories
 
 - **US-1 Shape an idea.** As a plugin user with a rough idea, I want a conversation that clarifies it, offers options, challenges my choice and checks prior art, so that I end with a direction I can defend. → AC-1, AC-3, AC-4, AC-5, AC-6
-- **US-2 Idea brief.** As a plugin user, I want the result written as a short brief in a fixed format, so that the pipeline and other people can read it. → AC-7, AC-8, AC-9
+- **US-2 Idea brief.** As a plugin user, I want the result written as a short brief in a fixed format, so that the pipeline and other people can read it, on any OS. → AC-7, AC-8, AC-9, AC-34
 - **US-3 Park and pick up.** As a plugin user, I want to park a brief in the repo, see parked ideas in `/sdlc status`, and continue or start one later from any device, so that ideas aren't lost in a chat. → AC-2, AC-10, AC-11, AC-33
 - **US-4 Start from a brief.** As a plugin user, I want `/sdlc start` to take the brief and start the run from it, so that I don't repeat myself. → AC-10, AC-12, AC-17, AC-18, AC-19, AC-20, AC-21
 - **US-5 Shorter interview.** As a plugin user, I want the requirements interview to ask only what the brief leaves open, and to skip it if nothing is open. → AC-22, AC-23, AC-24, AC-25
@@ -70,7 +71,7 @@ Status: Draft · Epic: #116 · Type: enhancement
 | AC-4 | **Options.** `## Options` presents at least 2 and at most 4 options, each with trade-offs and a rough size (`S`, `M` or `L`). The user picks one, merges some, or rejects all and goes back to Clarify. Every option shown is recorded in the brief's Options table, with the chosen one marked. | test: file contract; template table (AC-7) |
 | AC-5 | **Challenge.** `## Challenge` raises at least 3 challenges against the chosen direction, including "what if we do nothing" and "what is the cheapest version". Each is recorded with the user's response, and any left unresolved is copied into the brief's open questions section. | test: file contract ("3", both named challenges, the open questions heading) |
 | AC-6 | **Research.** `## Research` dispatches `sdlc-researcher` with the research brief (AC-16), with `model` from the resolved config. The user is asked first and may choose repo only, repo and web, or skip. Findings go into the brief's Prior art table, one row per finding with its source. Skipped research is recorded as `Prior art: skipped by user`. | test: file contract (agent name, the three choices, the skipped wording) |
-| AC-7 | **Template.** `templates/idea-brief.md` exists. Line 1 is a `sdlc:requires` declaration with headings `## Problem`, `## Users`, `## Options considered`, `## Chosen direction`, `## Challenges`, `## Prior art`, `## Suggested type`, `## Open questions`, and tables `[Option, Trade-offs, Size, Chosen]` and `[Finding, Source, Relevance]`. Line 3 is `Status: draft · Slug: <slug> · Updated: <date>`. The template is at most 60 lines. | test: the template's own declaration passes `sdlc.mjs guard --file templates/idea-brief.md --as idea-brief`; line count |
+| AC-7 | **Template.** `templates/idea-brief.md` exists. Line 1 is a `sdlc:requires` declaration with headings `## Problem`, `## Users`, `## Options considered`, `## Chosen direction`, `## Challenges`, `## Prior art`, `## Suggested type`, `## Open questions`, tables `[Option, Trade-offs, Size, Chosen]` and `[Finding, Source, Relevance]`, and prefixes `["Status: "]`, so the guard rejects a brief with no status line. Line 3 is `Status: draft · Slug: <slug> · Updated: <date>`. The template is at most 60 lines. | test: the template's own declaration passes `sdlc.mjs guard --file templates/idea-brief.md --as idea-brief`; the declaration equals the one above (headings, tables, prefixes); a fixture with no `Status: ` line fails the guard; line count |
 | AC-8 | **Brief written and valid.** `## Write the brief` writes `docs/ideas/<slug>.md` from the resolved `idea-brief` template and runs `node scripts/sdlc.mjs guard --file <brief> --as idea-brief` before the hand-off. Given a fixture brief with every heading, the guard exits 0. Given a fixture missing `## Chosen direction`, it exits non-zero and the message names `## Chosen direction`. | test: 2 guard fixtures; file contract (the guard command in the skill) |
 | AC-9 | **Suggested type.** `## Suggested type` holds one type id from the resolved `tracks.json` `types`, or `unsure`, plus one line of reason. Neither the skill nor the template hard-codes the list of type ids. | test: the skill and template contain no type id that is not in `tracks.json` `types`, and the skill names `tracks.json` as the source |
 | AC-10 | **Hand off.** `## Hand off` asks "Start an SDLC run from this?" with exactly the options **Start now**, **Park it** and **Keep shaping**. Keep shaping returns to any move the user names. | test: file contract (question and 3 options) |
@@ -93,7 +94,7 @@ Status: Draft · Epic: #116 · Type: enhancement
 | AC-17 | **Command.** The `sdlc` skill's Commands table has a row `start --brief <path or slug>`. A slug resolves to `docs/ideas/<slug>.md`. When `start` is given no idea and `docs/ideas/` has `parked` briefs, they are listed and the user may pick one. | test: file contract |
 | AC-18 | **Validate first.** Before the epic is created, Setup runs `node scripts/sdlc.mjs guard --file <brief> --as idea-brief`. On non-zero exit it stops, shows each error line, and dispatches nothing; the user may fix the brief or start without it. A brief whose status is `started (#n)` is refused with that epic's number. | test: file contract (guard step precedes the Epic step); guard fixtures from AC-8 |
 | AC-19 | **Ids and epic from the brief.** `FEATURE` defaults to the brief's slug (the user may change it). The epic's description paragraph is built from the brief's Problem and Chosen direction. `references/state.md` adds a Links line `Idea brief: docs/sdlc/<feature>/idea.md` (shown as `—` when there is none). No `sdlc-state` field is added or changed. | test: file contract on `state.md`; state fixture still parses with the existing fields |
-| AC-20 | **Move into the run.** The brief is moved with `git mv` to `docs/sdlc/<feature>/idea.md`, its status set to `started (#<epic>)`, and the move is included in the G1 docs PR together with `spec.md` and `interview.md`. After that PR merges, `docs/ideas/<slug>.md` no longer exists on the default branch. | test: file contract (sdlc and sdlc-requirements name `idea.md` in the docs PR file list); manual dry run (AC-32) |
+| AC-20 | **Move into the run.** A tracked brief (parked and merged) is moved with `git mv` to `docs/sdlc/<feature>/idea.md`. An untracked brief (Start now) is moved there and then added with `git add`. Either way it ends at `docs/sdlc/<feature>/idea.md`, its status set to `started (#<epic>)`, and the move is included in the G1 docs PR together with `spec.md` and `interview.md`. After that PR merges, `docs/ideas/<slug>.md` no longer exists on the default branch. | test: file contract (sdlc names `git mv` for a tracked brief and `git add` for an untracked one; sdlc and sdlc-requirements name `idea.md` in the docs PR file list); manual dry run (AC-32) |
 | AC-33 | **Status lists parked ideas.** In `skills/sdlc/SKILL.md`, the `status` command says: after the epic summary, show a `Parked ideas` section with one line per `docs/ideas/*.md` whose status is `parked` (title and slug), read from the current checkout, followed by the hint `/sdlc start --brief <slug>` or `/sdlc:sdlc-spark <slug>`. `draft` briefs are not listed, because they are uncommitted local work that spark's `## Start` already lists (AC-2). With no parked brief, the section reads `Parked ideas: none`. Listing reads files only and dispatches no agent. | test: file contract (`Parked ideas`, `parked`, `Parked ideas: none`, both hints, and the sentence that excludes `draft`) |
 | AC-21 | **Suggested type and G0.** While `skills/sdlc-triage/` does not exist, the suggested type is only shown in the epic description. When it exists, its `## Inputs` names the brief's `## Suggested type` as an input to the model reading only. It is never an explicit signal, so by itself it cannot make triage confidence `high` (#62 AC-11). | test: if `skills/sdlc-triage/SKILL.md` exists, its Inputs section names the suggested type and `tracks.json` `triage.signals` has no brief key; otherwise the test is skipped with a message |
 
@@ -116,6 +117,7 @@ Status: Draft · Epic: #116 · Type: enhancement
 | AC-29 | **Site.** The built agents page has a card for `sdlc-researcher` with `data-icon="researcher"` (not `default`). The site pipeline diagram, built from the README Mermaid block, contains `sdlc-spark`. The site still builds 8 phase pages. | test: `cards.test.mjs` and `content.test.mjs` in CI |
 | AC-30 | **Tracker-agnostic.** `skills/sdlc-spark/`, `agents/sdlc-researcher.md` and `templates/idea-brief.md` are added to the AC-47 file set in `contracts.test.mjs` and contain none of its tokens. They also pass the NFR-3 forbidden-literal check (`--approve`, `gh pr merge`, `--admin`). | test: `contracts.test.mjs` |
 | AC-31 | **Changelog.** `CHANGELOG.md` has an entry under `## [Unreleased]` (or the version the release phase picks) that names `sdlc-spark`, `sdlc-researcher`, the idea brief and parked ideas in `/sdlc status`. | test: grep `CHANGELOG.md` |
+| AC-34 | **Guard accepts CRLF.** In `scripts/sdlc.mjs`, `parseRequires` and the heading, table and prefix scan in `checkHeadings` split lines on `\r?\n`, so a template or checked file with CRLF line endings (a Windows checkout with `core.autocrlf=true`) gives the same result as its LF copy. `guard --as idea-brief` exits 0 on CRLF copies of `templates/idea-brief.md` and the valid fixture, and on a CRLF copy of the fixture missing `## Chosen direction` it exits non-zero naming that heading. `resolve`'s override guard gets the same fix through the same functions. | test: CRLF fixtures in a temp plugin root, through `parseRequires`, `checkHeadings` and the CLI; existing `templates.test` cases unchanged |
 
 ### F. Dry run
 
@@ -135,7 +137,7 @@ Status: Draft · Epic: #116 · Type: enhancement
 | NFR-6 | Short brief: readable in about 2 minutes. | Template at most 60 lines (AC-7) |
 | NFR-7 | Verification only in CI and on the deployed site; no new workflow. | All tests are `site/test/*.test.mjs` run by `site.yml` |
 
-## Decisions (user answers to the spec's open questions, 2026-12-19)
+## Decisions (user answers to open questions at G1 and design, 2026-12-19)
 
 | # | Question | Decision | ACs |
 |---|---|---|---|
@@ -143,6 +145,9 @@ Status: Draft · Epic: #116 · Type: enhancement
 | D-2 | Should Start now open its own idea PR? | No. The brief reaches GitHub in the G1 docs PR. | AC-12, AC-20 |
 | D-3 | Public repos: is confirm-or-keep-local enough, or add an `ideas.dir` setting? | Confirm or keep local is enough. No `ideas.dir` setting. | AC-11 |
 | D-4 | Should `/sdlc status` list parked ideas? | Yes: a `Parked ideas` section (title, slug) under the epic summary. Only `parked` briefs are listed; `draft` briefs are excluded because they are uncommitted local work, which spark's Start lists. | AC-33 |
+| D-5 | (Design) The guard fails on CRLF checkouts: fix it in this run? | Yes, approved by the user at design: new AC-34. | AC-34 |
+| D-6 | (Design) Should the idea-brief template also require the `Status: ` line? | Yes: the declaration adds `"prefixes": ["Status: "]`. | AC-7 |
+| D-7 | (Design) A Start now brief is untracked, so `git mv` cannot move it. | `git mv` for a tracked brief; move then `git add` for an untracked one; both end at `docs/sdlc/<feature>/idea.md` in the G1 docs PR. | AC-20 |
 
 ## Assumptions
 
@@ -155,7 +160,7 @@ Status: Draft · Epic: #116 · Type: enhancement
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| #62 tickets still in flight (T-5, T-6 triage; T-7 reviewer split; T-11 UC3) change `tracks.json`, README tables or `contracts.test.mjs` at the same time | Merge conflicts; a wiring or AC-51 test breaks | Spark step in UC2 only; AC-21 written to pass with or without `sdlc-triage`; rebase each ticket on main before review |
+| #62 tickets still open (T-7 to T-15; T-1 to T-6 are merged). Most likely to overlap: T-7 reviewer split, T-8 specialist agents and T-10 tech writer (new agents: README tables and Files counts, `config/sdlc.json`, `contracts.test.mjs`), T-11 UC3 steps, T-13 and T-14 use-cases page and diagrams (`tracks.json`) | Merge conflicts; a wiring, AC-51 or derived-count test breaks | Spark step in UC2 only; AC-21 written to pass with or without `sdlc-triage`; rebase each ticket on main before review |
 | Parked ideas in a public repo expose unreleased plans | Ideas made public by accident | Public-repo confirm before the park PR (AC-11); the user can keep the brief local |
 | Researcher leaks private context into web searches | Privacy breach | Limits (AC-15); queries built from the brief's generic Problem text |
 | Prompt injection from web pages | Agent follows planted instructions | Read-only agent, no write or git tools (AC-15); findings treated as data |
