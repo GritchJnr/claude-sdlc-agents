@@ -115,7 +115,7 @@ test("AC-9: no type id in the template's Suggested type or in spark's Write the 
 test("AC-10: ## Hand off asks the question with exactly the 3 bold options", () => {
   const s = section(spark(), "Hand off");
   assert.ok(s.includes("Start an SDLC run from this?"));
-  assert.deepEqual([...s.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]), ["Start now", "Park it", "Keep shaping"]);
+  assert.deepEqual([...s.matchAll(/^- \*\*([^*]+)\*\*/gm)].map((m) => m[1]), ["Start now", "Park it", "Keep shaping"]);
   assert.ok(s.includes("`docs/ideas/<slug>.md`") && s.includes("`draft`"));
 });
 
@@ -151,4 +151,29 @@ test("AC-28 (partial): the README Files line counts skills/*/ minus the orchestr
   const { readdirSync } = await import("node:fs");
   const n = readdirSync(join(repoRoot, "skills"), { withFileTypes: true }).filter((d) => d.isDirectory()).length - 1;
   assert.ok(read("README.md").includes(`orchestrator + ${n} skills`), `README Files line should say orchestrator + ${n} skills`);
+});
+
+test("AC-11: ## Hand off Park it dispatches the scribe docs-pr with branch, file, title, EPIC none and PUBLIC", () => {
+  const s = section(spark(), "Hand off");
+  const park = s.slice(s.indexOf("**Park it**"), s.indexOf("**Keep shaping**"));
+  for (const t of ["sdlc-scribe", "`docs-pr`", "`sdlc/ideas/<slug>`", "`docs/ideas/<slug>.md`", "`Idea: <title>`", "`EPIC: none`", "`PUBLIC: unconfirmed`", "`PUBLIC: confirmed`", "**Commit it publicly**", "**Keep it local**", "NOT DONE"]) {
+    assert.ok(park.includes(t), `Park it lacks ${t}`);
+  }
+  assert.match(park, /draft/);
+  assert.match(park, /[Nn]othing is committed/);
+  assert.doesNotMatch(spark(), /\bgh\b/, "spark names no gh command");
+  assert.ok(park.includes("`RETURN TO`"), "Park it passes RETURN TO");
+  assert.match(park, /RETURN TO.{0,40}branch the user is on/);
+  assert.match(park, /no longer in the working tree on that branch until the PR merges/);
+  assert.match(park, /open for them to merge/, "the user merges the PR, no agent does");
+});
+
+test("AC-11: scribe docs-pr gains EPIC none and PUBLIC wording; the 7 operation names are unchanged", () => {
+  const scribe = read("agents", "sdlc-scribe.md");
+  const ops = [...scribe.matchAll(/^\*\*([a-z-]+)\*\* —/gm)].map((m) => m[1]);
+  assert.deepEqual(ops, ["create-epic", "update-epic", "comment-epic", "docs-pr", "create-tickets", "changelog", "release-notes"]);
+  const docsPr = scribe.split("\n").find((l) => l.startsWith("**docs-pr**"));
+  for (const t of ["EPIC: none", "PUBLIC: unconfirmed", "PUBLIC: confirmed", "NOT DONE: repo is public, needs the user's confirmation"]) assert.ok(docsPr.includes(t), `docs-pr lacks ${t}`);
+  assert.match(docsPr, /Part of #<epic>/);
+  assert.match(docsPr, /If the brief gives `RETURN TO: <branch>`, switch the checkout back to that branch after committing and pushing, and do so whether or not the push succeeds \(a failed push is still reported as NOT DONE with the reason, after the switch back\)\./);
 });
