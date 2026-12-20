@@ -9,7 +9,8 @@ The `/sdlc` skill is the orchestrator. For each phase it reads that phase's skil
 ```mermaid
 flowchart TD
     U([You]) -->|/sdlc start, resume, status, approve| O["/sdlc orchestrator<br/>config/sdlc.json · references/briefs.md, state.md"]
-    U -->|/sdlc:sdlc-spark, optional| SPK["sdlc-spark · idea brief<br/>clarify, options, challenge"]
+    U -->|/sdlc:sdlc-spark, optional| SPK["sdlc-spark · idea brief<br/>clarify, research, options, challenge"]
+    SPK -.->|prior art| RSR[sdlc-researcher]
     SPK -->|Start now| O
     SPK -->|Park it| IDB[(docs/ideas/)]
     IDB -.->|/sdlc start --brief| O
@@ -103,6 +104,7 @@ Agents never merge, approve, close the epic or pass a gate.
 | sdlc-reviewer | sonnet | independent PR review against spec, design, security |
 | sdlc-verifier | sonnet | AC-by-AC evidence for sign-off |
 | sdlc-scribe | haiku | GitHub issues, labels, milestone, epic updates, changelog |
+| sdlc-researcher | sonnet | read-only prior-art and feasibility research, repo and web |
 
 Escalation: after 2 failed attempts on a ticket, the same implementer definition re-runs on opus with a brief of what failed. Change models and limits in `config/sdlc.json`, or per repo in `.sdlc/config.json`.
 
@@ -158,7 +160,7 @@ Setup runs `node scripts/sdlc.mjs resolve` and stops on any error. Objects merge
 ## Files
 
 ```
-agents/            5 agent definitions
+agents/            6 agent definitions
 skills/            orchestrator + 9 skills
 templates/          the template catalogue, each with a required-heading declaration
 config/sdlc.json   models, escalation, limits, specialist triggers

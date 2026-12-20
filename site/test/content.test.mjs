@@ -202,7 +202,7 @@ const inlineText = (html) => decode(html.replace(/<\/?(?:code|strong|em|a)(?:\s[
 const agentPages = pages.filter((p) => /^\/claude-sdlc-agents\/agents\/[^/]+\/$/.test(p.route));
 
 test("AC-6: exactly one agent page per agents/*.md", () => {
-  assert.equal(agentRows.length, 5);
+  assert.equal(agentRows.length, readdirSync(agentsDir).filter((f) => f.endsWith(".md")).length);
   assert.deepEqual(agentPages.map((p) => p.route.split("/")[3]).sort(), agentRows.map((a) => a.slug).sort());
 });
 

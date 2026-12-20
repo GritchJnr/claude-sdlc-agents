@@ -302,6 +302,9 @@
           "label": "Idea (optional)",
           "kind": "skill",
           "skill": "sdlc-spark",
+          "agents": [
+            "sdlc-researcher"
+          ],
           "template": "idea-brief"
         },
         {
