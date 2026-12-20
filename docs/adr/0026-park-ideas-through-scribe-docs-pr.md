@@ -17,9 +17,10 @@ Spark dispatches `sdlc-scribe` with `docs-pr` and these brief items:
 | `PUBLIC` | `unconfirmed` on the first dispatch, `confirmed` after the user agrees |
 | `RETURN TO` | the branch the user was on |
 
-Two sentences are added to the `docs-pr` paragraph in `agents/sdlc-scribe.md`; the list of operation names stays the same:
+Three sentences are added to the `docs-pr` paragraph in `agents/sdlc-scribe.md`; the list of operation names stays the same:
 1. "Leave out the `Part of #<epic>` line when the brief gives `EPIC: none`."
 2. "If the brief says `PUBLIC: unconfirmed` and the repo is public, commit nothing and report `NOT DONE: repo is public, needs the user's confirmation`."
+3. "If the brief gives `RETURN TO: <branch>`, switch the checkout back to that branch after committing and pushing, whether or not the push succeeds (a failed push is still reported as NOT DONE with the reason, after the switch back)."
 
 Spark then asks **Commit it publicly** or **Keep it local**. Confirm re-dispatches with `PUBLIC: confirmed`. Keep local sets the brief back to `draft` (ADR 0025) and nothing is committed. A private repo gets one dispatch. The user merges the PR.
 
