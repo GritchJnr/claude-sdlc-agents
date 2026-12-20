@@ -175,5 +175,5 @@ test("AC-11: scribe docs-pr gains EPIC none and PUBLIC wording; the 7 operation 
   const docsPr = scribe.split("\n").find((l) => l.startsWith("**docs-pr**"));
   for (const t of ["EPIC: none", "PUBLIC: unconfirmed", "PUBLIC: confirmed", "NOT DONE: repo is public, needs the user's confirmation"]) assert.ok(docsPr.includes(t), `docs-pr lacks ${t}`);
   assert.match(docsPr, /Part of #<epic>/);
-  assert.match(docsPr, /If the brief gives `RETURN TO: <branch>`, switch the checkout back to that branch after committing and pushing\./);
+  assert.match(docsPr, /If the brief gives `RETURN TO: <branch>`, switch the checkout back to that branch after committing and pushing, and do so whether or not the push succeeds \(a failed push is still reported as NOT DONE with the reason, after the switch back\)\./);
 });
