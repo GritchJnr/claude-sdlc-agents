@@ -9,6 +9,10 @@ The `/sdlc` skill is the orchestrator. For each phase it reads that phase's skil
 ```mermaid
 flowchart TD
     U([You]) -->|/sdlc start, resume, status, approve| O["/sdlc orchestrator<br/>config/sdlc.json · references/briefs.md, state.md"]
+    U -->|/sdlc:sdlc-spark, optional| SPK["sdlc-spark · idea brief<br/>clarify, options, challenge"]
+    SPK -->|Start now| O
+    SPK -->|Park it| IDB[(docs/ideas/)]
+    IDB -.->|/sdlc start --brief| O
     O -.->|state, via scribe| E[(GitHub epic issue)]
 
     O --> P0["Setup"] --> S0[scribe: create-epic]
@@ -107,6 +111,7 @@ Escalation: after 2 failed attempts on a ticket, the same implementer definition
 | Skill | Used by | Does |
 |---|---|---|
 | `sdlc` | you: `/sdlc start`, `resume`, `status` | the orchestrator, runs every phase and stops at the gates |
+| `sdlc-spark` | you: `/sdlc:sdlc-spark`, before a run | shapes a half-formed idea into an idea brief, then parks it or starts a run |
 | `sdlc-triage` | phase 0 after setup, or you directly ("what type is this?") | classifies the work, proposes track and specialists, and stops at G0 |
 | `sdlc-requirements` | phase 1, or you directly | interviews you and has the architect write the spec |
 | `sdlc-design` | phase 2, or you directly | has the architect write the design and ADRs |
@@ -154,7 +159,7 @@ Setup runs `node scripts/sdlc.mjs resolve` and stops on any error. Objects merge
 
 ```
 agents/            five agent definitions
-skills/            orchestrator + 7 phase skills
+skills/            orchestrator + 9 skills
 templates/          the template catalogue, each with a required-heading declaration
 config/sdlc.json   models, escalation, limits, specialist triggers
 ```

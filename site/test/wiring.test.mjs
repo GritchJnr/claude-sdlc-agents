@@ -129,6 +129,7 @@ test("AC-39: a missing skill and a missing template on an available track fail",
   try {
     const file = join(dir, "config", "tracks.json");
     const t = JSON.parse(readFileSync(file, "utf8"));
+    // UC2 before[0] is the idea step, so before[2] is triage: any live step with a skill works here.
     t.tracks[1].before[2].skill = "sdlc-zz-missing";
     t.tracks[1].templates = ["zz-missing"];
     writeFileSync(file, JSON.stringify(t));
