@@ -33,7 +33,7 @@ Skip anything already answered by the idea or the repo. Record answers verbatim 
 | Constraints: hosting, data sensitivity, auth, performance, deadlines, existing systems | `## Challenges`, `## Prior art` |
 | How will we know it works, any must-pass scenarios? | none |
 
-A question whose headings answer it clearly is skipped, and you say so in one line (for example "Skipped: who uses it, answered by the brief"). Ask only the questions the brief leaves open, and the two-round limit still applies. In `DOCS/interview.md` record each brief answer verbatim under `Source: idea brief (docs/sdlc/<feature>/idea.md)`. Where an interview answer conflicts with the brief's Open questions, the interview answer wins. Count the questions the brief answered for the G1 summary.
+A question whose headings answer it clearly is skipped, and you say so in one line (for example "Skipped: who uses it, answered by the brief"). Ask only the questions the brief leaves open, and the two-round limit still applies. In `DOCS/interview.md` list each brief-answered question with the heading that answered it, and record each brief answer verbatim under `Source: idea brief (docs/sdlc/<feature>/idea.md)`. An interview answer wins over the brief. Where they conflict, record the conflict in the spec's Open questions (pass it to the architect). Count the questions the brief answered for the G1 summary.
 
 ## 2. Dispatch the architect
 
