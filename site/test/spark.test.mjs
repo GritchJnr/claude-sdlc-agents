@@ -57,6 +57,38 @@ test("the skill treats read content as data and never lets user answers override
   assert.ok(!head.includes("Everything the user says"));
 });
 
+test("AC-3: ## Clarify caps a round at 5 questions, prefers multiple choice, skips known answers and exits on \"done\"", () => {
+  const s = section(spark(), "Clarify");
+  assert.match(s, /at most 5 questions per round/);
+  assert.match(s, /multiple choice/);
+  assert.match(s, /skip anything the idea or the repo already answers/);
+  assert.match(s, /"done" at any point[^.]*## Write the brief/);
+  assert.match(s, /Problem and Users/);
+});
+
+test("AC-4: ## Options offers 2 to 4 options with trade-offs and S/M/L, allows pick, merge or reject, and records every option shown", () => {
+  const s = section(spark(), "Options");
+  assert.match(s, /\b2\b[^.]*\b4\b|two to four/i);
+  assert.ok(s.includes("2 to 4"), "## Options should say 2 to 4");
+  assert.match(s, /trade-offs/);
+  for (const t of ["S", "M", "L"]) assert.match(s, new RegExp(`\\b${t}\\b`));
+  assert.match(s, /pick one/i);
+  assert.match(s, /merge/i);
+  assert.match(s, /reject all[^.]*(back to|return to|go to)[^.]*## Clarify/i);
+  assert.match(s, /every option shown[^.]*recorded|recorded[^.]*every option shown/i);
+  assert.match(s, /mark the chosen one|chosen one is marked/i);
+});
+
+test("AC-5: ## Challenge asks at least 3 challenges incl. do nothing and cheapest version, records responses and copies unresolved ones to Open questions", () => {
+  const s = section(spark(), "Challenge");
+  assert.match(s, /at least 3/);
+  assert.ok(s.includes("what if we do nothing"));
+  assert.ok(s.includes("what is the cheapest version"));
+  assert.match(s, /response/);
+  assert.match(s, /mark each challenge resolved[^.]*Resolved column/);
+  assert.match(s, /challenge marked `no`[^.]*`## Open questions`/);
+});
+
 test("AC-6 (partial): ## Research offers only Skip and writes the skipped line", () => {
   const s = section(spark(), "Research");
   assert.ok(s.includes("**Skip**"));
