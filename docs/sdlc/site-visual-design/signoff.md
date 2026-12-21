@@ -3,7 +3,7 @@
 Epic: #34 · Version: v0.4.0 · Verified: 2026-12-19 on `main` @ `cdc1032665ce78a1319d1cb3b7176a04aa2ff464` (tag v0.4.0)
 
 ## Result
-ready for sign-off. AC-24 is now met: S1 and S4 were run on 2026-12-21 on the owner's machine with 0 matches (S2 and S3 gave 0 on 2026-12-19). The G5 owner sign-off is pending.
+ready for sign-off. AC-24 is now met: S1 and S4 were run on 2026-12-21 on the owner's machine with 0 matches (S2 and S3 gave 0 on 2026-12-19). Signed off by the owner at G5 on 2026-12-21.
 
 Every other AC and NFR is met or met with an owner-accepted deviation. AC-18 (G5) was answered by the owner on 2026-12-19 after reviewing the contact sheet of CI run 50528961007 (artifact `site-screenshots`, 48 images): (1) yes, (2) yes, (3) yes, (4) yes, (5) yes. Artifact link: https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/50528961007. Under (1) the owner reviewed the verifier's note on `home--webkit--390--light.png` (a lone "·" at the start of a wrapped hero chip line) and answered "everything else is fine", so it is accepted and listed under Follow-ups.
 
@@ -102,10 +102,11 @@ The items below are listed in this report only. They are not filed as GitHub iss
 - Update spec and plan counts (48 routes, 26 doc pages) and the AC-18 wording (merge = yes).
 - Release notes header "Publish: no" is out of date.
 - Not yet done and part of the process: the G5 date and sign-off report URL in `site/_data/walkthrough/site-visual-design.yml` (post-sign-off PR); add release PR #95 to the walkthrough data if wanted.
+- Test bug (found at G5): `normalise` in `site/test/helpers.mjs` removes anything from a `<` to the next `>` after HTML entities are decoded. A doc whose prose has a `<` (for example "<= 102,400 B") and a later `>` loses the text in between, so the AC-26 first/last-line check in `docs.test` fails even though the page renders it. It failed PR #102 until the sign-off placeholder was filled in. Fix the test, not the docs.
 
 ## Open items blocking sign-off
 1. AC-24: S1 and S4 run on 2026-12-21 on the owner's machine, 0 matches. Closed.
 2. AC-18 (G5): answered by the owner on 2026-12-19 (yes to all five; see Result). Closed.
 
 ## Sign-off
-- [ ] Signed off by <name> on <date>
+- [x] Signed off by George Richardson (GritchJnr) on 2026-12-21
