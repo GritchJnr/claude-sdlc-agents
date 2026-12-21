@@ -3,7 +3,7 @@
 Date: 2026-12-19
 Epic: #34 https://github.com/GritchJnr/claude-sdlc-agents/issues/34
 Live site: https://gritchjnr.github.io/claude-sdlc-agents/
-Publish: no (draft only; not released)
+Publish: yes (GitHub release v0.4.0, published 2026-12-19)
 
 ## What's new
 
