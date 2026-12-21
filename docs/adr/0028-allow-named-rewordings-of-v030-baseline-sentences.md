@@ -1,6 +1,6 @@
 # 0028. Keep the v0.3.0 copy baseline, with a named map of allowed rewordings
 
-Date: 2026-12-20 · Status: Accepted · Feature: brainstorm-agent · Supersedes: [0012](0012-copy-file-and-v030-baseline.md)
+Date: 2026-12-20 · Status: Proposed · Feature: brainstorm-agent · Supersedes: [0012](0012-copy-file-and-v030-baseline.md)
 
 ## Context
 ADR 0012 (site-visual-design) pinned the v0.3.0 site text. AC-21(a): every v0.3.0 sentence must still appear, word for word, on its matching new page. AC-21(b): new visible text may only come from `site/_data/copy.yml`, walkthrough data, or the baseline. The guard had no way to change a v0.3.0 sentence. That was on purpose.
