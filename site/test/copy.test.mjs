@@ -136,7 +136,7 @@ test("AC-21(a): every v0.3.0 sentence is still on its mapped page, word for word
   for (const [route, segs] of baseline) {
     const { mapped, found } = targetsOf(route, head);
     if (!found.length) { problems.push(`${route}: none of ${mapped.join(", ")} exists in the new build`); continue; }
-    const text = found.map((r) => pageText(head.get(r))).join(" ");
+    const text = found.map((r) => pageText(head.get(r)));
     checked += segs.length;
     for (const p of rewordedProblems(segs, text, BASELINE_REWORDED)) problems.push(`${route} -> ${found.join(" + ")}: ${p}`);
   }
@@ -251,6 +251,12 @@ test("copy check: the one reworded sentence is excused narrowly, everything else
   // (iii) the old sentence still present is a problem (with or without the replacement)
   assert.equal(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>${OLD}</li><li>${NEW}</li><li>Another line here.</li></ul></main>`), map).length, 1);
   assert.equal(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>${OLD}</li><li>Another line here.</li></ul></main>`), map).length, 1);
+  // the replacement on a different mapped page than the one carrying the rest of the baseline does not excuse it
+  const base2 = pageSegments(`<main><ul><li>${OLD}</li><li>Another line here.</li><li>Third line here.</li></ul></main>`);
+  const carrier = text("<main><ul><li>Another line here.</li><li>Third line here.</li></ul></main>"), other = text(`<main><ul><li>${NEW}</li></ul></main>`);
+  assert.equal(rewordedProblems(base2, [carrier, other], map).length, 1, "replacement only on another page");
+  assert.equal(rewordedProblems(base2, [other, carrier], map).length, 1, "page order does not matter");
+  assert.deepEqual(rewordedProblems(base2, [text(`<main><ul><li>${NEW}</li><li>Another line here.</li><li>Third line here.</li></ul></main>`), other], map), []);
   // (b): the replacement is listed only where the baseline page had the old sentence
   assert.deepEqual(rewordedAllowed(base, map), [NEW]);
   assert.deepEqual(rewordedAllowed(pageSegments("<main><p>Unrelated.</p></main>"), map), []);

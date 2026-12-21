@@ -198,18 +198,26 @@ export const missingSentences = (baselineSegs, newText) =>
   [...new Set(sentencesOf(baselineSegs))].filter((s) => !newText.includes(s));
 
 // AC-21(a) with the one named exception (BASELINE_REWORDED, copy-page-map.mjs). Returns problem strings.
-// A missing sentence is excused only if it is a key of `reworded` AND its exact replacement is present;
-// a key whose old sentence is still present is a problem too (the exception is for a rewording, not a copy).
+// `newText` is the text of one new page, or an array of the texts of every new page the route maps to.
+// A missing sentence is excused only if it is a key of `reworded` AND its exact replacement is on the
+// page that carries the rest of the baseline (the mapped page holding the most baseline sentences, the
+// first on a tie), not merely on some other mapped page. A key whose old sentence is still present is a
+// problem too (the exception is for a rewording, not a copy).
 export function rewordedProblems(baselineSegs, newText, reworded = {}) {
   const problems = [];
+  const pages = Array.isArray(newText) ? newText : [newText];
+  const joined = pages.join(" ");
   const sentences = new Set(sentencesOf(baselineSegs));
-  for (const s of missingSentences(baselineSegs, newText)) {
+  const plain = [...sentences].filter((s) => !Object.hasOwn(reworded, s));
+  const score = (t) => plain.filter((s) => t.includes(s)).length;
+  const carrier = pages.reduce((best, t) => (score(t) > score(best) ? t : best), pages[0] ?? "");
+  for (const s of missingSentences(baselineSegs, joined)) {
     if (!Object.hasOwn(reworded, s)) problems.push(`missing sentence: ${s}`);
-    else if (!newText.includes(reworded[s])) problems.push(`missing sentence: ${s} (its mapped replacement is absent too)`);
+    else if (!carrier.includes(reworded[s])) problems.push(`missing sentence: ${s} (its mapped replacement is absent from the page that should carry it)`);
   }
   for (const [old, now] of Object.entries(reworded)) {
-    if (sentences.has(old) && newText.includes(old) && newText.includes(now)) problems.push(`reworded sentence still present with its replacement: ${old}`);
-    else if (sentences.has(old) && newText.includes(old)) problems.push(`reworded sentence was not reworded: ${old}`);
+    if (sentences.has(old) && joined.includes(old) && joined.includes(now)) problems.push(`reworded sentence still present with its replacement: ${old}`);
+    else if (sentences.has(old) && joined.includes(old)) problems.push(`reworded sentence was not reworded: ${old}`);
   }
   return problems;
 }
