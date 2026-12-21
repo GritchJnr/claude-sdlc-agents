@@ -3,7 +3,7 @@
 Epic: #34 · Version: v0.4.0 · Verified: 2026-12-19 on `main` @ `cdc1032665ce78a1319d1cb3b7176a04aa2ff464` (tag v0.4.0)
 
 ## Result
-not ready for sign-off. The only open item is AC-24 (scrub checks S1 and S4, which need the git-ignored local `.sdlc/scrub-patterns.txt` on the owner's other machine). The G5 owner sign-off is pending.
+ready for sign-off. AC-24 is now met: S1 and S4 were run on 2026-12-21 on the owner's machine with 0 matches (S2 and S3 gave 0 on 2026-12-19). The G5 owner sign-off is pending.
 
 Every other AC and NFR is met or met with an owner-accepted deviation. AC-18 (G5) was answered by the owner on 2026-12-19 after reviewing the contact sheet of CI run 50528961007 (artifact `site-screenshots`, 48 images): (1) yes, (2) yes, (3) yes, (4) yes, (5) yes. Artifact link: https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/50528961007. Under (1) the owner reviewed the verifier's note on `home--webkit--390--light.png` (a lone "·" at the start of a wrapped hero chip line) and answered "everything else is fine", so it is accepted and listed under Follow-ups.
 
@@ -42,7 +42,7 @@ Evidence is test names from the CI log of run 50528961007, all passed. `3E` mean
 | AC-21 | met | `copy.test`: "AC-21(a): every v0.3.0 sentence is still on its mapped page, word for word"; "AC-21(b): all other visible text is in copy.yml, walkthrough data, or already in the baseline". Known limit accepted in ADR 0012: part (a) is substring-based |
 | AC-22 | met with accepted deviation | Replaced assertions were named in the PRs (epic G4 comments for T-1, T-4, T-8, T-15). The two documented replacements are the NFR-4 script tests (replaced by AC-4) and the AC-7 table selectors (replaced by AC-13). I did not re-diff `site/test/` against v0.3.0. Reviewer sign-off on each PR is recorded in the epic comments |
 | AC-23 (amended) | met with accepted deviation | LHCI log: "Lighthouse CI over 27 pages (22 site + 5 of 26 doc pages sampled)", 27 URLs checked, 0 assertion failures, and the count step is green (N = built - doc pages + sample). Built pages are 48, not 42, so N stays 27 (accepted counts: 48 routes and 26 doc pages) |
-| AC-24 | open, pending owner | S2 (email allow-list) and S3 (`.code-review-graph`) re-run on 2026-12-19 over all refs (`git log --all`, 181 commits): S2 0 violations, S3 0 commits. **S1 (history grep) and S4 (issues, PRs, comments grep) need `.sdlc/scrub-patterns.txt`, a local git-ignored file that is on the owner's other machine, not on the verifier's machine. They were not run.** The owner chose to leave AC-24 open and run S1 and S4 on that machine. No pattern from the file is recorded in this report. Record the commands, date and counts here when run |
+| AC-24 | met | S1–S4 commands are those in `docs/sdlc/pages-showcase/scrub-report.md` (ORCH-1 table), `P=.sdlc/scrub-patterns.txt`. S2 0 violations and S3 0 commits (2026-12-19, `git log --all`, 181 commits). S1 0 matches (232 commits from all refs) and S4 0 matches (71 issues, 69 PRs, PR review comments), run 2026-12-21 07:42 UTC on the owner's machine at `main` @ `948a48b`. No pattern from the file is recorded in this report. |
 | AC-25 | met | `theme.test` 3E: "stored dark on an OS light is applied before DOMContentLoaded and first frame" and the light mirror; "the only head script is theme.js, before the stylesheet, blocking"; "theme.js is <= 1,024 bytes" (live: 501 B) |
 | AC-26 | met | `docs.test`: "the doc pages in _site are exactly the repo's docs by the ADR 0013 rule"; "h1 and title are the source's first '# ' line"; "every source ## to #### heading appears in [data-source], in order"; "hostile doc content comes out inert; a mermaid fence is an escaped code block"; "interview.md, release-notes.md and scrub-report.md have no page"; `docs-injection.test`. Live: `/docs/adr/0013-...` and `/docs/sdlc/site-visual-design/spec/` return 200 |
 | AC-27 | met | `docs.test`: "links to rendered docs stay on the site and keep working routes; others go to GitHub"; "no page links to a GitHub blob URL of a rendered doc (a doc's own source link excepted)". Lychee in CI: 680 successful, 0 errors. Not run against the live URL (no lychee here) |
@@ -104,7 +104,7 @@ The items below are listed in this report only. They are not filed as GitHub iss
 - Not yet done and part of the process: the G5 date and sign-off report URL in `site/_data/walkthrough/site-visual-design.yml` (post-sign-off PR); add release PR #95 to the walkthrough data if wanted.
 
 ## Open items blocking sign-off
-1. AC-24: the owner runs S1 and S4 with the local `.sdlc/scrub-patterns.txt` on the owner's other machine and records 0 matches. S2 and S3 already show 0. Still open.
+1. AC-24: S1 and S4 run on 2026-12-21 on the owner's machine, 0 matches. Closed.
 2. AC-18 (G5): answered by the owner on 2026-12-19 (yes to all five; see Result). Closed.
 
 ## Sign-off
