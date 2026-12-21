@@ -102,7 +102,7 @@ The items below are listed in this report only. They are not filed as GitHub iss
 - Update spec and plan counts (48 routes, 26 doc pages) and the AC-18 wording (merge = yes).
 - Release notes header "Publish: no" is out of date.
 - Not yet done and part of the process: the G5 date and sign-off report URL in `site/_data/walkthrough/site-visual-design.yml` (post-sign-off PR); add release PR #95 to the walkthrough data if wanted.
-- Test bug (found at G5): `normalise` in `site/test/helpers.mjs` removes anything from a `<` to the next `>` after HTML entities are decoded. A doc whose prose has a `<` (for example "<= 102,400 B") and a later `>` loses the text in between, so the AC-26 first/last-line check in `docs.test` fails even though the page renders it. It failed PR #102 until the sign-off placeholder was filled in. Fix the test, not the docs.
+- Test bug (found at G5): `normalise` in `site/test/helpers.mjs` removes everything from an opening angle bracket to the next closing one after HTML entities are decoded. A doc whose prose has a less-than sign (for example in "<= 102,400 B") and a later closing angle bracket loses the text in between, so the AC-26 first/last-line check in `docs.test` fails even though the page renders it. It failed PR #102 until the sign-off placeholder was filled in. Fix the test, not the docs.
 
 ## Open items blocking sign-off
 1. AC-24: S1 and S4 run on 2026-12-21 on the owner's machine, 0 matches. Closed.
