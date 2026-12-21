@@ -19,7 +19,7 @@ gates:
     passed: "2026-12-19"
   - id: "G5"
     name: "Final sign-off"
-    passed: ""
+    passed: "2026-12-21"
 artefacts:
   - kind: spec
     label: "Specification"
@@ -205,3 +205,11 @@ artefacts:
     label: "Flaky hero motion test fix pull request"
     url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/85"
     gate: "G4"
+  - kind: pr
+    label: "Release PR #95 (v0.4.0)"
+    url: "https://github.com/GritchJnr/claude-sdlc-agents/pull/95"
+    gate: "G5"
+  - kind: signoff
+    label: "Sign-off report"
+    url: "/docs/sdlc/site-visual-design/signoff/"
+    gate: "G5"
