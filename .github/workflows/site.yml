@@ -133,8 +133,10 @@ jobs:
             --remap '^https://github\.com/GritchJnr/claude-sdlc-agents/blob/main/([^#]*)(#.*)?$ file://${{ github.workspace }}/$1'
             '_site/**/*.html'
 
-      - name: Lighthouse CI - mobile Accessibility and Performance >= 0.9 on every page (AC-15)
+      - name: Lighthouse CI - mobile Accessibility and Performance >= 0.9 (AC-15; key pages on PRs, every page on main)
         id: lhci
+        env:
+          LHCI_SCOPE: ${{ github.event_name == 'pull_request' && 'key' || 'all' }}
         run: |
           export CHROME_PATH="$(find ~/.cache/puppeteer/chrome -type f -name chrome | head -1)"
           echo "Using Chrome at $CHROME_PATH"
@@ -143,8 +145,17 @@ jobs:
           cat "$RUNNER_TEMP/lhci.log"
           exit $rc
 
-      - name: Check Lighthouse CI covered every page (AC-23)
+      - name: Check Lighthouse CI covered every page (AC-23; key pages on PRs)
+        env:
+          LHCI_SCOPE: ${{ github.event_name == 'pull_request' && 'key' || 'all' }}
         run: |
+          if [ "$LHCI_SCOPE" = key ]; then
+            keys="$(node -p "require('./test/key-pages.json').length")"
+            logged="$(sed -n 's/^Lighthouse CI over \([0-9][0-9]*\) key pages (pull request scope).*/\1/p' "$RUNNER_TEMP/lhci.log" | head -1)"
+            echo "key pages: $keys; Lighthouse CI key pages: $logged (full sweep runs on push to main)"
+            test -n "$logged" && test "$logged" = "$keys"
+            exit 0
+          fi
           # Doc pages are sampled (ADR 0013): N = built - T + D, with D read from the LHCI log.
           built="$(find _site -name '*.html' | wc -l | tr -d ' ')"
           docs="$(find _site -path '*/docs/*' -name '*.html' | wc -l | tr -d ' ')"

@@ -1,6 +1,8 @@
 # 0009. Drive browser tests with the Playwright library under `node:test`, on three engines
 
-Date: 2026-12-17 · Status: Proposed · Feature: site-visual-design · Amends: [0003](0003-ci-checks-and-workflow-layout.md) (browser tool only)
+Date: 2026-12-17 · Status: Superseded by [0029](0029-cross-engine-sweeps-and-pr-lighthouse-on-key-pages.md) · Feature: site-visual-design · Amends: [0003](0003-ci-checks-and-workflow-layout.md) (browser tool only)
+
+Superseded on 2026-12-21 by [0029](0029-cross-engine-sweeps-and-pr-lighthouse-on-key-pages.md). Running every check on all three engines made the every-page sweeps (motion, nojs, network) the slowest part of CI once the doc pages were added. 0029 keeps this ADR's tool choice and runs those sweeps on WebKit and Firefox for the key pages only. This record is kept as it was, as the decision trail.
 
 ## Context
 The spec needs browser checks in Chromium, WebKit (iPhone profile, 390×844) and Firefox for the 3E list (AC-5–AC-12, AC-19, AC-25), Chromium-only checks for the rest, and screenshots from the same tool (AC-16). ADR 0003 picked Puppeteer and rejected Playwright to avoid a second browser download. That reason no longer holds, because Puppeteer has no WebKit. Today `npm test` is `node --test test/*.test.mjs`, and only `mobile.test.mjs` drives a browser. Puppeteer is still needed for `mmdc` and for the Chrome that LHCI uses. CI time budget: ≤ 8 extra minutes on a PR (NFR-8).

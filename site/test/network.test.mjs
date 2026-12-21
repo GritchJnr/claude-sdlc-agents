@@ -1,7 +1,7 @@
 import { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startServer, listPages } from "./helpers.mjs";
-import { forEachEngine, openPage, goto, runInteractions } from "./browser.mjs";
+import { forEachEngine, sweepRoutes, openPage, goto, runInteractions } from "./browser.mjs";
 
 let server, origin;
 before(async () => { ({ server, origin } = await startServer()); });
@@ -11,8 +11,9 @@ const routes = listPages().map((p) => p.route).filter((r) => !r.endsWith("404.ht
 
 // AC-4 (network part), NFR-4: every request, during load and the interactions, is to the page's own origin.
 forEachEngine("network", (t) => {
+  const engineRoutes = sweepRoutes(t.engine, routes);
   t.test("AC-4/NFR-4: every request on every page goes to the server origin", async () => {
-    for (const route of routes) {
+    for (const route of engineRoutes) {
       const { context, page } = await openPage(t.browser);
       const seen = [];
       page.on("request", (r) => { if (!/^(data|blob|about):/.test(r.url())) seen.push(r.url()); });

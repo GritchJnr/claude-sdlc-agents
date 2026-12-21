@@ -476,3 +476,16 @@ test("AC-23: the workflow compares the LHCI page count with the built HTML files
   assert.match(step[0], /find _site -path '\*\/docs\/\*' -name '\*\.html' \| wc -l/);
   assert.ok(workflow.indexOf(step[0]) > workflow.indexOf(lhci), "runs after LHCI");
 });
+
+test("AC-15 / AC-23: pull requests audit the key pages; pushes to main audit every page", () => {
+  const lhci = workflow.match(/- name: Lighthouse CI[\s\S]*?(?=\n      - name:)/)[0];
+  const check = workflow.match(/- name: Check Lighthouse CI covered every page[\s\S]*?(?=\n      - name:)/)[0];
+  const scope = /LHCI_SCOPE: \$\{\{ github\.event_name == 'pull_request' && 'key' \|\| 'all' \}\}/;
+  assert.match(lhci, scope, "LHCI step sets the PR-only key scope");
+  assert.match(check, scope, "count check uses the same scope");
+  assert.match(check, /key pages \(pull request scope\)/);
+  assert.match(check, /key-pages\.json/);
+  const script = readFileSync(join(siteDir, "scripts", "lhci.mjs"), "utf8");
+  assert.match(script, /process\.env\.LHCI_SCOPE === "key"/);
+  assert.match(script, /key pages \(pull request scope\)/);
+});

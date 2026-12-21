@@ -2,6 +2,8 @@
 
 Date: 2026-12-18 · Status: Proposed · Feature: site-visual-design · Amends: [0001](0001-jekyll-generator-reads-repo-sources.md) (generator also makes doc pages; relative links to rendered docs stay on the site), [0003](0003-ci-checks-and-workflow-layout.md) (LHCI samples doc pages), [0010](0010-walkthrough-runs-data-directory.md) (artefact `url` may be a site route)
 
+Amended by [0029](0029-cross-engine-sweeps-and-pr-lighthouse-on-key-pages.md) (on pull requests Lighthouse CI audits the key pages only; pushes to `main` keep this ADR's page set), ci-time.
+
 ## Context
 The owner approved T-15 on 2026-12-18 (spec addendum, AC-26 to AC-30). The walkthrough's spec, design, plan, sign-off and ADR links go to GitHub blob URLs today, so a CV reader leaves the site to read the run's evidence. The owner wants those documents on the site: each walkthrough run's `spec.md`, `design.md`, `plan.md` and `signoff.md` (if it exists), plus every ADR in `docs/adr/`. PRs and issues stay on GitHub, with a visible "leaves the site" cue.
 

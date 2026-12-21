@@ -30,6 +30,19 @@ export function parseEngines(env, ci) {
 }
 export const ENGINES = parseEngines(process.env, Boolean(process.env.CI));
 
+// Every-page sweeps (motion, nojs, network) cover every built page on Chromium, and only the
+// key pages (key-pages.json) on WebKit and Firefox. Doc pages share one layout, CSS and JS, so the
+// key pages exercise every template and script the other engines could treat differently, at a
+// fraction of the CI time. Throws if a key page is missing from `routes`, so the cross-engine
+// sweep can never silently shrink.
+export const KEY_ROUTES = JSON.parse(readFileSync(new URL("./key-pages.json", import.meta.url), "utf8")).map((k) => k.path);
+export function sweepRoutes(engine, routes, keyRoutes = KEY_ROUTES) {
+  if (engine === "chromium") return routes;
+  const missing = keyRoutes.filter((r) => !routes.includes(r));
+  if (missing.length) throw new Error(`key pages missing from the built routes: ${missing.join(", ")}`);
+  return keyRoutes;
+}
+
 // Only browser launch is retried (once), as launch can flake on a cold runner.
 // Navigation and assertions are never retried: a failure there is a real failure.
 const transient = (err) => /browserType\.launch/.test(String(err?.message ?? err));

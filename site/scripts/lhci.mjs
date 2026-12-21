@@ -4,7 +4,9 @@
 // kind (spec, design, plan, signoff, adr) the largest page by HTML bytes. They share one
 // layout, CSS and JS, so the largest page of a kind is the worst case for Performance;
 // docs.test runs the full axe rule set on every doc page for Accessibility.
-import { readdirSync, statSync } from "node:fs";
+// LHCI_SCOPE=key (set on pull requests) audits only the key pages (test/key-pages.json);
+// pushes to main audit the full set above.
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -29,6 +31,14 @@ if (!sitePages.length && !docPages.length) { console.error("No pages in _site; r
 const largest = new Map();
 for (const d of docPages) if (!largest.has(d.kind) || d.size > largest.get(d.kind).size) largest.set(d.kind, d);
 const sampled = [...largest.values()].map((d) => d.url).sort();
+if (process.env.LHCI_SCOPE === "key") {
+  const keys = JSON.parse(readFileSync(join(siteDir, "test", "key-pages.json"), "utf8")).map((k) => k.path + "index.html");
+  const missing = keys.filter((k) => !sitePages.includes(k));
+  if (missing.length) { console.error(`Key pages missing from _site: ${missing.join(", ")}`); process.exit(1); }
+  console.log(`Lighthouse CI over ${keys.length} key pages (pull request scope)`);
+  const r = spawnSync("npx", ["lhci", "autorun", ...keys.map((u) => `--collect.url=${u}`)], { cwd: siteDir, stdio: "inherit" });
+  process.exit(r.status ?? 1);
+}
 const urls = [...sitePages, ...sampled];
 console.log(`Lighthouse CI over ${urls.length} pages (${sitePages.length} site + ${sampled.length} of ${docPages.length} doc pages sampled)`);
 for (const d of largest.values()) console.log(`  doc sample (${d.kind}): ${d.url} ${d.size} bytes`);

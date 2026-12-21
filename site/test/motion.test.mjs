@@ -1,7 +1,7 @@
 import { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startServer, listPages } from "./helpers.mjs";
-import { forEachEngine, openPage, goto, runInteractions } from "./browser.mjs";
+import { forEachEngine, sweepRoutes, openPage, goto, runInteractions } from "./browser.mjs";
 
 let server, origin;
 before(async () => { ({ server, origin } = await startServer()); });
@@ -19,8 +19,9 @@ const scrollBehavior = (page) => page.evaluate(() => getComputedStyle(document.d
 
 // AC-7 (3E): motion respects prefers-reduced-motion.
 forEachEngine("motion", (t) => {
+  const engineRoutes = sweepRoutes(t.engine, routes);
   t.test("AC-7: with reduced motion, animations are opacity-only or <= 1 ms, scroll is instant", async () => {
-    for (const route of routes) {
+    for (const route of engineRoutes) {
       const { context, page } = await openPage(t.browser, { reducedMotion: "reduce" });
       try {
         await goto(page, origin + route);
@@ -35,7 +36,7 @@ forEachEngine("motion", (t) => {
   });
 
   t.test("AC-7: without the preference, nothing loops or runs over 5 s, and smooth scroll is on", async () => {
-    for (const route of routes) {
+    for (const route of engineRoutes) {
       const { context, page } = await openPage(t.browser, { reducedMotion: "no-preference" });
       try {
         await goto(page, origin + route);

@@ -1,7 +1,7 @@
 import { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startServer, listPages } from "./helpers.mjs";
-import { forEachEngine, openPage, goto } from "./browser.mjs";
+import { forEachEngine, sweepRoutes, openPage, goto } from "./browser.mjs";
 
 let server, origin;
 before(async () => { ({ server, origin } = await startServer()); });
@@ -25,9 +25,10 @@ const texts = (page) => page.evaluate(() => {
 
 // AC-19 (3E): JS off shows the same links and text as JS on, on every page.
 forEachEngine("nojs", (t) => {
+  const engineRoutes = sweepRoutes(t.engine, routes);
   t.test("AC-19: every page has the same main links and text with JS on and off", async () => {
-    assert.ok(routes.length > 0);
-    for (const route of routes) {
+    assert.ok(engineRoutes.length > 0);
+    for (const route of engineRoutes) {
       const on = await openPage(t.browser, { js: true });
       const off = await openPage(t.browser, { js: false });
       try {
