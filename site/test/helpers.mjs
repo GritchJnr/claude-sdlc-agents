@@ -210,10 +210,16 @@ export function rewordedProblems(baselineSegs, newText, reworded = {}) {
   const sentences = new Set(sentencesOf(baselineSegs));
   const plain = [...sentences].filter((s) => !Object.hasOwn(reworded, s));
   const score = (t) => plain.filter((s) => t.includes(s)).length;
-  const carrier = pages.reduce((best, t) => (score(t) > score(best) ? t : best), pages[0] ?? "");
+  const scores = pages.map(score);
+  const best = Math.max(0, ...scores);
+  // When no page holds any plain baseline sentence (best is 0) the carrier cannot be identified, so the
+  // replacement may be on any mapped page (the joined text) rather than wrongly pinned to the first page.
+  const ci = best > 0 ? scores.indexOf(best) : -1;
+  const carrier = ci >= 0 ? pages[ci] : joined;
+  const where = ci >= 0 ? `mapped page ${ci + 1} of ${pages.length}` : "any mapped page";
   for (const s of missingSentences(baselineSegs, joined)) {
     if (!Object.hasOwn(reworded, s)) problems.push(`missing sentence: ${s}`);
-    else if (!carrier.includes(reworded[s])) problems.push(`missing sentence: ${s} (its mapped replacement is absent from the page that should carry it)`);
+    else if (!carrier.includes(reworded[s])) problems.push(`missing sentence: ${s} (its mapped replacement is absent from ${where}, the page that should carry it)`);
   }
   for (const [old, now] of Object.entries(reworded)) {
     if (sentences.has(old) && joined.includes(old) && joined.includes(now)) problems.push(`reworded sentence still present with its replacement: ${old}`);

@@ -256,6 +256,13 @@ test("copy check: the one reworded sentence is excused narrowly, everything else
   const carrier = text("<main><ul><li>Another line here.</li><li>Third line here.</li></ul></main>"), other = text(`<main><ul><li>${NEW}</li></ul></main>`);
   assert.equal(rewordedProblems(base2, [carrier, other], map).length, 1, "replacement only on another page");
   assert.equal(rewordedProblems(base2, [other, carrier], map).length, 1, "page order does not matter");
+  assert.match(rewordedProblems(base2, [other, carrier], map)[0], /mapped page 2 of 2/, "the problem names the carrier page");
+  // no page holds a plain baseline sentence, so the carrier is unknown: the replacement on any page excuses it
+  const base3 = pageSegments(`<main><ul><li>${OLD}</li></ul></main>`);
+  const empty = text("<main><ul><li>Unrelated words.</li></ul></main>");
+  assert.deepEqual(rewordedProblems(base3, [empty, other], map), [], "no identifiable carrier: replacement on the second page is excused");
+  assert.deepEqual(rewordedProblems(base3, [other, empty], map), []);
+  assert.match(rewordedProblems(base3, [empty, empty], map)[0], /any mapped page/);
   assert.deepEqual(rewordedProblems(base2, [text(`<main><ul><li>${NEW}</li><li>Another line here.</li><li>Third line here.</li></ul></main>`), other], map), []);
   // (b): the replacement is listed only where the baseline page had the old sentence
   assert.deepEqual(rewordedAllowed(base, map), [NEW]);
