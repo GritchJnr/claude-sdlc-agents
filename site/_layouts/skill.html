@@ -1,0 +1,14 @@
+---
+layout: default
+---
+<article class="skill">
+  <h1>{{ page.title | escape }}</h1>
+  <div class="skill-tldr">
+    <p class="skill-tldr__label">{{ site.data.copy.skills.tldr | escape }}</p>
+    <p class="skill-tldr__text">{{ page.tldr | escape }}</p>
+  </div>
+  <p><a href="{{ '/skills/' | relative_url }}">{{ site.data.copy.skills.all | escape }}</a></p>
+  <div class="skill-body" data-source="{{ page.skill.file | escape }}">
+    {{ content }}
+  </div>
+</article>

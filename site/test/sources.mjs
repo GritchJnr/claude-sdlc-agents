@@ -30,3 +30,8 @@ export const phaseRows = rowsAfter(/\|\s*Phase\s*\|\s*Skill\s*\|/).map(([cell, s
 
 // Gate ids from the README Gates table, in order ("G0".."G5").
 export const gateIds = rowsAfter(/\|\s*Gate\s*\|\s*When\s*\|/).map(([cell]) => cell.match(/^(G\d+)\b/)[1]);
+
+// README "## Skills" table: [{ name, does }], sorted by name. `does` has backticks dropped and whitespace collapsed.
+export const skillRows = rowsAfter(/\|\s*Skill\s*\|\s*Used by\s*\|/)
+  .map(([skill, , does]) => ({ name: skill.replace(/`/g, "").trim(), does: does.replace(/`/g, "").replace(/\s+/g, " ").trim() }))
+  .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

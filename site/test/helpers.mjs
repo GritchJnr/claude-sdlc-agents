@@ -197,13 +197,13 @@ export const pageText = (segs) => segs.join(" ");
 export const missingSentences = (baselineSegs, newText) =>
   [...new Set(sentencesOf(baselineSegs))].filter((s) => !newText.includes(s));
 
-// AC-21(a) with the one named exception (BASELINE_REWORDED, copy-page-map.mjs). Returns problem strings.
+// AC-21(a) with the named exceptions (BASELINE_REWORDED and BASELINE_DROPPED_LABELS, copy-page-map.mjs). Returns problem strings.
 // `newText` is the text of one new page, or an array of the texts of every new page the route maps to.
 // A missing sentence is excused only if it is a key of `reworded` AND its exact replacement is on the
 // page that carries the rest of the baseline (the mapped page holding the most baseline sentences, the
 // first on a tie), not merely on some other mapped page. A key whose old sentence is still present is a
 // problem too (the exception is for a rewording, not a copy).
-export function rewordedProblems(baselineSegs, newText, reworded = {}) {
+export function rewordedProblems(baselineSegs, newText, reworded = {}, dropped = {}) {
   const problems = [];
   const pages = Array.isArray(newText) ? newText : [newText];
   const joined = pages.join(" ");
@@ -218,6 +218,7 @@ export function rewordedProblems(baselineSegs, newText, reworded = {}) {
   const carrier = ci >= 0 ? pages[ci] : joined;
   const where = ci >= 0 ? `mapped page ${ci + 1} of ${pages.length}` : "any mapped page";
   for (const s of missingSentences(baselineSegs, joined)) {
+    if (Object.hasOwn(dropped, s)) continue; // BASELINE_DROPPED_LABELS (ADR 0033): an exact label, nothing longer
     if (!Object.hasOwn(reworded, s)) problems.push(`missing sentence: ${s}`);
     else if (!carrier.includes(reworded[s])) problems.push(`missing sentence: ${s} (its mapped replacement is absent from ${where}, the page that should carry it)`);
   }

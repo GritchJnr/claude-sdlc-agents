@@ -13,7 +13,7 @@
         <dt>Gate</dt>
         <dd>{{ p.gate | escape }}</dd>
       </dl>
-      <p><a href="{{ '/phases/' | append: p.slug | append: '/' | relative_url }}">{{ site.data.copy.pipeline.open_phase }}</a></p>
+      <p><a href="{{ '/skills/' | append: p.skill | append: '/' | relative_url }}">{{ site.data.copy.pipeline.open_skill }}</a></p>
     </div>
   </li>
 {%- endfor %}

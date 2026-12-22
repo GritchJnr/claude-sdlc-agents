@@ -10,7 +10,7 @@ import { gateIds } from "./sources.mjs";
 const pages = listPages();
 const siteDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-const navRoutes = ["/", "/pipeline/", "/phases/", "/agents/", "/walkthrough/", "/quick-start/"]
+const navRoutes = ["/", "/pipeline/", "/skills/", "/agents/", "/walkthrough/", "/quick-start/"]
   .map((r) => baseUrl + r);
 
 const navBlocks = (html) => [...html.matchAll(/<nav[\s\S]*?<\/nav>/gi)].map((m) => m[0]);
@@ -53,7 +53,7 @@ test("NFR-1: skip link and main landmark on every page", () => {
 });
 
 // ---- Landing page (AC-2) ----
-import { plugin, phases } from "./sources.mjs";
+import { plugin, phases, phaseRows as readmePhaseRows, skillRows } from "./sources.mjs";
 import { outDir } from "./helpers.mjs";
 
 const landing = read(join(outDir, "index.html"));
@@ -69,7 +69,7 @@ test("AC-2: landing shows plugin name, description and version from plugin.json"
 
 test("AC-2: landing links to the section pages and the repo", () => {
   const links = hrefs(landing);
-  for (const r of ["/pipeline/", "/walkthrough/", "/quick-start/", "/phases/", "/agents/"]) {
+  for (const r of ["/pipeline/", "/walkthrough/", "/quick-start/", "/skills/", "/agents/"]) {
     assert.ok(links.includes(baseUrl + r), `landing lacks link to ${r}`);
   }
   assert.ok(links.includes(repoUrl), "landing lacks repo link");
@@ -78,9 +78,17 @@ test("AC-2: landing links to the section pages and the repo", () => {
 test("AC-2: landing has one link per README phase row", () => {
   assert.equal(phases.length, 8);
   const links = hrefs(landing);
-  for (const p of phases) {
-    assert.ok(links.includes(`${baseUrl}/phases/${p.slug}/`), `landing lacks link to phase ${p.slug}`);
+  for (const p of readmePhaseRows) {
+    assert.ok(links.includes(`${baseUrl}/skills/${p.skill}/`), `landing lacks link to the skill page of phase ${p.slug}`);
   }
+  assert.equal(readmePhaseRows[0].skill, "sdlc", "phase 0 links the orchestrator skill");
+});
+
+test("AC-14: the Explore item is Skills linking /skills/, and there is no Phases item", () => {
+  const items = [...landing.matchAll(/<li><a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [m[1], m[2]]);
+  assert.ok(items.some(([h, t]) => h === `${baseUrl}/skills/` && t === "Skills"), "no Skills item");
+  assert.ok(!items.some(([, t]) => t === "Phases"), "a Phases item is still there");
+  assert.doesNotMatch(landing, /href="[^"]*\/phases\//);
 });
 
 test("data shape: gates match the README Gates table; requirements and mermaid are non-empty", () => {
@@ -100,21 +108,9 @@ test("data shape: gates match the README Gates table; requirements and mermaid a
   assert.ok(d.readme.mermaid.trim().length > 0);
 });
 
-// ---- Phase pages (AC-5, AC-2) ----
+// ---- Skill pages (AC-5, AC-2): the README Skills table drives the folder list ----
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { repoRoot } from "./sources.mjs";
-
-const readmeText = readFileSync(join(repoRoot, "README.md"), "utf8");
-// Independent row parser: [{ number, name, slug, skill, agents, gate }].
-const phaseRows = readmeText
-  .split("\n")
-  .filter((l) => /^\|\s*\d+ /.test(l))
-  .map((l) => {
-    const [cell, skill, agents, gate] = l.split("|").slice(1, -1).map((c) => c.trim());
-    const [, number, name] = cell.match(/^(\d+)\s+(.*)$/);
-    return { number, name, slug: phases.find((p) => p.number === Number(number)).slug,
-      skill: skill.replace(/`/g, ""), agents, gate };
-  });
 
 const decode = (s) => s
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
@@ -131,56 +127,39 @@ function firstParagraph(skill) {
   return norm(block.replace(/[`*]/g, ""));
 }
 
-const phasePages = pages.filter((p) => /^\/claude-sdlc-agents\/phases\/[^/]+\/$/.test(p.route));
+const readmeText = readFileSync(join(repoRoot, "README.md"), "utf8");
+const skillPages = pages.filter((p) => /^\/claude-sdlc-agents\/skills\/[^/]+\/$/.test(p.route));
+const skillDirs = readdirSync(join(repoRoot, "skills")).filter((n) => existsSync(join(repoRoot, "skills", n, "SKILL.md"))).sort();
 
-test("AC-5: exactly 8 phase pages, one per README row", () => {
-  assert.equal(phaseRows.length, 8);
-  assert.equal(phasePages.length, 8);
-  assert.deepEqual(phasePages.map((p) => p.route.split("/")[3]).sort(), phaseRows.map((p) => p.slug).sort());
+test("AC-5: one skill page per skill folder, and the README Skills table lists the same folders", () => {
+  assert.ok(skillDirs.length > 0);
+  assert.deepEqual(skillPages.map((p) => p.route.split("/")[3]).sort(), skillDirs);
+  assert.deepEqual(skillRows.map((r) => r.name), skillDirs);
 });
 
-test("AC-5: each phase page shows its row's skill, agents, gate and the SKILL.md opening paragraph", () => {
-  for (const row of phaseRows) {
-    const html = read(join(outDir, "phases", row.slug, "index.html"));
-    const text = textOf(html);
-    assert.ok(text.includes(`Phase ${row.number}: ${row.name}`), `${row.slug}: title`);
-    assert.ok(text.includes(row.skill), `${row.slug}: skill`);
-    assert.ok(text.includes(row.agents), `${row.slug}: agents "${row.agents}"`);
-    assert.ok(text.includes(row.gate), `${row.slug}: gate`);
-    assert.ok(text.includes(firstParagraph(row.skill)), `${row.slug}: first SKILL.md paragraph`);
+test("AC-5: each skill page shows the opening paragraph of its SKILL.md and not its front matter", () => {
+  for (const name of skillDirs) {
+    const text = inlineText(read(join(outDir, "skills", name, "index.html")));
+    assert.ok(text.includes(firstParagraph(name)), `${name}: first SKILL.md paragraph`);
+    assert.doesNotMatch(text, /metadata:|version: "/, `${name}: front matter leaked`);
   }
 });
 
-test("AC-5: SKILL.md front matter is not shown on the phase pages", () => {
-  for (const row of phaseRows) {
-    const html = read(join(outDir, "phases", row.slug, "index.html"));
-    assert.doesNotMatch(textOf(html), /metadata:|version: "/, `${row.slug}: front matter leaked`);
+test("AC-5: skill pages link back to the skills index", () => {
+  for (const name of skillDirs) {
+    assert.ok(hrefs(read(join(outDir, "skills", name, "index.html"))).includes(`${baseUrl}/skills/`), `${name}: no link to /skills/`);
   }
 });
 
-test("AC-5: phase pages link back to the phases index", () => {
-  for (const row of phaseRows) {
-    const html = read(join(outDir, "phases", row.slug, "index.html"));
-    assert.ok(hrefs(html).includes(`${baseUrl}/phases/`), `${row.slug}: no link to /phases/`);
-  }
+test("AC-2: every README phase row's skill has a built page", () => {
+  for (const p of readmePhaseRows) assert.ok(existsSync(join(outDir, "skills", p.skill, "index.html")), `${p.slug}: skills/${p.skill}/ not built`);
 });
 
-test("AC-2: /phases/ links to all 8 phase pages and each link resolves to a built page", () => {
-  const html = read(join(outDir, "phases", "index.html"));
-  const links = hrefs(html);
-  for (const p of phaseRows) {
-    const href = `${baseUrl}/phases/${p.slug}/`;
-    assert.ok(links.includes(href), `/phases/ lacks ${href}`);
-    assert.ok(existsSync(join(outDir, "phases", p.slug, "index.html")));
-  }
-});
-
-test("AC-5: no relative links remain in phase pages (all point at GitHub blob URLs, the site, or an anchor)", () => {
-  for (const row of phaseRows) {
-    const html = read(join(outDir, "phases", row.slug, "index.html"));
-    const main = html.match(/<main[\s\S]*<\/main>/)[0];
+test("AC-5: no relative links remain in skill pages (all point at GitHub blob URLs, the site, or an anchor)", () => {
+  for (const name of skillDirs) {
+    const main = read(join(outDir, "skills", name, "index.html")).match(/<main[\s\S]*<\/main>/)[0];
     for (const h of hrefs(main)) {
-      assert.ok(/^(https?:\/\/|#|mailto:)/.test(h) || h.startsWith(baseUrl + "/"), `${row.slug}: relative link ${h}`);
+      assert.ok(/^(https?:\/\/|#|mailto:)/.test(h) || h.startsWith(baseUrl + "/"), `${name}: relative link ${h}`);
     }
   }
 });
@@ -410,14 +389,14 @@ test("AC-1: every route in the design Interfaces table is built", async () => {
   const agentNames = readdirSync(join(repoRoot, "agents"))
     .filter((f) => f.endsWith(".md")).map((f) => f.replace(/\.md$/, ""));
   assert.ok(agentNames.length > 0, "no agents/*.md found");
-  const phaseDirs = readdirSync(join(outDir, "phases"), { withFileTypes: true })
-    .filter((d) => d.isDirectory());
-  assert.equal(phaseDirs.length, 8, "expected 8 phase pages");
+  const skillNames = readdirSync(join(repoRoot, "skills"), { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(repoRoot, "skills", d.name, "SKILL.md"))).map((d) => d.name);
+  assert.ok(skillNames.length > 0, "no skills/*/SKILL.md found");
   const routes = [
-    "index.html", "pipeline/index.html", "phases/index.html", "agents/index.html",
+    "index.html", "pipeline/index.html", "skills/index.html", "agents/index.html",
     "walkthrough/index.html", "walkthrough/pages-showcase/index.html", "walkthrough/site-visual-design/index.html",
     "quick-start/index.html", "404.html",
-    ...phaseDirs.map((d) => `phases/${d.name}/index.html`),
+    ...skillNames.map((n) => `skills/${n}/index.html`),
     ...agentNames.map((n) => `agents/${n}/index.html`),
     // T-15 (ADR 0013): one page per rendered doc, route mirroring the repo path.
     ...docRoutes().map((d) => `${d.route.replace(/^\//, "")}index.html`),

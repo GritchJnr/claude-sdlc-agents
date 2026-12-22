@@ -5,8 +5,8 @@
   path: /
 - label: Pipeline
   path: /pipeline/
-- label: Phases
-  path: /phases/
+- label: Skills
+  path: /skills/
 - label: Agents
   path: /agents/
 - label: Walkthrough

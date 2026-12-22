@@ -19,7 +19,7 @@ function buildWith(mutate, wanted) {
     for (const f of ["_config.yml", "Gemfile", "Gemfile.lock", "index.md"]) {
       cpSync(join(repoRoot, "site", f), join(dir, "site", f));
     }
-    for (const d of ["_plugins", "_layouts", "_includes", "_data", "assets", "phases", "agents"]) {
+    for (const d of ["_plugins", "_layouts", "_includes", "_data", "assets", "skills", "agents"]) {
       cpSync(join(repoRoot, "site", d), join(dir, "site", d), { recursive: true });
     }
     mutate(dir);

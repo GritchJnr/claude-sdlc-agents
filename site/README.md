@@ -95,13 +95,22 @@ Use `xdg-open` on Linux or `start` on Windows in place of `open`. The key
 pages are listed in `test/key-pages.json`. Artifacts expire after 14 days.
 See ADR 0011 for the screenshots and ADR 0009 for the browser harness.
 
+## Skill pages
+
+Each `skills/<name>/SKILL.md` gets a page at `/skills/<name>/`, built by
+`_plugins/sdlc_skills.rb`. The route comes from the folder name, never from front
+matter. The card summary is the README Skills table's `Does` cell. The page opens
+with a website-only TL;DR from `_data/skill-tldr.yml` (one entry per skill folder; the
+build fails, naming the file and skill, if one is missing, blank or orphaned), then the
+SKILL.md body. The old `/phases/` URLs are gone and do not redirect.
+
 ## What each CI check covers
 
 The workflow is `.github/workflows/site.yml`. It runs on pull requests that
 touch the site or its sources, and on every push to `main`.
 
 - Build: `npm run build` exits 0.
-- Tests: routes exist (one page per phase and per agent, plus `404.html`),
+- Tests: routes exist (one page per skill and per agent, plus `404.html`),
   nav and titles, the pipeline diagram, quick start, walkthrough structure,
   no scripts, and a 400px mobile layout, on three browser engines.
 - Screenshots and contact sheet: the `site-screenshots` artifact above.
@@ -128,12 +137,12 @@ with no edit under `site/`. A run is any file in `_data/walkthrough/`. `intervie
 - The page title and `<h1>` are the source's first `# ` line, which is taken out of
   the body. The build fails, naming the file, if there is no such line, if two docs
   have the same title, or if a heading id would be `main` (the layout's id).
-- The body goes through the same safe pipeline as the agent and phase pages:
+- The body goes through the same safe pipeline as the agent and skill pages:
   source HTML is escaped, `on*` and `style` attributes are stripped, Liquid does
   not run. A `mermaid` fence is shown as a code block, not drawn.
 - A relative link to another rendered doc stays on the site and keeps its
   `#fragment`. Any other relative link goes to the file on GitHub. This rule also
-  applies on the phase and agent pages.
+  applies on the skill and agent pages.
 - Every link to `github.com` on a run page or a doc page ends with the cue
   "↗ GitHub". It is text inside the link (`_includes/ext.html`, word from
   `external.github` in `copy.yml`), never an icon alone, and the link does not

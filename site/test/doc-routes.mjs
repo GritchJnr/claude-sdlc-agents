@@ -72,8 +72,8 @@ export const plainText = (s) => s
 export const readSource = (path, root = repoRoot) => readFileSync(join(root, path), "utf8");
 
 // The inner HTML of the generated body (`<div class="doc-body" data-source="...">`).
-export function docBody(html) {
-  const start = html.indexOf('<div class="doc-body"');
+export function docBody(html, cls = "doc-body") {
+  const start = html.indexOf(`<div class="${cls}"`);
   if (start < 0) return null;
   const open = html.indexOf(">", start) + 1;
   let depth = 1, i = open;
@@ -89,7 +89,7 @@ export function docBody(html) {
 }
 
 // The page with the generated body removed (what AC-21(b) must still check on a doc page).
-export function withoutDocBody(html) {
-  const b = docBody(html);
+export function withoutDocBody(html, cls = "doc-body") {
+  const b = docBody(html, cls);
   return b ? html.slice(0, b.start) + html.slice(b.closeEnd) : html;
 }

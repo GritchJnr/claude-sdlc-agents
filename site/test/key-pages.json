@@ -1,8 +1,8 @@
 [
   { "slug": "home", "path": "/claude-sdlc-agents/" },
   { "slug": "pipeline", "path": "/claude-sdlc-agents/pipeline/" },
-  { "slug": "phases", "path": "/claude-sdlc-agents/phases/" },
-  { "slug": "phase-1-requirements", "path": "/claude-sdlc-agents/phases/1-requirements/" },
+  { "slug": "skills", "path": "/claude-sdlc-agents/skills/" },
+  { "slug": "skill-sdlc-requirements", "path": "/claude-sdlc-agents/skills/sdlc-requirements/" },
   { "slug": "agents", "path": "/claude-sdlc-agents/agents/" },
   { "slug": "agent-sdlc-architect", "path": "/claude-sdlc-agents/agents/sdlc-architect/" },
   { "slug": "walkthrough", "path": "/claude-sdlc-agents/walkthrough/" },

@@ -8,7 +8,7 @@ before(async () => { ({ server, origin } = await startServer()); });
 after(() => { server?.close(); });
 
 const B = "/claude-sdlc-agents";
-const keyPaths = ["/", "/pipeline/", "/phases/", "/phases/1-requirements/", "/agents/", "/agents/sdlc-architect/", "/walkthrough/"].map((p) => B + p);
+const keyPaths = ["/", "/pipeline/", "/skills/", "/skills/sdlc-requirements/", "/agents/", "/agents/sdlc-architect/", "/walkthrough/"].map((p) => B + p);
 const other = (t) => (t === "dark" ? "light" : "dark");
 const themeOf = (page) => page.evaluate(() => document.documentElement.dataset.theme);
 const pressed = (page) => page.getAttribute(".theme-toggle", "aria-pressed");

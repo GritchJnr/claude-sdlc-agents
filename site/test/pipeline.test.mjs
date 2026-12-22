@@ -17,12 +17,15 @@ const css = readFileSync(join(siteDir, "assets/css/site.css"), "utf8");
 const copy = JSON.parse(spawnSync("ruby", ["-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.safe_load(File.read(ARGV[0])))", join(siteDir, "_data/copy.yml")], { encoding: "utf8" }).stdout || "{}");
 
 
-test("AC-21: pipeline.open_phase is a key in copy.yml and is the link text on every phase", () => {
-  assert.ok(copy.pipeline?.open_phase, "copy.yml pipeline.open_phase missing");
+test("AC-15, AC-21: pipeline.open_skill is a key in copy.yml, mentions a skill, and is the link text on every phase", () => {
+  assert.ok(copy.pipeline?.open_skill, "copy.yml pipeline.open_skill missing");
+  assert.match(copy.pipeline.open_skill, /skill/i);
+  assert.equal(copy.pipeline.open_phase, undefined, "pipeline.open_phase should be gone");
   const html = read(join(outDir, "pipeline", "index.html"));
-  const links = [...html.matchAll(/<a [^>]*href="[^"]*\/phases\/[^"]+\/">([^<]*)<\/a>/g)].map((m) => m[1]);
+  const links = [...html.matchAll(/<a [^>]*href="[^"]*\/skills\/[^"]+\/">([^<]*)<\/a>/g)].map((m) => m[1]);
   assert.equal(links.length, phaseRows.length);
-  links.forEach((l) => assert.equal(l, copy.pipeline.open_phase));
+  links.forEach((l) => assert.equal(l, copy.pipeline.open_skill));
+  assert.doesNotMatch(html, /href="[^"]*\/phases\//);
 });
 
 test("AC-10: the built markup is an ol[data-pipeline] with one step per README row and ids for the script", () => {
@@ -85,7 +88,7 @@ forEachEngine("pipeline", (t) => {
             const panel = await panelOf(page, p.slug);
             assert.ok(panel.visible, `${p.name}: panel not visible`);
             assert.deepEqual(panel.dd, [p.skill, ws(p.agents), ws(p.gate)]);
-            assert.equal(panel.href, `${baseUrl}/phases/${p.slug}/`);
+            assert.equal(panel.href, `${baseUrl}/skills/${p.skill}/`);
             const hidden = await page.evaluate(() => [...document.querySelectorAll(".pipeline__panel")].filter((e) => e.hidden).length);
             assert.equal(hidden, phaseRows.length - 1);
           }
@@ -137,7 +140,7 @@ forEachEngine("pipeline", (t) => {
         assert.deepEqual(panel.dd, [p.skill, ws(p.agents), ws(p.gate)]);
         const box = await page.evaluate((s) => { const b = document.querySelector(`#pp-${s} a`).getBoundingClientRect(); return b.width * b.height; }, p.slug);
         assert.ok(box > 0, `${p.name}: link has no box`);
-        assert.equal(await panelOf(page, p.slug).then((x) => x.href), `${baseUrl}/phases/${p.slug}/`);
+        assert.equal(await panelOf(page, p.slug).then((x) => x.href), `${baseUrl}/skills/${p.skill}/`);
       }
       assert.equal(await page.locator("button[aria-expanded]").count(), 0);
       assert.equal(await page.locator("[data-pipeline][data-enhanced]").count(), 0);

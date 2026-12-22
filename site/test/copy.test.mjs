@@ -4,9 +4,9 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, sta
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
-import { phaseRows } from "./sources.mjs";
+import { phaseRows, skillRows } from "./sources.mjs";
 import { listPages, read, repoRoot, siteDir, outDir, pageSegments, pageText, missingSentences, leftoverText, sentencesOf, normaliseQuotes, assertBaseline, baselineProblems, fillBaselineData, rewordedProblems, rewordedAllowed } from "./helpers.mjs";
-import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX, DOC_ROUTE_PREFIX, BASELINE_HEAD_FILE, BASELINE_ADDED_KEYS, BASELINE_REWORDED } from "./copy-page-map.mjs";
+import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX, DOC_ROUTE_PREFIX, BASELINE_HEAD_FILE, BASELINE_ADDED_KEYS, BASELINE_REWORDED, BASELINE_DROPPED_LABELS, BASELINE_RETIRED } from "./copy-page-map.mjs";
 import { blobToRoute, withoutDocBody, docBody } from "./doc-routes.mjs";
 
 // AC-21 / NFR-7 (ADR 0028; 0012 is superseded). Baseline = the v0.3.0 templates rebuilt on current sources,
@@ -65,6 +65,16 @@ function builtByText(copyLeaves) {
   return `${v("before")} ${v("link_a")} ${v("between")} ${v("link_b")}${v("after")}`.replace(/\s+/g, " ").trim();
 }
 
+// The balanced <div ...>...</div> that starts `html` (the v0.3.0 phase page's skill-body, which may hold nested divs).
+function skillBodyHtml(html) {
+  let depth = 0;
+  for (const m of html.matchAll(/<(\/?)div\b[^>]*>/g)) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return html.slice(0, m.index + m[0].length);
+  }
+  assert.fail("unbalanced skill-body div in the baseline page");
+}
+
 let baseline; // Map route -> segments
 let tmp;
 
@@ -108,6 +118,13 @@ function buildBaseline() {
     // AC-21 exclusion (design "AC-21 page map"): AC-7 replaced the v0.3.0 walkthrough table with the
     // timeline, so its <thead> text (Gate, Name, Passed) is not required. Nothing else is excluded.
     if (route === WT_ROUTE) htmlText = htmlText.replace(/<thead>[\s\S]*?<\/thead>/g, "");
+    const retired = BASELINE_RETIRED[route];
+    if (retired?.keep === "none") return; // ADR 0033: nothing from this route is required
+    if (retired?.keep === "skill-body") {
+      const i = htmlText.indexOf('<div class="skill-body">');
+      assert.ok(i >= 0, `${route}: no skill-body in the ${TAG} page`);
+      htmlText = skillBodyHtml(htmlText.slice(i));
+    }
     pages.set(route, pageSegments(htmlText));
   });
   walk(root);
@@ -121,15 +138,22 @@ after(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
 const newPageFiles = new Map(listPages().map((p) => [p.route, p.file]));
 const isDoc = (route) => route.startsWith(DOC_ROUTE_PREFIX);
 // A doc page is checked without its generated body (source text, AC-30(b)); everything else on it is checked as usual.
-const newPages = () => new Map([...newPageFiles].map(([route, file]) => [route, pageSegments(isDoc(route) ? withoutDocBody(read(file)) : read(file))]));
+const PIPELINE_LABELS = ["Skill", "Agents, in order", "Gate"];
+const loadTldrFile = () => JSON.parse(spawnSync("ruby", ["-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.safe_load(File.read(ARGV[0])))", join(siteDir, "_data", "skill-tldr.yml")], { encoding: "utf8" }).stdout);
+const SKILL_PREFIX = "/claude-sdlc-agents/skills/";
+const isSkillPage = (route) => route.startsWith(SKILL_PREFIX) && route !== SKILL_PREFIX;
+// `skillText`: keep a skill page's generated SKILL.md body (needed by (a), the retired phase text is checked there);
+// (b) drops it, because it is source text (ADR 0033), like a doc body.
+const newPages = ({ skillText = false } = {}) => new Map([...newPageFiles].map(([route, file]) => [route,
+  pageSegments(isDoc(route) ? withoutDocBody(read(file)) : isSkillPage(route) && !skillText ? withoutDocBody(read(file), "skill-body") : read(file))]));
 const targetsOf = (route, head) => {
-  const mapped = PAGE_MAP[route] ?? [route];
+  const mapped = PAGE_MAP[route] ?? (BASELINE_RETIRED[route] ? [BASELINE_RETIRED[route].to] : [route]);
   const found = mapped.filter((r) => head.has(r));
   return { mapped, found };
 };
 
 test("AC-21(a): every v0.3.0 sentence is still on its mapped page, word for word", () => {
-  const head = newPages();
+  const head = newPages({ skillText: true });
   assert.ok(head.size > 0, "new build has 0 pages");
   let checked = 0;
   const problems = [];
@@ -138,7 +162,7 @@ test("AC-21(a): every v0.3.0 sentence is still on its mapped page, word for word
     if (!found.length) { problems.push(`${route}: none of ${mapped.join(", ")} exists in the new build`); continue; }
     const text = found.map((r) => pageText(head.get(r)));
     checked += segs.length;
-    for (const p of rewordedProblems(segs, text, BASELINE_REWORDED)) problems.push(`${route} -> ${found.join(" + ")}: ${p}`);
+    for (const p of rewordedProblems(segs, text, BASELINE_REWORDED, BASELINE_DROPPED_LABELS)) problems.push(`${route} -> ${found.join(" + ")}: ${p}`);
   }
   assert.ok(checked > 0, "no baseline text was checked");
   assert.deepEqual(problems, [], `AC-21(a) failures:\n${problems.join("\n")}`);
@@ -173,12 +197,23 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
   const mappedBaseline = (route) => [...baseline].filter(([r]) => targetsOf(r, head).found.includes(route));
   for (const [route, segs] of head) {
     // Walkthrough pages share the v0.3.0 walkthrough page's chrome, headings and table labels.
-    const base = [...mappedBaseline(route), ...(isWalkthrough(route) || isDoc(route) ? [[WT_ROUTE, baseline.get(WT_ROUTE)]] : [])];
+    // Skill pages (ADR 0033) share the chrome of the other index and detail pages: the agents index baseline.
+    const AGENTS_ROUTE = "/claude-sdlc-agents/agents/";
+    const base = [...mappedBaseline(route), ...(isWalkthrough(route) || isDoc(route) ? [[WT_ROUTE, baseline.get(WT_ROUTE)]] : []),
+      ...(route === SKILL_PREFIX || isSkillPage(route) ? [[AGENTS_ROUTE, baseline.get(AGENTS_ROUTE)]] : [])];
     // T-11: the pipeline component shows README phase rows (data, not new copy) and reuses the phase page's labels.
+    // ADR 0033 retired the phase pages' chrome from the baseline, so the labels are listed here, on /pipeline/ only.
     const pipelineData = route === "/claude-sdlc-agents/pipeline/"
-      ? [...phaseRows.flatMap((p) => [`${p.number} ${p.name}`, p.skill, p.agents, p.gate]),
-        ...[...baseline].filter(([r]) => r.startsWith("/claude-sdlc-agents/phases/")).flatMap(([, b]) => b)]
+      ? [...phaseRows.flatMap((p) => [`${p.number} ${p.name}`, p.skill, p.agents, p.gate]), ...PIPELINE_LABELS]
       : [];
+    // ADR 0033: generated source text is allowed only on its own route: the skill name (h1, title), its TL;DR,
+    // and on /skills/ the names and README Does cells.
+    const skillData = [];
+    if (route === SKILL_PREFIX) skillData.push(...skillRows.flatMap((r) => [r.name, r.does]), `${copyLeaves.find((l) => l.path === "skills.title").value} · sdlc`);
+    if (isSkillPage(route)) {
+      const name = route.slice(SKILL_PREFIX.length).replace(/\/$/, "");
+      skillData.push(name, `${name} · sdlc`, loadTldrFile()[name].replace(/\s+/g, " ").trim());
+    }
     // T-12: the escalation badge on /agents/ shows config/sdlc.json's escalationModel (data, not new copy).
     const agentData = route === "/claude-sdlc-agents/agents/"
       ? [JSON.parse(readFileSync(join(repoRoot, "config", "sdlc.json"), "utf8")).escalationModel] : [];
@@ -200,6 +235,7 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
       ? (baseline.get(WT_ROUTE) ?? []).filter((b) => /^View the source/.test(b)).map((b) => `${b}↗ ${copyLeaves.find((l) => l.path === "external.github").value}`) : [];
     const allowed = [
       ...pipelineData,
+      ...skillData,
       ...footerCue,
       ...agentData,
       ...docData,
@@ -231,13 +267,39 @@ test("copy check: a removed sentence and an unlisted new sentence are both caugh
   assert.deepEqual(leftoverText(added, ["Title", "Keep this sentence. And this one too.", "Brand new words here."]), []);
 });
 
+// ADR 0033 shape tests: any further entry in these lists must change them, and needs an ADR.
+test("ADR 0033: BASELINE_DROPPED_LABELS is exactly Phases, and no main nav link says Phases", () => {
+  assert.deepEqual(Object.keys(BASELINE_DROPPED_LABELS), ["Phases"]);
+  for (const reason of Object.values(BASELINE_DROPPED_LABELS)) assert.ok(reason.length > 10, "a reason is given");
+  for (const [route, file] of newPageFiles) {
+    const nav = read(file).match(/<nav\b[^>]*aria-label="Main"[^>]*>[\s\S]*?<\/nav>/);
+    if (!nav) continue;
+    const texts = [...nav[0].matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => m[1].replace(/<[^>]*>/g, "").trim());
+    assert.ok(!texts.includes("Phases"), `${route}: a nav link still says Phases`);
+  }
+});
+
+test("ADR 0033: BASELINE_RETIRED is /phases/ plus one entry per README phase row, each matching a v0.3.0 route", () => {
+  const phaseRoutes = phaseRows.map((p) => `/claude-sdlc-agents/phases/${p.slug}/`);
+  assert.deepEqual(Object.keys(BASELINE_RETIRED).sort(), ["/claude-sdlc-agents/phases/", ...phaseRoutes].sort());
+  assert.equal(BASELINE_RETIRED["/claude-sdlc-agents/phases/"].keep, "none");
+  for (const p of phaseRows) assert.deepEqual(BASELINE_RETIRED[`/claude-sdlc-agents/phases/${p.slug}/`], { to: `/claude-sdlc-agents/skills/${p.skill}/`, keep: "skill-body" });
+  assert.equal(BASELINE_RETIRED[phaseRoutes[0]].to, "/claude-sdlc-agents/skills/sdlc/", "phase 0 maps to sdlc");
+  // every retired route was a real v0.3.0 page (kept ones are in the baseline map), and none is built now
+  for (const [r, v] of Object.entries(BASELINE_RETIRED)) {
+    if (v.keep === "skill-body") assert.ok(baseline.has(r), `${r}: not a v0.3.0 route`);
+    assert.ok(!newPageFiles.has(r), `${r}: still built`);
+    assert.ok(newPageFiles.has(v.to), `${v.to}: target page missing`);
+  }
+});
+
 test("copy check: the one reworded sentence is excused narrowly, everything else is still caught", () => {
   const OLD = "Agents: the five specialists and the model each runs on.", NEW = "Agents: the specialists and the model each runs on.";
   const map = { [OLD]: NEW };
   const base = pageSegments(`<main><h1>Home</h1><ul><li>${OLD}</li><li>Another line here.</li></ul></main>`);
   const text = (html) => pageText(pageSegments(html));
-  // the shipped map has exactly this one entry
-  assert.deepEqual(BASELINE_REWORDED, map);
+  // the shipped map has exactly two entries (ADR 0033 added the Skills line)
+  assert.deepEqual(Object.keys(BASELINE_REWORDED).sort(), [OLD, "Phases: what each stage does."].sort());
   // (ii) the mapped replacement present, old absent: passes
   assert.deepEqual(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>${NEW}</li><li>Another line here.</li></ul></main>`), map), []);
   // without the map the same rewording is caught (not vacuous)
