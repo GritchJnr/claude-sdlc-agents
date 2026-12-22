@@ -441,3 +441,13 @@ test("AC-28: the README sdlc row says status covers open epics and parked ideas"
   const row = read("README.md").split("\n").find((l) => l.startsWith("| `sdlc` |"));
   assert.ok(row.includes("`status` (open epics and parked ideas)"), "README sdlc row lacks status wording");
 });
+
+test("AC-31: CHANGELOG records the brainstorm-agent feature under [Unreleased] or a version heading", () => {
+  const log = read("CHANGELOG.md");
+  const head = log.match(/^## \[(Unreleased|\d+\.\d+\.\d+)\].*$/m);
+  assert.ok(head, "CHANGELOG has no [Unreleased] or version heading");
+  const body = section(log, head[0].slice(3)) ?? "";
+  for (const t of ["sdlc-spark", "sdlc-researcher", "idea brief", "parked ideas"]) {
+    assert.ok(body.toLowerCase().includes(t), `newest CHANGELOG section lacks "${t}"`);
+  }
+});

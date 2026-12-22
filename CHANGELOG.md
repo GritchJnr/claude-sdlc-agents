@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Brainstorming agent (epic #116)
+  - `sdlc-spark` skill: a brainstorming conversation that turns a rough idea into an idea brief
+  - Idea brief file: `docs/ideas/<slug>.md` with a `Status:` line (`draft`, `parked` or `started (#n)`), checked by the guard (ADR 0025)
+  - Parked ideas: an idea can be parked through a scribe docs PR, so it is reviewed and merged like any other doc (ADR 0026)
+  - `sdlc-researcher` agent: read-only, with a tool allowlist, for repo and web research briefs (ADR 0027)
+  - `/sdlc start --brief <slug>`: starts a run from an idea brief, with slug and path validation before anything is read; the requirements interview only asks about gaps in the brief
+  - `/sdlc status` lists parked ideas after the open epics, with hints for starting or reopening them
+  - Researcher icon on the showcase site; the home Agents tile no longer states a count (ADR 0028)
+  - ADRs 0025 to 0028 for the decisions above
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
