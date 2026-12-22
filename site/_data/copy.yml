@@ -22,7 +22,12 @@ built_by:
   link_b: "Redesigning the showcase site"
   after: "."
 pipeline:
-  open_phase: "Open phase page"
+  open_skill: "Open skill page"
+skills:
+  title: "Skills"
+  intro: "Each skill is a folder in the plugin. Pick one to see what it does and how to run it."
+  all: "All skills"
+  tldr: "TL;DR"
 agent_card:
   escalates_to: "Escalates to"
 external:

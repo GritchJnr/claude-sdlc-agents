@@ -1,0 +1,6 @@
+{%- comment -%} One skill card (design C4), same markup as agent-card.html. The one link is stretched over the card. {%- endcomment -%}
+<li class="card">
+<div class="card__head">{% include icon.html name="skill" %}
+<p class="card__title"><a href="{{ '/skills/' | append: include.skill.slug | append: '/' | relative_url }}">{{ include.skill.name | escape }}</a></p></div>
+<p class="card__summary">{{ include.skill.summary | escape }}</p>
+</li>
