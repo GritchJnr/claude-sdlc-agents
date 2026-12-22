@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { phaseRows } from "./sources.mjs";
-import { listPages, read, repoRoot, siteDir, outDir, pageSegments, pageText, missingSentences, leftoverText, sentencesOf, normaliseQuotes, assertBaseline, baselineProblems, fillBaselineData } from "./helpers.mjs";
-import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX, DOC_ROUTE_PREFIX, BASELINE_HEAD_FILE, BASELINE_ADDED_KEYS } from "./copy-page-map.mjs";
+import { listPages, read, repoRoot, siteDir, outDir, pageSegments, pageText, missingSentences, leftoverText, sentencesOf, normaliseQuotes, assertBaseline, baselineProblems, fillBaselineData, rewordedProblems, rewordedAllowed } from "./helpers.mjs";
+import { PAGE_MAP, BASELINE_FILL, BASELINE_ZERO_TEXT_PAGES, WALKTHROUGH_ROUTE_PREFIX, DOC_ROUTE_PREFIX, BASELINE_HEAD_FILE, BASELINE_ADDED_KEYS, BASELINE_REWORDED } from "./copy-page-map.mjs";
 import { blobToRoute, withoutDocBody, docBody } from "./doc-routes.mjs";
 
-// AC-21 / NFR-7 (ADR 0012). Baseline = the v0.3.0 templates rebuilt on current sources,
+// AC-21 / NFR-7 (ADR 0028; 0012 is superseded). Baseline = the v0.3.0 templates rebuilt on current sources,
 // in a temp dir at test time. No snapshot of v0.3.0 text is committed.
 // (a) every v0.3.0 sentence is still on the mapped new page(s), word for word.
 // (b) every other visible string is in copy.yml, is walkthrough data (plan D-1), or is
@@ -136,10 +136,9 @@ test("AC-21(a): every v0.3.0 sentence is still on its mapped page, word for word
   for (const [route, segs] of baseline) {
     const { mapped, found } = targetsOf(route, head);
     if (!found.length) { problems.push(`${route}: none of ${mapped.join(", ")} exists in the new build`); continue; }
-    const text = found.map((r) => pageText(head.get(r))).join(" ");
-    const missing = missingSentences(segs, text);
+    const text = found.map((r) => pageText(head.get(r)));
     checked += segs.length;
-    for (const s of missing) problems.push(`${route} -> ${found.join(" + ")}: missing sentence: ${s}`);
+    for (const p of rewordedProblems(segs, text, BASELINE_REWORDED)) problems.push(`${route} -> ${found.join(" + ")}: ${p}`);
   }
   assert.ok(checked > 0, "no baseline text was checked");
   assert.deepEqual(problems, [], `AC-21(a) failures:\n${problems.join("\n")}`);
@@ -209,6 +208,7 @@ test("AC-21(b): all other visible text is in copy.yml, walkthrough data, or alre
       ...(isWalkthrough(route) ? [...dataValues, ...composedWalkthroughText(copyLeaves, parsed)] : []),
       ...base.flatMap(([, b]) => sentencesOf(b)),
       ...base.flatMap(([, b]) => b),
+      ...mappedBaseline(route).flatMap(([, b]) => rewordedAllowed(b, BASELINE_REWORDED)),
     ];
     for (const left of leftoverText(segs, allowed)) problems.push(`${route}: unlisted text: ${left}`);
   }
@@ -229,6 +229,47 @@ test("copy check: a removed sentence and an unlisted new sentence are both caugh
   const added = pageSegments("<main><h1>Title</h1><p>Keep this sentence. And this one too.</p><p>Brand new words here.</p></main>");
   assert.deepEqual(leftoverText(added, ["Title", "Keep this sentence.", "And this one too."]), ["Brand new words here."]);
   assert.deepEqual(leftoverText(added, ["Title", "Keep this sentence. And this one too.", "Brand new words here."]), []);
+});
+
+test("copy check: the one reworded sentence is excused narrowly, everything else is still caught", () => {
+  const OLD = "Agents: the five specialists and the model each runs on.", NEW = "Agents: the specialists and the model each runs on.";
+  const map = { [OLD]: NEW };
+  const base = pageSegments(`<main><h1>Home</h1><ul><li>${OLD}</li><li>Another line here.</li></ul></main>`);
+  const text = (html) => pageText(pageSegments(html));
+  // the shipped map has exactly this one entry
+  assert.deepEqual(BASELINE_REWORDED, map);
+  // (ii) the mapped replacement present, old absent: passes
+  assert.deepEqual(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>${NEW}</li><li>Another line here.</li></ul></main>`), map), []);
+  // without the map the same rewording is caught (not vacuous)
+  assert.equal(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>${NEW}</li><li>Another line here.</li></ul></main>`), {}).length, 1);
+  // (i) a different rewording of a v0.3.0 sentence is still caught
+  assert.equal(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>${NEW}</li><li>Some other line.</li></ul></main>`), map).length, 1);
+  assert.equal(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>Agents: the six specialists and the model each runs on.</li><li>Another line here.</li></ul></main>`), map).length, 1, "another wording of the mapped sentence is not excused");
+  // (iv) a deletion is caught, including deleting the mapped sentence outright
+  assert.equal(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>${NEW}</li></ul></main>`), map).length, 1);
+  assert.equal(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>Another line here.</li></ul></main>`), map).length, 1, "deleted, not reworded");
+  // (iii) the old sentence still present is a problem (with or without the replacement)
+  assert.equal(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>${OLD}</li><li>${NEW}</li><li>Another line here.</li></ul></main>`), map).length, 1);
+  assert.equal(rewordedProblems(base, text(`<main><h1>Home</h1><ul><li>${OLD}</li><li>Another line here.</li></ul></main>`), map).length, 1);
+  // the replacement on a different mapped page than the one carrying the rest of the baseline does not excuse it
+  const base2 = pageSegments(`<main><ul><li>${OLD}</li><li>Another line here.</li><li>Third line here.</li></ul></main>`);
+  const carrier = text("<main><ul><li>Another line here.</li><li>Third line here.</li></ul></main>"), other = text(`<main><ul><li>${NEW}</li></ul></main>`);
+  assert.equal(rewordedProblems(base2, [carrier, other], map).length, 1, "replacement only on another page");
+  assert.equal(rewordedProblems(base2, [other, carrier], map).length, 1, "page order does not matter");
+  assert.match(rewordedProblems(base2, [other, carrier], map)[0], /mapped page 2 of 2/, "the problem names the carrier page");
+  // no page holds a plain baseline sentence, so the carrier is unknown: the replacement on any page excuses it
+  const base3 = pageSegments(`<main><ul><li>${OLD}</li></ul></main>`);
+  const empty = text("<main><ul><li>Unrelated words.</li></ul></main>");
+  assert.deepEqual(rewordedProblems(base3, [empty, other], map), [], "no identifiable carrier: replacement on the second page is excused");
+  assert.deepEqual(rewordedProblems(base3, [other, empty], map), []);
+  assert.match(rewordedProblems(base3, [empty, empty], map)[0], /any mapped page/);
+  assert.deepEqual(rewordedProblems(base2, [text(`<main><ul><li>${NEW}</li><li>Another line here.</li><li>Third line here.</li></ul></main>`), other], map), []);
+  // (b): the replacement is listed only where the baseline page had the old sentence
+  assert.deepEqual(rewordedAllowed(base, map), [NEW]);
+  assert.deepEqual(rewordedAllowed(pageSegments("<main><p>Unrelated.</p></main>"), map), []);
+  const head = pageSegments(`<main><ul><li>${NEW}</li></ul></main>`);
+  assert.deepEqual(leftoverText(head, rewordedAllowed(base, map)), []);
+  assert.deepEqual(leftoverText(head, rewordedAllowed(pageSegments("<main><p>Unrelated.</p></main>"), map)), [NEW]);
 });
 
 test("copy check: extraction keeps title, chrome, hidden-text and attribute values; drops only svg, script, style", () => {

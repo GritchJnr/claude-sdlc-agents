@@ -55,6 +55,13 @@ test("AC-12: each card has the name, the config model badge, the summary, one li
   }
 });
 
+test("AC-29: sdlc-researcher has its own researcher icon and no card falls back to the default", () => {
+  const card = cards.find((c) => c.inner.includes(`href="${baseUrl}/agents/sdlc-researcher/"`));
+  assert.ok(card, "no sdlc-researcher card");
+  assert.match(card.inner, /<svg\b[^>]*data-icon="researcher"/);
+  for (const c of cards) assert.doesNotMatch(c.inner, /data-icon="default"/, "a card uses the default icon");
+});
+
 test("AC-12: an escalation badge appears only on the agent the config escalates, with the copy.yml label", () => {
   assert.ok(copy.agent_card?.escalates_to, "copy.yml agent_card.escalates_to missing");
   const withEsc = cards.filter((c) => c.inner.includes("badge--esc"));

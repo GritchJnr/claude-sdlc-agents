@@ -61,7 +61,7 @@ New visible text goes in `_data/copy.yml`. Layouts and includes read it as
 `site.data.copy.*`, so do not hard-code new wording in a layout. Text that
 comes from the repo's own README, agents and skills is generated at build
 time and is not edited here. `copy.test` checks every new string against the
-`v0.3.0` baseline. See ADR 0012.
+`v0.3.0` baseline. See ADR 0028 (ADR 0012, superseded).
 
 ## Adding a run to the walkthrough
 

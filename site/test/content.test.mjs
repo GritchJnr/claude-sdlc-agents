@@ -393,6 +393,12 @@ test("AC-4: /pipeline/ diagram SVG is rendered and non-empty (render guard)", ()
   assert.ok(text.length >= 5, "SVG has no node labels");
 });
 
+test("AC-29: the home page Agents tile states no agent count", () => {
+  const line = read(join(siteDir, "index.md")).split(/\r?\n/).find((l) => l.includes("[Agents]("));
+  assert.ok(line, "no Agents tile line in site/index.md");
+  assert.doesNotMatch(line, /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/i, `agent count in copy: ${line}`);
+});
+
 test("AC-29: the /pipeline/ diagram SVG contains the sdlc-spark node", () => {
   const svg = diagramSvg(pipelineMain);
   assert.ok(svg && svg[1].includes("sdlc-spark"), "no sdlc-spark text in the /pipeline/ SVG");

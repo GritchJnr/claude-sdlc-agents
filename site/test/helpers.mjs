@@ -197,6 +197,41 @@ export const pageText = (segs) => segs.join(" ");
 export const missingSentences = (baselineSegs, newText) =>
   [...new Set(sentencesOf(baselineSegs))].filter((s) => !newText.includes(s));
 
+// AC-21(a) with the one named exception (BASELINE_REWORDED, copy-page-map.mjs). Returns problem strings.
+// `newText` is the text of one new page, or an array of the texts of every new page the route maps to.
+// A missing sentence is excused only if it is a key of `reworded` AND its exact replacement is on the
+// page that carries the rest of the baseline (the mapped page holding the most baseline sentences, the
+// first on a tie), not merely on some other mapped page. A key whose old sentence is still present is a
+// problem too (the exception is for a rewording, not a copy).
+export function rewordedProblems(baselineSegs, newText, reworded = {}) {
+  const problems = [];
+  const pages = Array.isArray(newText) ? newText : [newText];
+  const joined = pages.join(" ");
+  const sentences = new Set(sentencesOf(baselineSegs));
+  const plain = [...sentences].filter((s) => !Object.hasOwn(reworded, s));
+  const score = (t) => plain.filter((s) => t.includes(s)).length;
+  const scores = pages.map(score);
+  const best = Math.max(0, ...scores);
+  // When no page holds any plain baseline sentence (best is 0) the carrier cannot be identified, so the
+  // replacement may be on any mapped page (the joined text) rather than wrongly pinned to the first page.
+  const ci = best > 0 ? scores.indexOf(best) : -1;
+  const carrier = ci >= 0 ? pages[ci] : joined;
+  const where = ci >= 0 ? `mapped page ${ci + 1} of ${pages.length}` : "any mapped page";
+  for (const s of missingSentences(baselineSegs, joined)) {
+    if (!Object.hasOwn(reworded, s)) problems.push(`missing sentence: ${s}`);
+    else if (!carrier.includes(reworded[s])) problems.push(`missing sentence: ${s} (its mapped replacement is absent from ${where}, the page that should carry it)`);
+  }
+  for (const [old, now] of Object.entries(reworded)) {
+    if (sentences.has(old) && joined.includes(old) && joined.includes(now)) problems.push(`reworded sentence still present with its replacement: ${old}`);
+    else if (sentences.has(old) && joined.includes(old)) problems.push(`reworded sentence was not reworded: ${old}`);
+  }
+  return problems;
+}
+
+// AC-21(b): replacements of the reworded sentences the baseline had (so the new text is listed, only where it was).
+export const rewordedAllowed = (baselineSegs, reworded = {}) =>
+  sentencesOf(baselineSegs).filter((s) => Object.hasOwn(reworded, s)).map((s) => reworded[s]);
+
 // AC-21(b): text left in a page after allowing only whole units. A segment passes if
 // the whole segment, or every one of its sentences, is exactly an allowed string (so a
 // short data value such as "plan" cannot hide words inside other prose). Segments with no
