@@ -10,7 +10,7 @@ import { forEachEngine, openPage, goto } from "./browser.mjs";
 const sections = [
   ["/docs/", "/walkthrough/"], // doc pages, run docs and ADRs link back to the walkthrough (SVD AC-29)
   ["/pipeline/", "/pipeline/"],
-  ["/phases/", "/phases/"],
+  ["/skills/", "/skills/"],
   ["/agents/", "/agents/"],
   ["/walkthrough/", "/walkthrough/"],
   ["/quick-start/", "/quick-start/"],

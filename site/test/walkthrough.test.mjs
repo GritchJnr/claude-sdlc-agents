@@ -215,12 +215,15 @@ test("AC-23: the built site has exactly the site pages in the design's route lis
   walk(outDir);
   const docPages = found.filter((f) => f.startsWith("docs/"));
   assert.equal(docPages.length, docRoutes().length, "one page per doc (ADR 0013)");
-  // 17 fixed pages: home, 404, agents index, phases index + 8 phase pages, pipeline, quick-start, walkthrough index + 2 run pages.
-  // Each agents/*.md adds one agent page, so adding an agent does not change this constant.
+  // 9 fixed pages: home, 404, agents index, skills index, pipeline, quick-start, walkthrough index + 2 run pages.
+  // Each agents/*.md adds one agent page and each skills/*/SKILL.md one skill page, so adding either does not change this constant.
+  const skillCount = readdirSync(join(repoRoot, "skills")).filter((n) => existsSync(join(repoRoot, "skills", n, "SKILL.md"))).length;
+  assert.ok(skillCount >= 5, "skills/ is read, not empty");
+  assert.equal(found.filter((f) => /^skills\/[^/]+\/index\.html$/.test(f)).length, skillCount, "one page per skill");
   const agentCount = readdirSync(join(repoRoot, "agents")).filter((f) => f.endsWith(".md")).length;
   assert.ok(agentCount >= 5, "agents/ is read, not empty");
   assert.equal(found.filter((f) => /^agents\/[^/]+\/index\.html$/.test(f)).length, agentCount, "one page per agent");
-  assert.equal(found.length - docPages.length, 17 + agentCount, found.join("\n"));
+  assert.equal(found.length - docPages.length, 9 + skillCount + agentCount, found.join("\n"));
   assert.ok(found.includes("walkthrough/pages-showcase/index.html"));
   assert.ok(found.includes("walkthrough/site-visual-design/index.html"));
 });

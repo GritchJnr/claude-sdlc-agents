@@ -1,3 +1,5 @@
+import { phaseRows } from "./sources.mjs";
+
 // AC-21(a): where each v0.3.0 page's text must still appear in the new build.
 // A page maps to itself unless listed here. A list means "all that exist" (at least one
 // must). T-8 moved the walkthrough: v0.3.0's /walkthrough/ is now the index plus the
@@ -42,4 +44,22 @@ export const BASELINE_ADDED_KEYS = { top: ["feature", "epic"], artefacts: ["gate
 // so an entry cannot hide a deletion, and (b) allows the replacement only on pages whose baseline had the old one.
 export const BASELINE_REWORDED = {
   "Agents: the five specialists and the model each runs on.": "Agents: the specialists and the model each runs on.",
+  // ADR 0033 (skill-pages): the home Explore line moved from Phases to Skills; the replacement has no count.
+  "Phases: what each stage does.": "Skills: what each skill does and how to run it.",
+};
+
+// ADR 0033: v0.3.0 labels that may be missing from the new build on any route, each with its reason.
+// "Phases" was the menu label; the menu link is now "Skills". The check (copy.test) also asserts that no
+// nav[aria-label=Main] link has the text "Phases", so a menu that was never renamed cannot hide behind this.
+export const BASELINE_DROPPED_LABELS = {
+  "Phases": "the menu label became Skills when /phases/ was replaced by /skills/ (ADR 0033)",
+};
+
+// ADR 0033: v0.3.0 routes that no longer exist. Computed from the README phase rows, never typed by hand.
+// `to` is the page that now carries the text. `keep: "skill-body"` keeps only the sentences inside the v0.3.0
+// <div class="skill-body"> (the SKILL.md text), which must still be on the skill page; `keep: "none"` keeps nothing.
+// The page chrome (title, field labels and values, back link) is not required: every surviving page pins its own chrome.
+export const BASELINE_RETIRED = {
+  "/claude-sdlc-agents/phases/": { to: "/claude-sdlc-agents/skills/", keep: "none" },
+  ...Object.fromEntries(phaseRows.map((p) => [`/claude-sdlc-agents/phases/${p.slug}/`, { to: `/claude-sdlc-agents/skills/${p.skill}/`, keep: "skill-body" }])),
 };
