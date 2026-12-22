@@ -8,7 +8,7 @@ width: wide
 ## Explore
 
 - [Pipeline and gates]({{ '/pipeline/' | relative_url }}): how an idea becomes shipped code, and where you decide.
-- [Phases]({{ '/phases/' | relative_url }}): what each stage does.
+- [Skills]({{ '/skills/' | relative_url }}): what each skill does and how to run it.
 - [Agents]({{ '/agents/' | relative_url }}): the specialists and the model each runs on.
 - [Example run walkthrough]({{ '/walkthrough/' | relative_url }}): the real run that built this site.
 - [Quick start]({{ '/quick-start/' | relative_url }}): install it and run your first command.
@@ -17,7 +17,7 @@ width: wide
 ## The phases
 
 {% for phase in site.data.readme.phases -%}
-- <a href="{{ '/phases/' | append: phase.slug | append: '/' | relative_url }}">Phase {{ phase.number }}: {{ phase.name | escape }}</a>
+- <a href="{{ '/skills/' | append: phase.skill | append: '/' | relative_url }}">Phase {{ phase.number }}: {{ phase.name | escape }}</a>
 {% endfor %}
 
 ## The agents
