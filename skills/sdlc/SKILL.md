@@ -18,7 +18,7 @@ Run a feature from idea to signed-off release by dispatching the plugin's agents
 | `start "<idea>"` (or any new idea) | Setup, then the requirements phase |
 | `start --brief <path or slug>` | Setup from an idea brief written by `sdlc-spark`: a slug resolves to `docs/ideas/<slug>.md`. `start` with no idea, when `docs/ideas/` has `parked` briefs, lists them and lets the user pick one |
 | `resume [#epic or feature]` | Read state from the epic issue, continue from the current phase |
-| `status` | Summarise every open epic labelled `sdlc:epic` in the repo: phase, gate, blockers |
+| `status` | Summarise every open epic labelled `sdlc:epic` in the repo: phase, gate, blockers. Then print a `Parked ideas` section: read the `Status:` line of each `docs/ideas/*.md` in the current checkout and list the briefs whose status is `parked` (title and slug), with the hints `/sdlc start --brief <slug>` and `/sdlc:sdlc-spark <slug>`. `draft` briefs are not listed. With none, print `Parked ideas: none`. It dispatches no agent |
 | `approve` / `changes: <notes>` / `stop` | Answer the pending gate |
 
 ## Setup (start, and the Node and `resolve` steps again on every resume)
