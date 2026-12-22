@@ -100,9 +100,25 @@ See ADR 0011 for the screenshots and ADR 0009 for the browser harness.
 Each `skills/<name>/SKILL.md` gets a page at `/skills/<name>/`, built by
 `_plugins/sdlc_skills.rb`. The route comes from the folder name, never from front
 matter. The card summary is the README Skills table's `Does` cell. The page opens
-with a website-only TL;DR from `_data/skill-tldr.yml` (one entry per skill folder; the
-build fails, naming the file and skill, if one is missing, blank or orphaned), then the
-SKILL.md body. The old `/phases/` URLs are gone and do not redirect.
+with a website-only TL;DR from `_data/skill-tldr.yml`, then the SKILL.md body.
+
+To add a skill, create `skills/<name>/SKILL.md`, add a row to the README Skills
+table, and add one line to `site/_data/skill-tldr.yml`. Nothing else under `site/`
+changes. Folders without a `SKILL.md` and plain files in `skills/` are ignored.
+
+The build fails with an `sdlc_sources:` message, naming the file, skill or folder,
+when:
+
+- a folder name does not match `[a-z0-9][a-z0-9._-]*` (lower case letters, digits, `.`, `_` and `-` only, starting with a letter or digit);
+- another page already uses `/skills/<name>/`;
+- a `SKILL.md` has no front matter, invalid YAML, or an empty `description`;
+- a skill folder has no README Skills row, or a row has no folder;
+- a README phase row names a skill with no page;
+- `_data/skill-tldr.yml` is missing, is not a mapping, or has a missing, non-string
+  or blank entry, or a key that matches no skill folder.
+
+The old `/phases/` URLs are gone and do not redirect. These rules are covered by
+`test/skills-failure.test.mjs`.
 
 ## What each CI check covers
 
