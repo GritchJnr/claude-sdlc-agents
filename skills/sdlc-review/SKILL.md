@@ -2,7 +2,7 @@
 name: sdlc-review
 description: "This skill should be used to review a pull request within an SDLC run, or on its own when the user asks to \"review PR #21\" or \"check this pull request\". It runs a fresh reviewer on the PR, loops fixes with the implementer up to a round limit, and stops at the G4 gate where the user merges."
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Review phase (per PR)
