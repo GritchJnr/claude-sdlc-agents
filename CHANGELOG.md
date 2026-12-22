@@ -8,13 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.0] - 2026-12-22
 
 ### Added
-- `sdlc-spark` skill (epic #116): a brainstorming conversation that turns a rough idea into an idea brief
-- Idea brief file: `docs/ideas/<slug>.md` with a `Status:` line (`draft`, `parked` or `started (#n)`), checked by the guard (ADR 0025)
-- Parked ideas: an idea can be parked through a scribe docs PR, so it is reviewed and merged like any other doc (ADR 0026)
-- `sdlc-researcher` agent: read-only, with a tool allowlist, for repo and web research briefs (ADR 0027)
-- `/sdlc start --brief <slug>`: starts a run from an idea brief, with slug and path validation before anything is read; the requirements interview only asks about gaps in the brief
-- `/sdlc status` lists parked ideas after the open epics, with hints for starting or reopening them
-- Researcher icon on the showcase site; the home Agents tile no longer states a count (ADR 0028)
+- `sdlc-spark` skill (epic #116): a brainstorming conversation that turns a rough idea into an idea brief (PR #131, #134)
+- Idea brief file: `docs/ideas/<slug>.md` with a `Status:` line (`draft`, `parked` or `started (#n)`), checked by the guard (ADR 0025; PR #131, #132)
+- Parked ideas: an idea can be parked through a scribe docs PR, so it is reviewed and merged like any other doc (ADR 0026; PR #135)
+- `sdlc-researcher` agent: read-only, with a tool allowlist, for repo and web research briefs (ADR 0027; PR #139)
+- `/sdlc start --brief <slug>`: starts a run from an idea brief, with slug and path validation before anything is read; the requirements interview only asks about gaps in the brief (PR #137, #138)
+- `/sdlc status` lists parked ideas after the open epics, with hints for starting or reopening them (PR #144)
+- Researcher icon on the showcase site; the home Agents tile no longer states a count (ADR 0028; PR #140)
 - ADRs 0025 to 0028 for the brainstorming decisions
 - `sdlc-triage` skill and gate G0 (work type confirmed) with run-state fields, from epic #62, which is still in progress (PR #100)
 

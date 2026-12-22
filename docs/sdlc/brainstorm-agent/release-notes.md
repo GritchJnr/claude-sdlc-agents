@@ -48,8 +48,9 @@ These are the non-nit follow-ups recorded on epic #116.
 - `crlf-guard.test.mjs` is a standalone file, but the design puts the AC-34 and NFR-4 cases in `spark.test.mjs`. The design file reference needs updating.
 - `sources.mjs` still throws on a CRLF README (autocrlf checkouts). This is an optional separate follow-up.
 - The skill-count check uses `skills.length - ORPHAN_SKILL_EXEMPT.length`, which couples two concepts. Use `skills.length - 1` or comment the coupling.
-- `site/index.md` line 12 says "five specialists", and there are now six agents. This must be fixed.
-- Epic #62 tickets T-8 and T-10 add agents, so expect conflicts in the README, `config/sdlc.json` and `contracts.test.mjs`, and derived counts to change.
 - CI wall time is growing (PR build about 8m at T-1, about 11m at T-3). Investigate separately, as requested by the owner on 2026-12-20.
 - The researcher icon on the deployed site needs a visual check by the owner.
 - ADRs 0025 to 0028 keep Status Proposed, per the repo's convention, until the owner accepts them.
+- ADR 0012's Superseded status line gives no reason (the reason is in ADR 0028).
+- The researcher icon test checks the name-to-icon mapping, not the drawing.
+- Some site checks only fail in CI because they need the Jekyll build.
