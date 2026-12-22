@@ -49,7 +49,6 @@ These are the non-nit follow-ups recorded on epic #116.
 - `sources.mjs` still throws on a CRLF README (autocrlf checkouts). This is an optional separate follow-up.
 - The skill-count check uses `skills.length - ORPHAN_SKILL_EXEMPT.length`, which couples two concepts. Use `skills.length - 1` or comment the coupling.
 - CI wall time is growing (PR build about 8m at T-1, about 11m at T-3). Investigate separately, as requested by the owner on 2026-12-20.
-- The researcher icon on the deployed site needs a visual check by the owner.
 - ADRs 0025 to 0028 keep Status Proposed, per the repo's convention, until the owner accepts them.
 - ADR 0012's Superseded status line gives no reason (the reason is in ADR 0028).
 - The researcher icon test checks the name-to-icon mapping, not the drawing.
