@@ -120,7 +120,8 @@ test("AC-10: a SKILL.md with an empty description names skills/<name>/SKILL.md",
 
 // ---- AC-11: bad folder names and route clashes name the directory ----
 test("AC-11: a folder named 'Bad Name' fails, naming the directory", T, () => {
-  fails({ pre: (dir) => addSkill(dir, "Bad Name") }, /skills\/Bad Name/);
+  fails({ pre: (dir) => { addSkill(dir, "Bad Name"); addRow(dir, "Bad Name"); addTldr(dir, "Bad Name"); } },
+    /skills\/Bad Name/, /folder name must match/);
 });
 
 test("AC-11: a page already at /skills/<name>/ fails, naming the directory", T, () => {
@@ -130,7 +131,7 @@ test("AC-11: a page already at /skills/<name>/ fails, naming the directory", T, 
 
 // ---- AC-23: the TL;DR file ----
 test("AC-23: a skill with no TL;DR entry names the skill and _data/skill-tldr.yml", T, () => {
-  fails({ pre: (dir) => setTldr(dir, (t) => t.replace(/^sdlc-plan:.*\n/m, "")) }, /_data\/skill-tldr\.yml/, /sdlc-plan/);
+  fails({ pre: (dir) => setTldr(dir, (t) => t.replace(/^sdlc-plan:.*\n/m, "")) }, /_data\/skill-tldr\.yml/, /sdlc-plan/, /no entry/);
 });
 
 test("AC-23: a blank TL;DR entry names the skill and _data/skill-tldr.yml", T, () => {

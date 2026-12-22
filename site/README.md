@@ -109,7 +109,7 @@ changes. Folders without a `SKILL.md` and plain files in `skills/` are ignored.
 The build fails with an `sdlc_sources:` message, naming the file, skill or folder,
 when:
 
-- a folder name does not match `[a-z0-9][a-z0-9._-]*` (no capitals or spaces);
+- a folder name does not match `[a-z0-9][a-z0-9._-]*` (lower case letters, digits, `.`, `_` and `-` only, starting with a letter or digit);
 - another page already uses `/skills/<name>/`;
 - a `SKILL.md` has no front matter, invalid YAML, or an empty `description`;
 - a skill folder has no README Skills row, or a row has no folder;
