@@ -8,8 +8,8 @@ require "kramdown"
 require "kramdown-parser-gfm"
 
 # Reads the plugin's own files from the repo root (read-only) and exposes them
-# as site.data.* (ADR 0001, design C2). Phase, agent and pipeline pages are
-# built on top of this data by later tickets.
+# as site.data.* (ADR 0001, design C2). Agent, doc and pipeline pages are built on
+# this data here; skill pages are built by sdlc_skills.rb (ADR 0031).
 #
 # Any missing file or table raises, so the build fails and names the culprit.
 module SdlcSources
@@ -210,17 +210,6 @@ module SdlcSources
     agent
   end
 
-  # ---- Phase pages -------------------------------------------------------
-
-  # Phase 0 (Setup) is documented by the orchestrator skill, "sdlc".
-  def skill_path(phase)
-    "skills/#{phase['skill']}/SKILL.md"
-  end
-
-  def strip_front_matter(text)
-    text.sub(/\A\uFEFF?---[ \t]*\r?\n.*?\r?\n---[ \t]*\r?\n/m, "")
-  end
-
   TABLE_SEPARATOR = /\A\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*\z/
 
   # Marks which lines sit inside fenced code blocks.
@@ -356,11 +345,6 @@ module SdlcSources
     html.gsub(/<[a-zA-Z][^<>]*>/) do |tag|
       tag.gsub(/\s+(?:on[a-zA-Z]+|style)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, "")
     end
-  end
-
-  def render_skill(root, phase, repo_url, doc_map = {}, baseurl = "")
-    rel = skill_path(phase)
-    render_markdown(strip_front_matter(read_file(root, rel)), File.dirname(rel), repo_url, doc_map: doc_map, baseurl: baseurl)
   end
 
   # Source Markdown to safe HTML: escaped inline HTML, no attribute lists, no
@@ -579,7 +563,6 @@ module SdlcSources
       doc_map = docs.transform_values { |d| d["route"] }
       generate_doc_pages(site, docs, doc_map)
       SdlcSources.load(site).each { |key, value| site.data[key] = value }
-      generate_phase_pages(site, doc_map)
       generate_agent_pages(site, doc_map)
       generate_pipeline_svg(site)
     end
@@ -628,22 +611,6 @@ module SdlcSources
           "layout" => "agent",
           "title" => agent["name"],
           "agent" => agent.reject { |k, _| k == "body" },
-          "render_with_liquid" => false
-        )
-        site.pages << page
-      end
-    end
-
-    def generate_phase_pages(site, doc_map = {})
-      root = SdlcSources.root_for(site)
-      site.data["readme"]["phases"].each do |phase|
-        html = SdlcSources.render_skill(root, phase, site.config["repo_url"], doc_map, site.config["baseurl"].to_s)
-        page = Jekyll::PageWithoutAFile.new(site, site.source, "phases/#{phase['slug']}", "index.html")
-        page.content = html
-        page.data.merge!(
-          "layout" => "phase",
-          "title" => "Phase #{phase['number']}: #{phase['name']}",
-          "phase" => phase,
           "render_with_liquid" => false
         )
         site.pages << page
