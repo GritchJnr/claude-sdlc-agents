@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-22
+
+### Changed
+- The site's Phases section is now Skills (epic #147): a `/skills/` card index and one page per `skills/*/SKILL.md`, generated from the skill folders, with a short site-only TL;DR per skill (ADRs 0031–0033; PR #155, #156). Old `/phases/` URLs return 404, with no redirects (PR #156)
+- The site build fails with a message naming the file when a skill folder, its README row or its TL;DR entry is missing or invalid (PR #156, #157)
+
+### Fixed
+- The `sdlc-build` and `sdlc-review` skill descriptions were cut off; they now close their trigger list and say what the skill does (PR #154)
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

@@ -2,7 +2,7 @@
 name: sdlc-build
 description: "This skill should be used for the build phase of an SDLC run, or on its own when the user asks to \"build ticket T-3\", \"implement issue #14\" or \"start building\". It dispatches the implementer on each ready ticket in dependency order, hands each finished PR to review, and retries or escalates failed builds until every ticket is merged."
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Build phase
