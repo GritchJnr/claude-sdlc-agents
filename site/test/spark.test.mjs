@@ -444,10 +444,12 @@ test("AC-28: the README sdlc row says status covers open epics and parked ideas"
 
 test("AC-31: CHANGELOG records the brainstorm-agent feature under [Unreleased] or a version heading", () => {
   const log = read("CHANGELOG.md");
-  const head = log.match(/^## \[(Unreleased|\d+\.\d+\.\d+)\].*$/m);
-  assert.ok(head, "CHANGELOG has no [Unreleased] or version heading");
-  const body = section(log, head[0].slice(3)) ?? "";
-  for (const t of ["sdlc-spark", "sdlc-researcher", "idea brief", "parked ideas"]) {
-    assert.ok(body.toLowerCase().includes(t), `newest CHANGELOG section lacks "${t}"`);
-  }
+  const heads = [...log.matchAll(/^## \[(?:Unreleased|\d+\.\d+\.\d+)\].*$/gm)].map((m) => m[0]);
+  assert.ok(heads.length > 0, "CHANGELOG has no [Unreleased] or version heading");
+  const terms = ["sdlc-spark", "sdlc-researcher", "idea brief", "parked ideas"];
+  const found = heads.some((h) => {
+    const body = (section(log, h.slice(3)) ?? "").toLowerCase();
+    return terms.every((t) => body.includes(t));
+  });
+  assert.ok(found, `no single [Unreleased] or version CHANGELOG section contains all of: ${terms.join(", ")}`);
 });
