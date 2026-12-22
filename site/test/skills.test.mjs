@@ -37,3 +37,38 @@ for (const name of ["sdlc-build", "sdlc-review"]) {
     assert.ok(!sentences[sentences.length - 1].startsWith("This skill should be used"), "last sentence is still the trigger sentence");
   });
 }
+
+// AC-20, AC-24 (source rules), NFR-6 (T-2): the website TL;DR data file.
+const collapse = (s) => s.replace(/\s+/g, " ").trim();
+const tldrPath = join(repoRoot, "site", "_data", "skill-tldr.yml");
+
+function loadTldr() {
+  assert.ok(existsSync(tldrPath), "site/_data/skill-tldr.yml is missing");
+  const rb = `require "yaml"; require "json"; puts JSON.generate(YAML.safe_load(File.read(ARGV[0])))`;
+  const r = spawnSync("ruby", ["-e", rb, tldrPath], { encoding: "utf8" });
+  assert.equal(r.status, 0, `skill-tldr.yml does not parse: ${r.stderr}`);
+  const data = JSON.parse(r.stdout);
+  assert.ok(data && typeof data === "object" && !Array.isArray(data), "skill-tldr.yml is not a mapping");
+  return data;
+}
+
+test("AC-24: TL;DR keys equal the skill folders", () => {
+  const keys = Object.keys(loadTldr()).sort();
+  assert.deepEqual(keys, skills);
+});
+
+const sources = [readFileSync(join(repoRoot, "README.md"), "utf8"), ...skills.map((n) => readFileSync(join(skillsDir, n, "SKILL.md"), "utf8"))].map(collapse);
+
+for (const name of skills) {
+  test(`AC-24: ${name} TL;DR follows the prose rules`, () => {
+    const v = loadTldr()[name];
+    assert.equal(typeof v, "string", "TL;DR is not a string");
+    assert.ok(!/[<>`*\[]/.test(v), "contains a Markdown or HTML character");
+    const c = collapse(v);
+    assert.ok(c.length > 0 && c.length <= 200, `length ${c.length} is not 1-200`);
+    assert.ok(c.endsWith("."), "does not end with a full stop");
+    const sentences = c.split(/(?<=\.)\s+/).filter(Boolean);
+    assert.ok(sentences.length >= 1 && sentences.length <= 2, `${sentences.length} sentences`);
+    for (const s of sources) assert.ok(!s.includes(c), "TL;DR is copied from README or a SKILL.md");
+  });
+}
