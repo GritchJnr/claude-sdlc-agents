@@ -112,7 +112,7 @@ Escalation: after 2 failed attempts on a ticket, the same implementer definition
 
 | Skill | Used by | Does |
 |---|---|---|
-| `sdlc` | you: `/sdlc start`, `resume`, `status` | the orchestrator, runs every phase and stops at the gates |
+| `sdlc` | you: `/sdlc start`, `resume`, `status` (open epics and parked ideas) | the orchestrator, runs every phase and stops at the gates |
 | `sdlc-spark` | you: `/sdlc:sdlc-spark`, before a run | shapes a half-formed idea into an idea brief, then parks it or starts a run |
 | `sdlc-triage` | phase 0 after setup, or you directly ("what type is this?") | classifies the work, proposes track and specialists, and stops at G0 |
 | `sdlc-requirements` | phase 1, or you directly | interviews you and has the architect write the spec |

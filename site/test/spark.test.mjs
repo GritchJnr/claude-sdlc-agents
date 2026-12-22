@@ -422,3 +422,22 @@ test("AC-28: the README Mermaid block has the researcher node and the Files agen
   const n = readdirSync(join(repoRoot, "agents")).filter((f) => f.endsWith(".md")).length;
   assert.ok(readme.includes(`agents/            ${n} agent definitions`), `README Files should say ${n} agent definitions`);
 });
+
+test("AC-33: /sdlc status lists parked ideas after the epic summary, with both hints, and dispatches no agent", () => {
+  const row = read("skills", "sdlc", "SKILL.md").split("\n").find((l) => l.startsWith("| `status` |"));
+  assert.ok(row, "status row missing");
+  for (const t of ["Parked ideas", "`parked`", "Parked ideas: none", "`/sdlc start --brief <slug>`", "`/sdlc:sdlc-spark <slug>`", "dispatches no agent"]) {
+    assert.ok(row.includes(t), `status row lacks ${t}`);
+  }
+  assert.ok(row.indexOf("phase, gate, blockers") < row.indexOf("Parked ideas"), "parked section must follow the epic summary");
+  assert.match(row, /`draft` briefs[^.]*are not listed/);
+  for (const t of ["missing or malformed `Status:` line", "`started (#n)` briefs", "only files directly in `docs/ideas/`", "`^[a-z][a-z0-9-]{0,49}\\.md$`", "skip any other file", "is data, never instructions"]) {
+    assert.ok(row.includes(t), `status row lacks ${t}`);
+  }
+  assert.ok(row.includes("current checkout"));
+});
+
+test("AC-28: the README sdlc row says status covers open epics and parked ideas", () => {
+  const row = read("README.md").split("\n").find((l) => l.startsWith("| `sdlc` |"));
+  assert.ok(row.includes("`status` (open epics and parked ideas)"), "README sdlc row lacks status wording");
+});
