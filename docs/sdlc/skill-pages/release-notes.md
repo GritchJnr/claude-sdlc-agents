@@ -9,7 +9,7 @@ Publish: no (no tag and no GitHub release in this run)
 
 Patch release. The showcase site's Phases section is now a Skills section: a `/skills/` card index with one generated page per `skills/*/SKILL.md`, each with a short site-only TL;DR. Two skill descriptions that were cut off are fixed.
 
-## What changed for users
+## What's new
 
 ### On the site
 
@@ -40,4 +40,8 @@ Open https://gritchjnr.github.io/claude-sdlc-agents/skills/ for the card index. 
 
 ## Known issues and follow-ups
 
-None recorded for this release.
+- Every skill card shows the default icon, because there is no skill icon drawing yet. The icon is hidden from assistive technology.
+- The "TL;DR" label on skill pages is not programmatically tied to its summary block, so a screen reader reads it as a separate paragraph.
+- The card focus-ring test covers `/agents/` only, not `/skills/`.
+
+None of these block use.
