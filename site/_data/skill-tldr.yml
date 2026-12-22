@@ -1,0 +1,11 @@
+# One TL;DR per skill folder. Site-only text (ADR 0032); keys must match skills/<name>/.
+sdlc: Runs an idea through every stage, from first interview to final sign-off. It sends each stage to the right agent and pauses so you can approve.
+sdlc-build: Turns each ready ticket into a tested pull request, one ticket at a time. Failed builds get another try before they reach you.
+sdlc-design: Turns an approved spec into a design and a set of decision records. You approve it by merging the docs pull request.
+sdlc-plan: Splits the approved design into small tickets and lays out their order. Issues only appear on GitHub once you approve the plan.
+sdlc-release: Gets the merged work ready to ship, with a version, changelog, release notes and a deploy checklist. It never publishes anything unless you ask.
+sdlc-requirements: Asks you questions about the idea, then writes a spec with criteria you can test. You approve the spec before any design starts.
+sdlc-review: Has a fresh reviewer check a pull request and sends problems back to the builder. When the review settles, you decide whether to merge.
+sdlc-signoff: Checks every acceptance criterion against the finished code and gathers the proof into one report. The run only closes when you say so.
+sdlc-spark: Helps you turn a vague idea into a short brief through a quick chat. You can then start a run, park the idea or keep exploring.
+sdlc-triage: Decides what kind of work a request is, such as a bug or a new feature. It suggests a track and waits for you to confirm.
