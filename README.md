@@ -125,6 +125,7 @@ Escalation: after 2 failed attempts on a ticket, the same implementer definition
 
 ## Changelog
 
+- **0.5.0** — Added the brainstorming skill (sdlc-spark), idea briefs and the read-only researcher agent; the work-types-and-tracks changes (epic #62) are still in progress.
 - **0.4.0** — Redesigned the showcase site visually; the work-types-and-tracks plugin changes (epic #62) are in progress.
 - **0.3.0** — Added the GitHub Pages showcase site and marketplace install.
 - **0.2.0** — Removed the dashboard, hooks and logging scripts; run state lives only in the GitHub epic issue.
