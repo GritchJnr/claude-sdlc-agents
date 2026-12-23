@@ -482,7 +482,7 @@ a, .theme-toggle, .btn {
     grid-column: 2;
     grid-row: 1 / span 8;
     position: sticky;
-    top: var(--space-4);
+    top: calc(var(--header-h) + var(--space-4)); /* below the sticky site header (>= 56rem) */
     padding: var(--space-4) var(--space-5);
     margin-top: var(--space-3);
     background: var(--color-accent-subtle);
