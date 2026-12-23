@@ -184,17 +184,20 @@ export const stickyRects = (page) => page.evaluate(() => {
 });
 
 // Resolves once the scroll position has not moved for three frames (smooth scrolling included).
-// Bounded: gives up after 3s (and when rAF never fires, e.g. JS off) so a failure fails instead of hanging.
-export const waitScrollEnd = (page) => Promise.race([
-  new Promise((resolve) => setTimeout(() => resolve(-1), 3000)),
-  page.evaluate(() => new Promise((resolve) => {
-  let last = -1, still = 0;
-  const tick = () => {
-    const y = window.scrollY;
-    still = y === last ? still + 1 : 0;
-    last = y;
-    if (still >= 3) resolve(y); else requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-})),
-]);
+// Bounded: rejects after 3s with a clear message, and clears its timer, so a stuck page fails instead of hanging.
+export const waitScrollEnd = async (page, ms = 3000) => {
+  let timer;
+  const bound = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`waitScrollEnd: scroll did not settle within ${ms}ms (url ${page.url()})`)), ms); });
+  try {
+    return await Promise.race([bound, page.evaluate(() => new Promise((resolve) => {
+      let last = -1, still = 0;
+      const tick = () => {
+        const y = window.scrollY;
+        still = y === last ? still + 1 : 0;
+        last = y;
+        if (still >= 3) resolve(y); else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }))]);
+  } finally { clearTimeout(timer); }
+};

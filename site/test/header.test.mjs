@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { listPages, read, startServer, baseUrl } from "./helpers.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { forEachEngine, openPage, goto, stickyRects, waitScrollEnd } from "./browser.mjs";
+import { forEachEngine, openPage, goto, stickyRects, waitScrollEnd, sweepRoutes } from "./browser.mjs";
 import { siteDir } from "./helpers.mjs";
 
 // Header tests. T-2 added AC-5 (active section); T-3 adds the brand, the sticky bar and scroll padding
@@ -134,11 +134,14 @@ forEachEngine("header sticky", (t) => {
     t.test(`AC-4 / AC-8: wide header sticks and stays one row on every key page (1440x900, JS ${js ? "on" : "off"})`, async () => {
       const { context, page } = await openPage(t.browser, { viewport: WIDE, js });
       let scrolledPages = 0;
+      const short = ["/walkthrough/"]; // fits the viewport, so it cannot scroll; it must still sit at top 0
+      const unscrolled = [];
       try {
         for (const { path } of keyPages) {
           await goto(page, origin + path);
           await page.evaluate(() => window.scrollTo(0, 2000));
-          await waitScrollEnd(page).catch(() => {});
+          // rAF never fires with JS off (instant scroll there), so settle on a short timeout instead
+          if (js) await waitScrollEnd(page); else await page.waitForTimeout(150);
           const r = await page.evaluate(() => {
             const h = document.querySelector(".site-header");
             const hr = h.getBoundingClientRect();
@@ -151,7 +154,7 @@ forEachEngine("header sticky", (t) => {
               tracks: h.querySelector(".site-header__bar") !== null };
           });
           assert.ok(r.tracks, `${path}: .site-header__bar missing`);
-          if (r.scrolled > 0) scrolledPages++; // short pages that fit the viewport cannot scroll; they still must sit at top 0
+          if (r.scrolled > 0) scrolledPages++; else unscrolled.push(path);
           assert.equal(Math.round(r.top), 0, `${path}: header top ${r.top} after scrolling`);
           assert.ok(r.bottom <= r.inner, `${path}: header bottom ${r.bottom}`);
           assert.ok(r.height <= r.token + 1 + 0.5, `${path}: header ${r.height}px > --header-h ${r.token} + 1px border`);
@@ -160,7 +163,9 @@ forEachEngine("header sticky", (t) => {
           if (js) assert.equal(await page.locator(".site-header .theme-toggle").isVisible(), true, `${path}: theme toggle in the bar`);
           else assert.equal(await page.locator(".site-header .theme-toggle").isVisible(), false, `${path}: theme toggle hidden with JS off`);
         }
-        assert.ok(scrolledPages >= keyPages.length - 2, `only ${scrolledPages} key pages were tall enough to scroll`);
+        // The only key page that fits a 1440x900 viewport is the walkthrough index; every other key page must scroll.
+        assert.equal(scrolledPages, keyPages.length - short.length, `scrolled ${scrolledPages} of ${keyPages.length} key pages; unscrollable: ${unscrolled.join(", ")}`);
+        assert.deepEqual(unscrolled.sort(), short.map((s) => baseUrl + s).sort(), "the set of short key pages changed");
       } finally { await context.close(); }
     });
   }
@@ -188,54 +193,76 @@ forEachEngine("header sticky", (t) => {
 
 // AC-9 (wide): the sticky header never covers an anchor target or a focused element,
 // with smooth scrolling off ("reduce") and on ("no-preference").
+// Fragment jumps follow every real in-page link (plus #main, the skip link target). "reduce" sweeps every
+// page on Chromium and the key pages on WebKit and Firefox (sweepRoutes); "no-preference" sweeps the key pages.
+const allRoutes = pages.map(({ route }) => route.endsWith("index.html") ? route.slice(0, -"index.html".length) : route);
 forEachEngine("header scroll padding", (t) => {
   for (const reducedMotion of ["reduce", "no-preference"]) {
-    t.test(`AC-9 (a): fragment jumps land below the header on every key page (1440x900, motion ${reducedMotion})`, async () => {
+    t.test(`AC-9 (a): every in-page link and #main lands below the header (1440x900, motion ${reducedMotion})`, async () => {
+      const routes = reducedMotion === "reduce" ? sweepRoutes(t.engine, allRoutes) : keyPages.map((k) => k.path);
       const { context, page } = await openPage(t.browser, { viewport: WIDE, reducedMotion });
       try {
         let checked = 0;
-        for (const { path } of keyPages) {
-          await goto(page, origin + path);
-          const ids = await page.evaluate(() => [...document.querySelectorAll("main [id]")].filter((e) => !e.closest("svg") && e.getClientRects().length > 0).map((e) => e.id).filter(Boolean).slice(-3));
+        for (const route of routes) {
+          await goto(page, origin + route);
+          const ids = await page.evaluate(() => {
+            const out = new Set(["main"]);
+            for (const a of document.querySelectorAll('a[href^="#"]')) {
+              const id = decodeURIComponent(a.getAttribute("href").slice(1));
+              if (id && document.getElementById(id)) out.add(id);
+            }
+            return [...out];
+          });
           for (const id of ids) {
             await page.evaluate((i) => { location.hash = ""; window.scrollTo(0, 0); location.hash = i; }, id);
             await waitScrollEnd(page);
             const r = await page.evaluate((i) => {
-              const el = document.getElementById(i);
-              const rect = el.getBoundingClientRect();
-              return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
+              const rect = document.getElementById(i).getBoundingClientRect();
+              return { top: rect.top, left: rect.left, right: rect.right, shown: rect.width > 0 || rect.height > 0 };
             }, id);
+            if (!r.shown) continue; // hidden targets (display: none) cannot be covered
             // only bars that overlap the target sideways count
             const headerBottom = (await stickyRects(page)).filter((s) => s.top <= 0 && s.left < r.right && s.right > r.left).reduce((m, s) => Math.max(m, s.bottom), 0);
-            assert.ok(r.top >= headerBottom - 0.5, `${path}#${id}: target top ${r.top} is under the header (bottom ${headerBottom})`);
+            assert.ok(r.top >= headerBottom - 0.5, `${route}#${id}: target top ${r.top} is under the header (bottom ${headerBottom})`);
             checked++;
           }
         }
-        assert.ok(checked > 0, "no anchor targets found");
+        assert.ok(checked >= routes.length, `only ${checked} targets checked on ${routes.length} pages`);
       } finally { await context.close(); }
     });
 
     t.test(`AC-9 (b): a Tab walk never leaves the focused element fully under the header (1440x900, motion ${reducedMotion})`, async () => {
       const { context, page } = await openPage(t.browser, { viewport: WIDE, reducedMotion });
+      // macOS WebKit Tab skips links without Option; Alt+Tab includes them. Linux CI WebKit takes plain Tab.
+      const tab = t.engine === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+      const CAP = 400;
       try {
         for (const { path } of keyPages) {
           await goto(page, origin + path);
-          for (let i = 0; i < 70; i++) {
-            await page.keyboard.press("Tab");
+          let first = null, presses = 0, cycled = false;
+          while (presses < CAP) {
+            await page.keyboard.press(tab);
+            presses++;
             await waitScrollEnd(page);
             const r = await page.evaluate(() => {
               const el = document.activeElement;
               if (!el || el === document.body) return null;
               const rect = el.getBoundingClientRect();
-              return { name: (el.className || el.tagName) + " " + (el.getAttribute("href") || ""), top: rect.top, bottom: rect.bottom, inHeader: Boolean(el.closest(".site-header")),
-                skip: el.classList.contains("skip-link") };
+              const n = [...document.querySelectorAll("*")].indexOf(el);
+              return { key: n, name: (el.className || el.tagName) + " " + (el.getAttribute("href") || ""), top: rect.top, bottom: rect.bottom,
+                inHeader: Boolean(el.closest(".site-header")), skip: el.classList.contains("skip-link") };
             });
-            if (!r || r.inHeader || r.skip) continue;
+            if (!r) { if (first !== null) { cycled = true; break; } continue; } // focus left the page (browser chrome): the walk wrapped
+            if (first === null) first = r.key;
+            else if (r.key === first) { cycled = true; break; }
+            if (r.inHeader || r.skip) continue;
             for (const s of await stickyRects(page)) {
               if (s.top > 0) continue;
               assert.ok(!(r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5), `${path}: focused ${r.name} (${r.top}..${r.bottom}) fully under ${s.el} (${s.top}..${s.bottom})`);
             }
           }
+          assert.ok(cycled, `${path}: Tab walk did not cycle back to the first element within ${CAP} presses`);
+          assert.ok(presses > 5, `${path}: Tab walk visited only ${presses} elements`);
         }
       } finally { await context.close(); }
     });
