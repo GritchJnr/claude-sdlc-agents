@@ -474,3 +474,40 @@ test("AC-15 / AC-23: pull requests audit the key pages; pushes to main audit eve
   assert.match(script, /process\.env\.LHCI_SCOPE === "key"/);
   assert.match(script, /key pages \(pull request scope\)/);
 });
+
+// ADR 0030: Lighthouse runs in its own job, in parallel with build. Deploy must wait for both,
+// and for site-match, which checks the two jobs built byte-identical sites.
+const job = (name) => workflow.match(new RegExp(`^  ${name}:\\n([\\s\\S]*?)(?=^  \\w[\\w-]*:\\n|(?![\\s\\S]))`, "m"))?.[1];
+test("ADR 0030: deploy needs build, lighthouse and site-match", () => {
+  const deploy = job("deploy");
+  assert.ok(deploy, "no deploy job");
+  const needs = deploy.match(/^ {4}needs: \[([^\]]*)\]/m);
+  assert.ok(needs, "deploy has no needs list");
+  assert.deepEqual(needs[1].split(",").map((s) => s.trim()).sort(), ["build", "lighthouse", "site-match"]);
+});
+
+test("ADR 0030: Lighthouse steps live in the lighthouse job, not in build", () => {
+  const build = job("build"), lighthouse = job("lighthouse");
+  assert.ok(build && lighthouse, "build and lighthouse jobs exist");
+  assert.doesNotMatch(build, /npm run lhci|Check Lighthouse CI covered/);
+  assert.match(lighthouse, /npm run lhci/);
+  assert.match(lighthouse, /- name: Check Lighthouse CI covered every page/);
+  assert.match(lighthouse, /npm run build/);
+  assert.doesNotMatch(lighthouse, /^ {4}needs:/m, "lighthouse must not wait for build");
+});
+
+test("ADR 0030: site-match compares the build and lighthouse site hashes", () => {
+  const hash = /- name: Hash the built site[\s\S]*?id: site_hash/;
+  for (const name of ["build", "lighthouse"]) {
+    const j = job(name);
+    assert.match(j, hash, `${name} hashes its build`);
+    assert.match(j, /site_sha: \$\{\{ steps\.site_hash\.outputs\.sha \}\}/, `${name} exports site_sha`);
+    assert.ok(j.indexOf("npm run build") < j.search(hash), `${name} hashes after building`);
+  }
+  const m = job("site-match");
+  assert.ok(m, "no site-match job");
+  assert.match(m, /needs: \[build, lighthouse\]/);
+  assert.match(m, /needs\.build\.outputs\.site_sha/);
+  assert.match(m, /needs\.lighthouse\.outputs\.site_sha/);
+  assert.match(m, /test -n "\$BUILD_SHA" && test "\$BUILD_SHA" = "\$LHCI_SHA"/);
+});
