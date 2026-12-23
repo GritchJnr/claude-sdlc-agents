@@ -183,21 +183,18 @@ export const stickyRects = (page) => page.evaluate(() => {
   return out;
 });
 
-// Resolves once the scroll position has not moved for three frames (smooth scrolling included).
-// Bounded: rejects after 3s with a clear message, and clears its timer, so a stuck page fails instead of hanging.
-export const waitScrollEnd = async (page, ms = 3000) => {
-  let timer;
-  const bound = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`waitScrollEnd: scroll did not settle within ${ms}ms (url ${page.url()})`)), ms); });
-  try {
-    return await Promise.race([bound, page.evaluate(() => new Promise((resolve) => {
-      let last = -1, still = 0;
-      const tick = () => {
-        const y = window.scrollY;
-        still = y === last ? still + 1 : 0;
-        last = y;
-        if (still >= 3) resolve(y); else requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    }))]);
-  } finally { clearTimeout(timer); }
+// Resolves once window.scrollY has not moved for 4 polls 50ms apart (smooth scrolling included).
+// Polled from Node, not with requestAnimationFrame: WebKit on Linux CI did not run rAF reliably, and rAF
+// never runs with JS off. Bounded: throws after `ms` (default 5s) with a clear message, so a stuck page fails.
+export const waitScrollEnd = async (page, ms = 5000) => {
+  const deadline = Date.now() + ms;
+  let last = NaN, still = 0;
+  while (Date.now() < deadline) {
+    const y = await page.evaluate(() => window.scrollY);
+    still = y === last ? still + 1 : 0;
+    last = y;
+    if (still >= 4) return y;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`waitScrollEnd: scroll did not settle within ${ms}ms (url ${page.url()}, scrollY ${last})`);
 };
