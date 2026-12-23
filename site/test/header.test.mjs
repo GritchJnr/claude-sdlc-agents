@@ -141,7 +141,14 @@ forEachEngine("header sticky", (t) => {
           await goto(page, origin + path);
           await page.evaluate(() => window.scrollTo(0, 2000));
           // rAF never fires with JS off (instant scroll there), so settle on a short timeout instead
-          if (js) await waitScrollEnd(page); else await page.waitForTimeout(150);
+          if (js) await waitScrollEnd(page);
+          else {
+            for (let n = 0; n < 30; n++) { // poll by hand: waitForFunction does not run with JS off
+              if (await page.evaluate(() => window.scrollY > 0 || document.documentElement.scrollHeight <= innerHeight)) break;
+              await page.waitForTimeout(100);
+            }
+            await page.waitForTimeout(200);
+          }
           const r = await page.evaluate(() => {
             const h = document.querySelector(".site-header");
             const hr = h.getBoundingClientRect();
