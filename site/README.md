@@ -232,4 +232,6 @@ Run: [50505564478](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/
 | Whole job against the last v0.3.0 PR run (3m11s) | +4m43s to +5m39s | 8m00s |
 | Whole job against the working budget | 7m54s to 8m50s | 11m11s |
 
+T-3 (sticky header, PR #118): the `build` job took 8m09s on run [51334197822](https://github.com/GritchJnr/claude-sdlc-agents/actions/runs/51334197822) (head after the round-1 fixes; an earlier run on the same PR took 8m19s, run 51323941425). The new AC-9 tests sweep every built page on Chromium and the key pages on WebKit and Firefox. Both numbers are inside the 11m11s working budget. The T-3 PR adds about 15s of local test time on three engines.
+
 Reference job times on the epic (PR runs): v0.3.0 3m11s, T-1 3m53s, T-8 6m57s, T-13 7m31s, T-14 7m38s, T-15 7m54s. There are 26 doc pages (not the 20 the design counted, because ADRs 0014 to 0019 landed since), so 48 pages in all.
