@@ -167,3 +167,45 @@ export const interactions = [
 export async function runInteractions(page) {
   for (const step of interactions) await step.run(page);
 }
+
+// Rectangles of every sticky or fixed element that is currently on screen (header, and later
+// the pipeline window). Used by the "nothing covers the target" checks (AC-9).
+export const stickyRects = (page) => page.evaluate(() => {
+  const out = [];
+  for (const el of document.querySelectorAll("body *")) {
+    const cs = getComputedStyle(el);
+    if (cs.position !== "sticky" && cs.position !== "fixed") continue;
+    if (el.classList.contains("skip-link") && document.activeElement !== el) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0 || cs.visibility === "hidden") continue;
+    out.push({ el: el.className || el.tagName, top: r.top, bottom: r.bottom, left: r.left, right: r.right });
+  }
+  return out;
+});
+
+// Resolves once window.scrollY has not moved for 4 polls 50ms apart (smooth scrolling included).
+// Polled from Node, not with requestAnimationFrame: WebKit on Linux CI did not run rAF reliably, and rAF
+// never runs with JS off. Bounded: throws after `ms` (default 5s) with a clear message, so a stuck page fails.
+export const waitScrollEnd = async (page, ms = 5000) => {
+  const deadline = Date.now() + ms;
+  let last = NaN, still = 0;
+  while (Date.now() < deadline) {
+    const y = await page.evaluate(() => window.scrollY);
+    still = y === last ? still + 1 : 0;
+    last = y;
+    if (still >= 4) return y;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`waitScrollEnd: scroll did not settle within ${ms}ms (url ${page.url()}, scrollY ${last})`);
+};
+
+// Scrolls to `y` and waits until the page has moved (WebKit on Linux applies the scroll a moment later, and a
+// poll that starts first sees scrollY 0 and settles too early) or cannot scroll that far, then until it settles.
+export const scrollToAndSettle = async (page, y) => {
+  await page.evaluate((v) => window.scrollTo(0, v), y);
+  for (let n = 0; n < 60; n++) {
+    if (await page.evaluate(() => window.scrollY > 0 || document.documentElement.scrollHeight <= innerHeight)) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return waitScrollEnd(page);
+};

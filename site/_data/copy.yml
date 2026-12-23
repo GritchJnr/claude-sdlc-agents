@@ -1,3 +1,5 @@
+header:
+  brand: "Claude SDLC Agents"
 theme_toggle:
   label: "Light theme"
 walkthrough:
