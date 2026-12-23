@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { listPages, read, startServer, baseUrl } from "./helpers.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { forEachEngine, openPage, goto, stickyRects, waitScrollEnd, sweepRoutes } from "./browser.mjs";
+import { forEachEngine, openPage, goto, stickyRects, waitScrollEnd, scrollToAndSettle, sweepRoutes } from "./browser.mjs";
 import { siteDir } from "./helpers.mjs";
 
 // Header tests. T-2 added AC-5 (active section); T-3 adds the brand, the sticky bar and scroll padding
@@ -139,8 +139,7 @@ forEachEngine("header sticky", (t) => {
       try {
         for (const { path } of keyPages) {
           await goto(page, origin + path);
-          await page.evaluate(() => window.scrollTo(0, 2000));
-          await waitScrollEnd(page);
+          await scrollToAndSettle(page, 2000);
           const r = await page.evaluate(() => {
             const h = document.querySelector(".site-header");
             const hr = h.getBoundingClientRect();

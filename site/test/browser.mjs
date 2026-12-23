@@ -198,3 +198,14 @@ export const waitScrollEnd = async (page, ms = 5000) => {
   }
   throw new Error(`waitScrollEnd: scroll did not settle within ${ms}ms (url ${page.url()}, scrollY ${last})`);
 };
+
+// Scrolls to `y` and waits until the page has moved (WebKit on Linux applies the scroll a moment later, and a
+// poll that starts first sees scrollY 0 and settles too early) or cannot scroll that far, then until it settles.
+export const scrollToAndSettle = async (page, y) => {
+  await page.evaluate((v) => window.scrollTo(0, v), y);
+  for (let n = 0; n < 60; n++) {
+    if (await page.evaluate(() => window.scrollY > 0 || document.documentElement.scrollHeight <= innerHeight)) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return waitScrollEnd(page);
+};
